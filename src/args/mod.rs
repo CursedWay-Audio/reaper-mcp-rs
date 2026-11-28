@@ -19,3 +19,7 @@ pub(crate) use tracks::*;
 pub(crate) fn to_args<T: Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap_or_else(|_| json!({}))
 }
+
+#[cfg(test)]
+#[path = "mod_test.rs"]
+mod tests;
