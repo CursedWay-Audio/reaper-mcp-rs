@@ -8,8 +8,9 @@
 local bridge_path, max_seconds = arg[1], tonumber(arg[2] or "30")
 local ipc_dir = assert(os.getenv("REAPER_MCP_DIR"), "REAPER_MCP_DIR must be set")
 
-local project = { tracks = {}, markers = {}, dirty = false, next_guid = 1 }
-local master = { name = "MASTER", guid = "{MASTER}", info = { IP_TRACKNUMBER = -1, D_VOL = 1 } }
+local project = { tracks = {}, markers = {}, tempos = {}, dirty = false, next_guid = 1, info = {} }
+local master = { name = "MASTER", guid = "{MASTER}", info = { IP_TRACKNUMBER = -1, D_VOL = 1 },
+  fx = {}, sends = {}, items = {}, envelopes = {}, selected = false }
 
 local function new_track()
   local guid = string.format("{00000000-0000-4000-8000-%012d}", project.next_guid)
@@ -19,6 +20,7 @@ local function new_track()
     guid = guid,
     info = { D_VOL = 1, D_PAN = 0, B_MUTE = 0, I_SOLO = 0, B_PHASE = 0, I_FOLDERDEPTH = 0,
       I_NCHAN = 2, B_MAINSEND = 1, I_FXEN = 1 },
+    fx = {}, sends = {}, items = {}, envelopes = {}, selected = false,
   }
 end
 
@@ -27,6 +29,18 @@ local function index_of(track)
     if candidate == track then return i end
   end
 end
+
+-- Fake plugins. Each parameter has a normalized value and a function that prints it like a plugin does.
+FAKE_PLUGINS = {
+  ReaComp = {
+    { name = "Threshold", default = 1.0, format = function(v) return string.format("%.1f dB", -60 + v * 60) end },
+    { name = "Ratio", default = 0.0, format = function(v) return string.format("%.1f:1", 1 + v * 19) end },
+    { name = "Mode", default = 0.0, format = function(v) return v < 0.5 and "Stereo" or "Mono" end },
+  },
+  ReaEQ = {
+    { name = "Gain", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
+  },
+}
 
 local deferred
 local fake = {
@@ -52,7 +66,14 @@ local fake = {
   GetTrack = function(_, index) return project.tracks[index + 1] end,
   GetMasterTrack = function() return master end,
   InsertTrackAtIndex = function(index) table.insert(project.tracks, index + 1, new_track()) end,
-  DeleteTrack = function(track) table.remove(project.tracks, assert(index_of(track), "unknown track")) end,
+  DeleteTrack = function(track)
+    table.remove(project.tracks, assert(index_of(track), "unknown track"))
+    for _, other in ipairs(project.tracks) do
+      for i = #other.sends, 1, -1 do
+        if other.sends[i].dest == track then table.remove(other.sends, i) end
+      end
+    end
+  end,
   GetTrackGUID = function(track) return track.guid end,
   GetParentTrack = function() return nil end,
   GetSetMediaTrackInfo_String = function(track, key, value, set)
@@ -68,9 +89,246 @@ local fake = {
     track.info[key] = value
     return true
   end,
-  TrackFX_GetCount = function() return 0 end,
-  GetTrackNumSends = function() return 0 end,
-  CountTrackMediaItems = function() return 0 end,
+
+  -- Track chunks, selection and actions.
+  GetTrackStateChunk = function(track)
+    return true, track.chunk or ("<TRACK\n  NAME \"" .. track.name .. "\"\n>\n")
+  end,
+  SetTrackStateChunk = function(track, chunk)
+    track.chunk = chunk
+    local name = chunk:match('\n%s*NAME%s+"([^"]*)"')
+    if name then track.name = name end
+    return true
+  end,
+  SetTrackSelected = function(track, selected) track.selected = selected end,
+  ReorderSelectedTracks = function(before)
+    local selected, head, tail = {}, {}, {}
+    for i, track in ipairs(project.tracks) do
+      if track.selected then selected[#selected + 1] = track
+      elseif i - 1 < before then head[#head + 1] = track
+      else tail[#tail + 1] = track end
+    end
+    local order = {}
+    for _, group in ipairs({ head, selected, tail }) do
+      for _, track in ipairs(group) do order[#order + 1] = track end
+    end
+    project.tracks = order
+    return true
+  end,
+  Main_OnCommand = function(command)
+    if command == 40297 then
+      for _, track in ipairs(project.tracks) do track.selected = false end
+    elseif command == 40406 or command == 40407 then
+      local name = command == 40406 and "Volume" or "Pan"
+      for _, track in ipairs(project.tracks) do
+        if track.selected and not track.envelopes[name] then
+          track.envelopes[name] = { points = {}, chunk = "<ENV\nACT 1 -1\nVIS 1 1 1\n>\n" }
+        end
+      end
+    end
+  end,
+
+  -- Sends and receives. category 0 = sends of the track, -1 = receives of the track.
+  CreateTrackSend = function(source, destination)
+    table.insert(source.sends, { dest = destination, info = { D_VOL = 1, D_PAN = 0, B_MUTE = 0,
+      I_SENDMODE = 0, I_SRCCHAN = 0, I_DSTCHAN = 0, B_MONO = 0, B_PHASE = 0 } })
+    return #source.sends - 1
+  end,
+  GetTrackNumSends = function(track, category)
+    if category == 0 then return #track.sends end
+    local count = 0
+    for _, other in ipairs(project.tracks) do
+      for _, send in ipairs(other.sends) do if send.dest == track then count = count + 1 end end
+    end
+    return count
+  end,
+  GetTrackSendInfo_Value = function(track, category, index, key)
+    local owner, send = track, track.sends[index + 1]
+    if category ~= 0 then
+      local seen = 0
+      for _, other in ipairs(project.tracks) do
+        for _, candidate in ipairs(other.sends) do
+          if candidate.dest == track then
+            if seen == index then owner, send = other, candidate end
+            seen = seen + 1
+          end
+        end
+      end
+    end
+    if key == "P_DESTTRACK" then return send.dest end
+    if key == "P_SRCTRACK" then return owner end
+    return send.info[key] or 0
+  end,
+  SetTrackSendInfo_Value = function(track, _, index, key, value)
+    track.sends[index + 1].info[key] = value
+    return true
+  end,
+  RemoveTrackSend = function(track, _, index)
+    return table.remove(track.sends, index + 1) ~= nil
+  end,
+
+  -- FX chains: a few fake plugins with parameters that print like real ones.
+  TrackFX_AddByName = function(track, name)
+    local plugin = FAKE_PLUGINS[name]
+    if not plugin then return -1 end
+    local params = {}
+    for _, spec in ipairs(plugin) do params[#params + 1] = { spec = spec, value = spec.default or 0 } end
+    table.insert(track.fx, { name = name, enabled = true, params = params })
+    return #track.fx - 1
+  end,
+  TrackFX_GetCount = function(track) return #track.fx end,
+  TrackFX_GetFXName = function(track, fx) return true, track.fx[fx + 1].name end,
+  TrackFX_GetEnabled = function(track, fx) return track.fx[fx + 1].enabled end,
+  TrackFX_SetEnabled = function(track, fx, enabled) track.fx[fx + 1].enabled = enabled end,
+  TrackFX_Delete = function(track, fx) return table.remove(track.fx, fx + 1) ~= nil end,
+  TrackFX_CopyToTrack = function(source, fx, destination, index)
+    local moved = table.remove(source.fx, fx + 1)
+    if index > fx then index = index - 1 end
+    table.insert(destination.fx, index + 1, moved)
+  end,
+  TrackFX_GetIOSize = function() return 2, 2, 2 end,
+  TrackFX_GetPinMappings = function(_, _, _, pin) return 1 << pin, 0 end,
+  TrackFX_GetNumParams = function(track, fx) return #track.fx[fx + 1].params end,
+  TrackFX_GetParamName = function(track, fx, param) return true, track.fx[fx + 1].params[param + 1].spec.name end,
+  TrackFX_GetParam = function(track, fx, param)
+    return track.fx[fx + 1].params[param + 1].value, 0, 1
+  end,
+  TrackFX_GetParamNormalized = function(track, fx, param) return track.fx[fx + 1].params[param + 1].value end,
+  TrackFX_SetParamNormalized = function(track, fx, param, value)
+    if value < 0 or value > 1 then return false end
+    track.fx[fx + 1].params[param + 1].value = value
+    return true
+  end,
+  TrackFX_FormatParamValueNormalized = function(track, fx, param, value)
+    return true, track.fx[fx + 1].params[param + 1].spec.format(value)
+  end,
+  TrackFX_GetFormattedParamValue = function(track, fx, param)
+    local p = track.fx[fx + 1].params[param + 1]
+    return true, p.spec.format(p.value)
+  end,
+  GetFXEnvelope = function(track, fx, param, create)
+    local p = track.fx[fx + 1].params[param + 1]
+    if not p.env and create then p.env = { points = {}, chunk = "<PARMENV\nACT 1 -1\nVIS 1 1 1\n>\n" } end
+    return p.env
+  end,
+
+  -- Automation envelopes (amplitude scaling: envelope values equal gains).
+  GetTrackEnvelopeByName = function(track, name) return track.envelopes[name] end,
+  GetEnvelopeStateChunk = function(env) return true, "\n" .. env.chunk end,
+  SetEnvelopeStateChunk = function(env, chunk) env.chunk = chunk:gsub("^\n", "") return true end,
+  CountEnvelopePoints = function(env) return #env.points end,
+  GetEnvelopeScalingMode = function() return 0 end,
+  ScaleFromEnvelopeMode = function(_, value) return value end,
+  ScaleToEnvelopeMode = function(_, value) return value end,
+  GetEnvelopePoint = function(env, index)
+    local p = env.points[index + 1]
+    if not p then return false end
+    return true, p.time, p.value, p.shape, 0, false
+  end,
+  DeleteEnvelopePointRange = function(env, from, to)
+    for i = #env.points, 1, -1 do
+      local t = env.points[i].time
+      if t >= from and t <= to then table.remove(env.points, i) end
+    end
+    return true
+  end,
+  InsertEnvelopePoint = function(env, time, value, shape)
+    table.insert(env.points, { time = time, value = value, shape = shape })
+    return true
+  end,
+  Envelope_SortPoints = function(env)
+    table.sort(env.points, function(a, b) return a.time < b.time end)
+    return true
+  end,
+
+  -- Media items and sources.
+  PCM_Source_CreateFromFile = function(path)
+    local file = io.open(path, "rb")
+    if not file then return nil end
+    file:close()
+    return { path = path, length = 2.5, channels = 2 }
+  end,
+  GetMediaSourceLength = function(source) return source.length, false end,
+  GetMediaSourceFileName = function(source) return source.path end,
+  GetMediaSourceNumChannels = function(source) return source.channels end,
+  AddMediaItemToTrack = function(track)
+    local item = { track = track, takes = {}, info = { D_POSITION = 0, D_LENGTH = 0, D_VOL = 1, B_MUTE = 0 } }
+    table.insert(track.items, item)
+    return item
+  end,
+  AddTakeToMediaItem = function(item)
+    local take = { name = "", info = { D_STARTOFFS = 0, D_PAN = 0, I_CHANMODE = 0, D_VOL = 1, D_PLAYRATE = 1 } }
+    table.insert(item.takes, take)
+    return take
+  end,
+  SetMediaItemTake_Source = function(take, source)
+    take.source = source
+    take.name = source.path:match("[^/]*$")
+  end,
+  GetMediaItemTake_Source = function(take) return take.source end,
+  GetActiveTake = function(item) return item.takes[1] end,
+  GetTakeName = function(take) return take.name end,
+  GetMediaItemTakeInfo_Value = function(take, key) return take.info[key] or 0 end,
+  SetMediaItemTakeInfo_Value = function(take, key, value) take.info[key] = value return true end,
+  GetMediaItemInfo_Value = function(item, key) return item.info[key] or 0 end,
+  SetMediaItemInfo_Value = function(item, key, value) item.info[key] = value return true end,
+  CountTrackMediaItems = function(track) return #track.items end,
+  GetTrackMediaItem = function(track, index) return track.items[index + 1] end,
+  DeleteTrackMediaItem = function(track, item)
+    for i, candidate in ipairs(track.items) do
+      if candidate == item then table.remove(track.items, i) return true end
+    end
+    return false
+  end,
+  UpdateItemInProject = function() end,
+  TakeIsMIDI = function() return false end,
+  -- Every fake source peaks at 0.5, so the gain that reaches the target is target / 0.5.
+  CalculateNormalization = function(_, _, target_db) return 10 ^ (target_db / 20) / 0.5 end,
+
+  -- Project info, tempo map and time conversion.
+  GetProjectName = function() return "fake-project.rpp" end,
+  EnumProjects = function() return {}, "/fake/project.rpp" end,
+  GetProjectLength = function()
+    local length = 0
+    for _, track in ipairs(project.tracks) do
+      for _, item in ipairs(track.items) do
+        length = math.max(length, item.info.D_POSITION + item.info.D_LENGTH)
+      end
+    end
+    return length
+  end,
+  GetSetProjectInfo = function(_, key, value, set)
+    if set then project.info[key] = value end
+    return project.info[key] or 0
+  end,
+  CountTempoTimeSigMarkers = function() return #project.tempos end,
+  DeleteTempoTimeSigMarker = function(_, index) return table.remove(project.tempos, index + 1) ~= nil end,
+  SetTempoTimeSigMarker = function(_, _, time, _, _, bpm, numerator, denominator)
+    table.insert(project.tempos, { time = time, bpm = bpm, num = numerator, den = denominator })
+    table.sort(project.tempos, function(a, b) return a.time < b.time end)
+    return true
+  end,
+  GetTempoTimeSigMarker = function(_, index)
+    local m = project.tempos[index + 1]
+    if not m then return false end
+    return true, m.time, 0, 0, m.bpm, m.num, m.den, false
+  end,
+  TimeMap_GetTimeSigAtTime = function()
+    local first = project.tempos[1]
+    if not first then return 4, 4, 120 end
+    return (first.num ~= 0 and first.num or 4), (first.den ~= 0 and first.den or 4), first.bpm
+  end,
+  GetSetProjectGrid = function() return 1, 0.25, 0, 0 end,
+  TimeMap2_QNToTime = function(_, quarter_notes)
+    local bpm = project.tempos[1] and project.tempos[1].bpm or 120
+    return quarter_notes * 60 / bpm
+  end,
+  TimeMap2_timeToBeats = function(_, time)
+    local bpm = project.tempos[1] and project.tempos[1].bpm or 120
+    local total = time * bpm / 60
+    local measures = math.floor(total / 4)
+    return total - measures * 4, measures
+  end,
 
   -- Markers and regions.
   ColorToNative = function(r, g, b) return r | (g << 8) | (b << 16) end,

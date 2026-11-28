@@ -46,3 +46,7 @@ pub(crate) async fn run_blocking<T: Serialize + Send + 'static>(
         .and_then(|value| Ok(round_json(serde_json::to_value(value)?, 1)));
     tool_result(result)
 }
+
+#[cfg(test)]
+#[path = "support_test.rs"]
+mod tests;
