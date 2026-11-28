@@ -2,7 +2,7 @@ default:
     @just --list
 
 # The full local gate; CI runs the same checks.
-check: fmt-check file-size lint test scripts
+check: fmt-check file-size lint test scripts tests-changed
 
 fmt:
     cargo fmt --all
@@ -28,3 +28,7 @@ fast-test:
 scripts:
     for f in lua/*.lua lua/handlers/*.lua tests/lua/*.lua; do luac5.4 -p "$f"; done
     shellcheck scripts/*.sh
+
+# a change to production code comes with a test (see AGENTS.md)
+tests-changed base="origin/main":
+    python3 scripts/require-tests.py {{base}}
