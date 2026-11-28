@@ -31,12 +31,14 @@ request can be merged only when CI passes.
 ## Tests
 
 - **Unit tests** next to the code: state chunk edits, argument schemas, JSON rounding.
-- **`tests/bridge_ipc.rs`** runs the real bridge and handlers in a Lua 5.4 interpreter against
+- **`tests/bridge_*.rs`** (`bridge_ipc`, `bridge_tracks`, `bridge_items`, `bridge_fx`, `bridge_project`; shared
+  harness in `tests/common/`) run the real bridge and handlers in a Lua 5.4 interpreter against
   `tests/lua/fake_reaper.lua`, and talks to them through `BridgeClient`, the IPC the server uses.
   Install `lua5.4` (or a `lua` that is 5.4) to run them; without one they are skipped locally,
   and CI requires them (`REAPER_MCP_REQUIRE_LUA=1`). The fake raises an error naming any
   ReaScript function it does not implement, so extend it when a test needs more.
-- **`tests/audio_analysis.rs`** checks the analysis against generated sines with known levels.
+- **`tests/audio_analysis.rs`** and **`tests/audio_signals.rs`** check the analysis against generated signals
+  with known levels; **`tests/track_templates_chunks.rs`** covers the FX chain chunk editing.
 - **Consistency checks** in `src/server/mod_test.rs`: every tool has a unique name, a description and an
   object schema; every command the server sends has a Lua handler; `docs/src/reference.md` matches
   the tool definitions.
@@ -48,7 +50,7 @@ request can be merged only when CI passes.
    returns.
 3. Add the handler to the matching file in `lua/handlers/` as `handlers.<name> = function(args)`.
    Validate arguments first, then change the project inside `undo("…", function() … end)`.
-4. Add a test in `tests/bridge_ipc.rs` and the ReaScript functions it needs to the fake.
+4. Add a test in the matching `tests/bridge_*.rs` and the ReaScript functions it needs to the fake.
 5. Regenerate the reference: `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 6. If the tool closes a gap, update [REAPER API coverage](api-coverage.md) and the
    [roadmap](roadmap.md).

@@ -15,7 +15,7 @@ reaper-mcp-rs is an MCP server that lets an AI agent work on a real REAPER proje
 
 ## Rules worth knowing
 
-- A new or changed tool needs a test in `tests/bridge_ipc.rs`; regenerate the reference with `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
+- A new or changed tool needs a test in the matching `tests/bridge_*.rs`; regenerate the reference with `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 - Set `REAPER_MCP_REQUIRE_LUA=1` so the bridge tests fail instead of skipping when Lua is missing.
 - Nothing private to a person, studio or plugin collection belongs in the repository.
 
