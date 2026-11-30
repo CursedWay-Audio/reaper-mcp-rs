@@ -338,7 +338,7 @@ Read the modulation of an FX parameter: on/off and baseline, the LFO (shape, spe
 
 ## `get_project_info`
 
-Read the current REAPER project name, tempo, time signature, and track count.
+Read the current REAPER project: name, path, tempo, time signature, length, play rate (a render lasts length / play rate), sample rate and track count.
 
 No arguments.
 

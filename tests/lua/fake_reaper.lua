@@ -682,6 +682,7 @@ fake = {
 
   -- Project info, tempo map and time conversion.
   GetProjectName = function() return "fake-project.rpp" end,
+  Master_GetPlayRate = function() return project.play_rate or 1 end,
   EnumProjects = function() return {}, "/fake/project.rpp" end,
   Audio_IsRunning = function() return 1 end,
   Main_SaveProject = function() project.dirty = false end,

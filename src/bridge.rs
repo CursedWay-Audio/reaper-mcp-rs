@@ -153,6 +153,15 @@ impl BridgeClient {
         }
 
         let _ = fs::remove_file(&request_path);
+        // A modal dialog (a project load warning, a missing-media prompt …) blocks REAPER's main
+        // thread, so the heartbeat stops too; say so instead of only reporting the time.
+        if matches!(self.heartbeat_age(), Ok(age) if age > HEARTBEAT_TIMEOUT) {
+            return Err(anyhow!(
+                "REAPER stopped responding during {command} and the command timed out after {timeout:?}: \
+                 a modal dialog in REAPER (for example a project load warning) may be waiting for a click. \
+                 On Windows, inspect_reaper_windows shows it and close_reaper_fx_windows with its title closes it"
+            ));
+        }
         Err(anyhow!(
             "REAPER command {command} timed out after {timeout:?}"
         ))

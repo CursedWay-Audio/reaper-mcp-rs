@@ -507,3 +507,11 @@ fn save_project_fails_when_the_copy_was_not_written() {
         "{error}"
     );
 }
+
+#[test]
+fn get_project_info_reports_the_play_rate() {
+    let reaper = reaper!();
+    // A project can play faster or slower than its timeline; a render then lasts length / play_rate.
+    let info = reaper.ok("get_project_info", json!({}));
+    approx(&info["play_rate"], 1.0);
+}

@@ -15,6 +15,13 @@ REAPER is busy (loading a project, rendering, a modal dialog) or its Lua thread 
 the operation to finish and close any open dialog. On Windows, `inspect_reaper_windows` shows which
 dialogs are open and whether the main window responds, and `restart_bridge` loads the bridge again.
 
+## "REAPER stopped responding during …"
+
+A modal window in REAPER is waiting for a click, and REAPER does nothing else until it gets one.
+Opening an old project, or one from a newer REAPER, can show a "Project Load Warning"; a project
+that shows its notes on load opens "Project Settings". Close the window in REAPER. On Windows,
+`inspect_reaper_windows` lists it and `close_reaper_fx_windows` with its title closes it.
+
 ## "REAPER command … timed out"
 
 The command took longer than its timeout ([Configuration](configuration.md#timeouts)). For
