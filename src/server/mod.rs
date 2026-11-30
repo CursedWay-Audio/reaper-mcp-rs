@@ -3,11 +3,16 @@
 use std::time::Duration;
 
 use anyhow::{anyhow, Result};
-use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
+use rmcp::{
+    handler::server::{router::tool::ToolRouter, wrapper::Parameters},
+    model::CallToolResult,
+    tool, tool_handler, tool_router, ServerHandler,
+};
 use serde_json::json;
 
 mod handlers;
 mod support;
+mod transport;
 
 pub(crate) use support::{round_json, run_blocking, tool_result};
 
@@ -27,9 +32,17 @@ impl ReaperMcp {
     pub fn new(bridge: BridgeClient) -> Self {
         Self { bridge }
     }
+
+    /// Every tool: the core set below and the areas kept in their own modules.
+    pub(crate) fn tool_router() -> ToolRouter<Self> {
+        Self::core_router() + Self::transport_router()
+    }
 }
 
-#[tool_router(server_handler)]
+#[tool_handler(router = Self::tool_router())]
+impl ServerHandler for ReaperMcp {}
+
+#[tool_router(router = core_router)]
 impl ReaperMcp {
     #[tool(
         description = "Inspect REAPER process windows and visible owned dialogs without using the Lua bridge. Reports window titles, class names, static child text, and whether the main window responds."

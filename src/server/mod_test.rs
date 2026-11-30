@@ -152,7 +152,12 @@ fn type_name(property: &serde_json::Value) -> String {
 /// Every command the server sends must have a handler in the Lua bridge.
 #[test]
 fn every_bridge_command_has_a_lua_handler() {
-    let server = include_str!("mod.rs");
+    let server = [
+        include_str!("mod.rs"),
+        include_str!("handlers.rs"),
+        include_str!("transport.rs"),
+    ]
+    .join("\n");
     let lua = [
         include_str!("../../lua/handlers/support.lua"),
         include_str!("../../lua/handlers/project.lua"),
@@ -161,6 +166,7 @@ fn every_bridge_command_has_a_lua_handler() {
         include_str!("../../lua/handlers/fx.lua"),
         include_str!("../../lua/handlers/envelopes.lua"),
         include_str!("../../lua/handlers/render.lua"),
+        include_str!("../../lua/handlers/transport.lua"),
     ]
     .join("\n");
     let handlers: BTreeSet<&str> = lua

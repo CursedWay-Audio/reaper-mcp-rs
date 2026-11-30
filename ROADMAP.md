@@ -36,12 +36,12 @@ Make the project easy to install and safe to change. Done, waiting for the first
 
 What an agent needs between "the project is open" and "the mix can start".
 
-- Transport: play, stop, record, pause, and the play state and position.
-- Edit cursor, time selection and loop range.
+- [x] Transport: play, stop, record, pause, and the play state and position ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
+- [x] Edit cursor, time selection and loop range ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
 - Items: split, fades (length and shape), play rate and pitch, the active take.
 - Tracks: color, record arm, record input and monitoring, automation mode, selection.
 - Markers and regions: edit and delete a single one, not only add or clear all.
-- Undo and redo.
+- [x] Undo and redo ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
 
 ## 0.3: MIDI
 
