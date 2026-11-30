@@ -106,6 +106,11 @@ plugin feeds several tracks), `mono`, `phase_inverted` and `mode` (0 post-fader,
 3 post-FX). REAPER cannot change the destination of a send: create the new one and remove the old
 one.
 
+Hardware outputs send a track straight to an output of the audio interface (a click for the drummer,
+a headphone mix, outboard gear): `list_hardware_outputs`, `create_hardware_output`,
+`set_hardware_output` and `remove_hardware_output` take a 1-based `output_channel` (see
+`list_outputs`), `mono`, `source_channel`, level, pan, mute and mode like sends.
+
 ## Items and media
 
 `list_items` reports position (also as bar.beat), length, gain, mute, take pan, channel mode,
