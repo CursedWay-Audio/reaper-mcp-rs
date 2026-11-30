@@ -28,6 +28,7 @@ cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test --all-targets   # needs lua5.4
 python3 scripts/check-file-size.py
+python3 scripts/check-api-coverage.py   # the API coverage tables in docs and README
 ```
 
 ## Testing

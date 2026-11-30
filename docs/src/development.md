@@ -52,8 +52,10 @@ request can be merged only when CI passes.
    Validate arguments first, then change the project inside `undo("…", function() … end)`.
 4. Add a test in the matching `tests/bridge_*.rs` and the ReaScript functions it needs to the fake.
 5. Regenerate the reference: `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
-6. If the tool closes a gap, update [REAPER API coverage](api-coverage.md) and the
-   [roadmap](roadmap.md).
+6. If the bridge calls new ReaScript functions, update the counts and the text in the
+   [REAPER API coverage](api-coverage.md) table and its copy in README.md;
+   `python3 scripts/check-api-coverage.py` prints the counts and fails in CI while they differ.
+   Update the [roadmap](roadmap.md) when a gap closes.
 
 To try a handler change in a running REAPER without restarting it, copy the Lua files with the
 install script and call `reload_bridge`.
