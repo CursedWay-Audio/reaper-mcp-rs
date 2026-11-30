@@ -39,6 +39,7 @@ cargo build --release --quiet --manifest-path "$repo_root/Cargo.toml"
 work="$(mktemp -d)"
 x_pid=""
 reaper_pid=""
+# shellcheck disable=SC2329 # called by the EXIT trap below
 cleanup() {
   if [[ -n "$reaper_pid" ]]; then kill "$reaper_pid" 2>/dev/null || true; fi
   if [[ -n "$x_pid" ]]; then kill "$x_pid" 2>/dev/null || true; fi
