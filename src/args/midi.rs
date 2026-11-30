@@ -1,0 +1,186 @@
+//! Arguments of the MIDI editing tools. Times are project seconds and channels 0-15, as in
+//! `list_midi_notes`.
+
+use super::*;
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct NoteChange {
+    /// Note index from `list_midi_notes`.
+    pub(crate) index: u32,
+    /// New pitch, 0-127.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pitch: Option<i32>,
+    /// New velocity, 1-127.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) velocity: Option<i32>,
+    /// New MIDI channel, 0-15.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) channel: Option<i32>,
+    /// New start in project seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    /// New end in project seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+    /// Mute or unmute the note.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) muted: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SetMidiNotesArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// The notes to change, by index; fields that are not given keep their value.
+    pub(crate) notes: Vec<NoteChange>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct DeleteMidiNotesArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// Note indexes from `list_midi_notes`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) indexes: Option<Vec<u32>>,
+    /// Instead of indexes: delete the notes of this pitch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pitch: Option<i32>,
+    /// Instead of indexes: delete notes starting at or after this time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    /// Instead of indexes: delete notes starting before this time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+    /// Delete every note.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) all: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum MidiEventKind {
+    Cc,
+    PitchBend,
+    Program,
+    ChannelPressure,
+    Aftertouch,
+    Sysex,
+    Text,
+    Lyric,
+    Marker,
+    Cue,
+    Copyright,
+    TrackName,
+    Instrument,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CcShape {
+    Square,
+    Linear,
+    Slow,
+    FastStart,
+    FastEnd,
+    Bezier,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct MidiEvent {
+    /// Event kind.
+    pub(crate) kind: MidiEventKind,
+    /// Project time in seconds.
+    pub(crate) time_seconds: f64,
+    /// MIDI channel 0-15 for channel events (default 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) channel: Option<i32>,
+    /// cc: controller number 0-127.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) controller: Option<i32>,
+    /// cc, channel_pressure, aftertouch: 0-127; pitch_bend: -8192 to 8191 (0 = center).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) value: Option<i32>,
+    /// program: program number 0-127.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) program: Option<i32>,
+    /// aftertouch: the note pitch 0-127.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pitch: Option<i32>,
+    /// cc: curve from this event to the next one of the same controller.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) shape: Option<CcShape>,
+    /// text, lyric, marker, cue, copyright, track_name, instrument: the text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) text: Option<String>,
+    /// sysex: the bytes in hex without F0 and F7, for example "7E 7F 09 01".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) data: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ListMidiEventsArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// Only these kinds (default: all events except notes).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kinds: Option<Vec<MidiEventKind>>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct AddMidiEventsArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// The events to add.
+    pub(crate) events: Vec<MidiEvent>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct DeleteMidiEventsArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// Only events of this kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kind: Option<MidiEventKind>,
+    /// Only CC events of this controller.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) controller: Option<i32>,
+    /// Only events at or after this time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    /// Only events before this time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+    /// Delete every event that is not a note.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) all: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct QuantizeMidiArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// `grid` (the project grid, default), `1/1` … `1/64`, or triplets `1/4T`, `1/8T`, `1/16T`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) grid: Option<String>,
+    /// How far to move toward the grid, 0-100 percent (default 100).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) strength: Option<f64>,
+    /// Quantize note ends too (default false: the length is kept).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) ends: Option<bool>,
+    /// Only notes of this pitch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pitch: Option<i32>,
+}

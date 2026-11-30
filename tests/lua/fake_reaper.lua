@@ -44,8 +44,11 @@ FAKE_PLUGINS = {
   },
 }
 
+local function fake_bpm() return project.tempos[1] and project.tempos[1].bpm or 120 end
+
 local deferred
-local fake = {
+local fake
+fake = {
   -- Script environment.
   GetResourcePath = function() return ipc_dir end,
   RecursiveCreateDirectory = function() return 1 end,
@@ -375,7 +378,91 @@ local fake = {
     return false
   end,
   UpdateItemInProject = function() end,
-  TakeIsMIDI = function() return false end,
+  TakeIsMIDI = function(take) return take.midi ~= nil end,
+
+  -- MIDI: 960 ticks per quarter note at the constant project tempo.
+  CreateNewMIDIItemInProj = function(track, start, stop)
+    local item = fake.AddMediaItemToTrack(track)
+    item.info.D_POSITION, item.info.D_LENGTH = start, stop - start
+    local take = fake.AddTakeToMediaItem(item)
+    take.midi = { notes = {}, ccs = {}, texts = {} }
+    return item
+  end,
+  MIDI_GetPPQPosFromProjTime = function(take, time)
+    return (time - take.item.info.D_POSITION) * fake_bpm() / 60 * 960
+  end,
+  MIDI_GetProjTimeFromPPQPos = function(take, ppq)
+    return take.item.info.D_POSITION + ppq / 960 * 60 / fake_bpm()
+  end,
+  MIDI_GetProjQNFromPPQPos = function(take, ppq)
+    return take.item.info.D_POSITION * fake_bpm() / 60 + ppq / 960
+  end,
+  MIDI_GetPPQPosFromProjQN = function(take, qn)
+    return (qn - take.item.info.D_POSITION * fake_bpm() / 60) * 960
+  end,
+  MIDI_CountEvts = function(take)
+    local m = take.midi
+    return #m.notes + #m.ccs + #m.texts, #m.notes, #m.ccs, #m.texts
+  end,
+  MIDI_GetNote = function(take, index)
+    local n = take.midi.notes[index + 1]
+    if not n then return false end
+    return true, n.sel, n.muted, n.s, n.e, n.chan, n.pitch, n.vel
+  end,
+  MIDI_InsertNote = function(take, sel, muted, s, e, chan, pitch, vel)
+    table.insert(take.midi.notes, { sel = sel, muted = muted, s = s, e = e, chan = chan, pitch = pitch, vel = vel })
+    return true
+  end,
+  MIDI_SetNote = function(take, index, sel, muted, s, e, chan, pitch, vel)
+    local n = take.midi.notes[index + 1]
+    if not n then return false end
+    local function keep(value, current) if value == nil or (type(value) == "number" and value < 0) then return current end return value end
+    n.sel, n.muted = keep(sel, n.sel), keep(muted, n.muted)
+    n.s, n.e, n.chan, n.pitch, n.vel = keep(s, n.s), keep(e, n.e), keep(chan, n.chan), keep(pitch, n.pitch), keep(vel, n.vel)
+    return true
+  end,
+  MIDI_DeleteNote = function(take, index) return table.remove(take.midi.notes, index + 1) ~= nil end,
+  MIDI_Sort = function(take)
+    local function by(key) return function(a, b) return a[key] < b[key] end end
+    table.sort(take.midi.notes, by("s"))
+  end,
+  MIDI_GetCC = function(take, index)
+    local c = take.midi.ccs[index + 1]
+    if not c then return false end
+    return true, c.sel, c.muted, c.ppq, c.chanmsg, c.chan, c.msg2, c.msg3
+  end,
+  -- Inserting keeps the events in time order, like REAPER.
+  MIDI_InsertCC = function(take, sel, muted, ppq, chanmsg, chan, msg2, msg3)
+    local list, at = take.midi.ccs, #take.midi.ccs + 1
+    for i, c in ipairs(list) do if c.ppq > ppq then at = i break end end
+    table.insert(list, at, { sel = sel, muted = muted, ppq = ppq, chanmsg = chanmsg, chan = chan, msg2 = msg2,
+      msg3 = msg3, shape = 0, tension = 0 })
+    return true
+  end,
+  MIDI_GetCCShape = function(take, index)
+    local c = take.midi.ccs[index + 1]
+    if not c then return false end
+    return true, c.shape, c.tension
+  end,
+  MIDI_SetCCShape = function(take, index, shape, tension)
+    local c = take.midi.ccs[index + 1]
+    if not c then return false end
+    c.shape, c.tension = shape, tension
+    return true
+  end,
+  MIDI_DeleteCC = function(take, index) return table.remove(take.midi.ccs, index + 1) ~= nil end,
+  MIDI_GetTextSysexEvt = function(take, index)
+    local t = take.midi.texts[index + 1]
+    if not t then return false end
+    return true, t.sel, t.muted, t.ppq, t.type, t.msg
+  end,
+  MIDI_InsertTextSysexEvt = function(take, sel, muted, ppq, kind, msg)
+    local list, at = take.midi.texts, #take.midi.texts + 1
+    for i, t in ipairs(list) do if t.ppq > ppq then at = i break end end
+    table.insert(list, at, { sel = sel, muted = muted, ppq = ppq, type = kind, msg = msg })
+    return true
+  end,
+  MIDI_DeleteTextSysexEvt = function(take, index) return table.remove(take.midi.texts, index + 1) ~= nil end,
   -- Every fake source peaks at 0.5, so the gain that reaches the target is target / 0.5.
   CalculateNormalization = function(_, _, target_db) return 10 ^ (target_db / 20) / 0.5 end,
 

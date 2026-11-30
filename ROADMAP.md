@@ -46,12 +46,13 @@ What an agent needs between "the project is open" and "the mix can start".
 
 ## 0.3: MIDI
 
-MIDI is the least covered area (8 of 75 functions).
+MIDI was the least covered area (8 of 75 functions; 22 since [#20](https://github.com/ansromanov/reaper-mcp-rs/issues/20)).
 
-- Edit and delete notes, not only add them.
-- CC, pitch bend, program change and aftertouch events, including CC shapes.
-- Text, lyric and sysex events.
-- Quantize and humanize by the project grid.
+- [x] Edit and delete notes, not only add them.
+- [x] CC, pitch bend, program change and aftertouch events, including CC shapes.
+- [x] Text, lyric and sysex events.
+- [x] Quantize by the project grid or a note value.
+- Humanize.
 
 ## 0.4: take FX and envelopes
 

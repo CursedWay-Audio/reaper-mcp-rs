@@ -119,6 +119,33 @@ ok("add_midi_notes", {"track": 0, "item": 0, "notes": [
 ]})
 notes = ok("list_midi_notes", {"track": 0, "item": 0}) or {}
 check("eight notes", len(notes.get("notes", [])) == 8, len(notes.get("notes", [])))
+# MIDI editing (#20).
+ok("set_midi_notes", {"track": 0, "item": 0, "notes": [{"index": 0, "velocity": 127}]})
+first = ((ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes") or [{}])[0]
+check("note velocity changed", first.get("velocity") == 127, first)
+ok("add_midi_events", {"track": 0, "item": 0, "events": [
+    {"kind": "cc", "time_seconds": 0, "controller": 1, "value": 100, "shape": "linear"},
+    {"kind": "pitch_bend", "time_seconds": 1, "value": 4096},
+    {"kind": "program", "time_seconds": 0, "program": 5},
+    {"kind": "lyric", "time_seconds": 0.5, "text": "la"},
+    {"kind": "sysex", "time_seconds": 0, "data": "7E 7F 09 01"}]})
+events = (ok("list_midi_events", {"track": 0, "item": 0}) or {}).get("events", [])
+by_kind = {e.get("kind"): e for e in events}
+check("CC with linear shape", by_kind.get("cc", {}).get("shape") == "linear" and by_kind["cc"].get("value") == 100,
+      by_kind.get("cc"))
+check("pitch bend 4096", by_kind.get("pitch_bend", {}).get("value") == 4096, by_kind.get("pitch_bend"))
+check("program 5", by_kind.get("program", {}).get("program") == 5, by_kind.get("program"))
+check("lyric la", by_kind.get("lyric", {}).get("text") == "la", by_kind.get("lyric"))
+check("sysex bytes", by_kind.get("sysex", {}).get("data") == "7E 7F 09 01", by_kind.get("sysex"))
+ok("add_midi_notes", {"track": 0, "item": 0, "notes": [{"start_seconds": 0.3, "end_seconds": 0.45, "pitch": 90}]})
+ok("quantize_midi", {"track": 0, "item": 0, "grid": "1/8", "pitch": 90})
+late = [n for n in (ok("list_midi_notes", {"track": 0, "item": 0, "pitch": 90}) or {}).get("notes", [])]
+check("quantized to 0.25 s", bool(late) and abs(late[0]["start_seconds"] - 0.25) < 1e-6, late)
+deleted = ok("delete_midi_notes", {"track": 0, "item": 0, "pitch": 90}) or {}
+check("extra note deleted", deleted.get("deleted") == 1 and deleted.get("note_count") == 8, deleted)
+deleted = ok("delete_midi_events", {"track": 0, "item": 0, "all": True}) or {}
+check("all events deleted", deleted.get("deleted") == 5, deleted)
+
 ok("set_envelope_points", {"track": 1, "envelope": "Volume", "points": [
     {"time": 0, "value_db": -12}, {"time": 4, "value_db": 0},
 ]})

@@ -1,0 +1,69 @@
+//! MIDI editing tools: notes, channel events, text and sysex events, quantize.
+
+use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
+
+use super::ReaperMcp;
+use crate::{args::*, bridge::bridge_tool};
+
+#[tool_router(router = midi_router, vis = "pub(crate)")]
+impl ReaperMcp {
+    #[tool(
+        description = "Change MIDI notes by index (from list_midi_notes): pitch, velocity, channel, start, end, mute. Fields that are not given keep their value."
+    )]
+    async fn set_midi_notes(
+        &self,
+        Parameters(args): Parameters<SetMidiNotesArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "set_midi_notes", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Delete MIDI notes by index, or every note matching a pitch and/or time range, or all notes. Returns how many were deleted."
+    )]
+    async fn delete_midi_notes(
+        &self,
+        Parameters(args): Parameters<DeleteMidiNotesArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "delete_midi_notes", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "List the non-note MIDI events of an item in time order: CC (with shape), pitch bend (-8192..8191), program change, channel pressure, poly aftertouch, text, lyric, marker, cue and sysex (hex)."
+    )]
+    async fn list_midi_events(
+        &self,
+        Parameters(args): Parameters<ListMidiEventsArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "list_midi_events", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Add MIDI events to an item: CC (with an optional curve shape), pitch bend, program change, channel pressure, poly aftertouch, text, lyric, marker, cue or sysex."
+    )]
+    async fn add_midi_events(
+        &self,
+        Parameters(args): Parameters<AddMidiEventsArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "add_midi_events", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Delete non-note MIDI events matching a kind, a CC controller and/or a time range, or all of them. Returns how many were deleted."
+    )]
+    async fn delete_midi_events(
+        &self,
+        Parameters(args): Parameters<DeleteMidiEventsArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "delete_midi_events", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Quantize MIDI note starts to the project grid or a note value (1/1 to 1/64, triplets) with a strength in percent; lengths are kept unless ends is true."
+    )]
+    async fn quantize_midi(
+        &self,
+        Parameters(args): Parameters<QuantizeMidiArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "quantize_midi", to_args(&args)).await
+    }
+}

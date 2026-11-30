@@ -1,0 +1,303 @@
+-- MIDI editing: change and delete notes, CC and other channel events, text and sysex events,
+-- quantize. Times are project seconds; channels are 0-15, as in list_midi_notes.
+-- Loaded by reaper_mcp_handlers.lua with the shared helpers and the handlers table.
+
+local S, handlers = ...
+
+local midi_take, require_int, undo = S.midi_take, S.require_int, S.undo
+
+local function byte_range(value, field, low, high, prefix)
+  if type(value) ~= "number" or value % 1 ~= 0 or value < low or value > high then
+    error(prefix .. field .. " must be from " .. low .. " to " .. high, 0)
+  end
+  return math.floor(value)
+end
+
+local function note_count(take)
+  local _, notes = reaper.MIDI_CountEvts(take)
+  return notes
+end
+
+-- Changes notes by index; fields that are not given keep their value.
+handlers.set_midi_notes = function(args)
+  local take = midi_take(args)
+  if type(args.notes) ~= "table" or #args.notes == 0 then error("notes must be a non-empty list", 0) end
+  local count = note_count(take)
+  for i, note in ipairs(args.notes) do
+    local prefix = "note " .. i .. ": "
+    if type(note.index) ~= "number" or note.index < 0 or note.index >= count or note.index % 1 ~= 0 then
+      error(prefix .. "no note with index " .. tostring(note.index), 0)
+    end
+    if note.pitch ~= nil then byte_range(note.pitch, "pitch", 0, 127, prefix) end
+    if note.velocity ~= nil then byte_range(note.velocity, "velocity", 1, 127, prefix) end
+    if note.channel ~= nil then byte_range(note.channel, "channel", 0, 15, prefix) end
+  end
+  return undo("set MIDI notes", function()
+    for _, note in ipairs(args.notes) do
+      local start_ppq = note.start_seconds and reaper.MIDI_GetPPQPosFromProjTime(take, note.start_seconds) or nil
+      local end_ppq = note.end_seconds and reaper.MIDI_GetPPQPosFromProjTime(take, note.end_seconds) or nil
+      reaper.MIDI_SetNote(take, note.index, nil, note.muted, start_ppq, end_ppq, note.channel, note.pitch,
+        note.velocity, true)
+    end
+    reaper.MIDI_Sort(take)
+    return { changed = #args.notes, note_count = note_count(take) }
+  end)
+end
+
+local function in_time(take, ppq, args)
+  local time = reaper.MIDI_GetProjTimeFromPPQPos(take, ppq)
+  if args.start_seconds ~= nil and time < args.start_seconds - 1e-9 then return false end
+  if args.end_seconds ~= nil and time >= args.end_seconds - 1e-9 then return false end
+  return true
+end
+
+-- Deletes notes by index, or every note that matches pitch and a time range; all = true deletes all.
+handlers.delete_midi_notes = function(args)
+  local take = midi_take(args)
+  local filtered = args.pitch ~= nil or args.start_seconds ~= nil or args.end_seconds ~= nil
+  if args.indexes == nil and not filtered and args.all ~= true then
+    error("give indexes, a filter (pitch, start_seconds, end_seconds) or all", 0)
+  end
+  local wanted = {}
+  if type(args.indexes) == "table" then
+    for _, index in ipairs(args.indexes) do wanted[require_int(index, "indexes", 0)] = true end
+  end
+  return undo("delete MIDI notes", function()
+    local deleted = 0
+    for i = note_count(take) - 1, 0, -1 do
+      local _, _, _, start_ppq, _, _, pitch = reaper.MIDI_GetNote(take, i)
+      local hit
+      if args.indexes ~= nil then
+        hit = wanted[i] == true
+      else
+        hit = (args.pitch == nil or args.pitch == pitch) and in_time(take, start_ppq, args)
+      end
+      if hit and reaper.MIDI_DeleteNote(take, i) then deleted = deleted + 1 end
+    end
+    return { deleted = deleted, note_count = note_count(take) }
+  end)
+end
+
+-- Channel events by status byte, and text and sysex events by type.
+local CHANNEL_KINDS = { [0xB0] = "cc", [0xE0] = "pitch_bend", [0xC0] = "program", [0xD0] = "channel_pressure",
+  [0xA0] = "aftertouch" }
+local CHANNEL_STATUS = {}
+for status, kind in pairs(CHANNEL_KINDS) do CHANNEL_STATUS[kind] = status end
+local TEXT_KINDS = { [-1] = "sysex", [1] = "text", [2] = "copyright", [3] = "track_name", [4] = "instrument",
+  [5] = "lyric", [6] = "marker", [7] = "cue" }
+local TEXT_TYPE = {}
+for kind_type, kind in pairs(TEXT_KINDS) do TEXT_TYPE[kind] = kind_type end
+local CC_SHAPES = { [0] = "square", "linear", "slow", "fast_start", "fast_end", "bezier" }
+local CC_SHAPE_VALUES = {}
+for value, name in pairs(CC_SHAPES) do CC_SHAPE_VALUES[name] = value end
+
+local function hex_bytes(text)
+  local out = {}
+  for byte in text:gmatch("%S+") do out[#out + 1] = string.format("%02X", byte:byte()) end
+  return table.concat(out, " ")
+end
+
+local function describe_cc(take, i)
+  local _, _, muted, ppq, status, channel, msg2, msg3 = reaper.MIDI_GetCC(take, i)
+  local kind = CHANNEL_KINDS[status & 0xF0] or string.format("0x%02X", status)
+  local event = { index = i, kind = kind, time_seconds = reaper.MIDI_GetProjTimeFromPPQPos(take, ppq),
+    channel = channel, muted = muted }
+  if kind == "cc" then
+    event.controller, event.value = msg2, msg3
+    local _, shape = reaper.MIDI_GetCCShape(take, i)
+    event.shape = CC_SHAPES[shape]
+  elseif kind == "pitch_bend" then
+    event.value = ((msg3 << 7) | msg2) - 8192
+  elseif kind == "program" then
+    event.program = msg2
+  elseif kind == "channel_pressure" then
+    event.value = msg2
+  elseif kind == "aftertouch" then
+    event.pitch, event.value = msg2, msg3
+  end
+  return event
+end
+
+local function describe_text(take, i)
+  local _, _, muted, ppq, kind_type, msg = reaper.MIDI_GetTextSysexEvt(take, i)
+  local kind = TEXT_KINDS[kind_type] or ("type_" .. tostring(kind_type))
+  local event = { index = i, kind = kind, time_seconds = reaper.MIDI_GetProjTimeFromPPQPos(take, ppq), muted = muted }
+  if kind == "sysex" then
+    local bytes = {}
+    for b = 1, #msg do bytes[#bytes + 1] = string.format("%02X", msg:byte(b)) end
+    event.data = table.concat(bytes, " ")
+  else
+    event.text = msg
+  end
+  return event
+end
+
+local function wanted_kinds(kinds)
+  if type(kinds) ~= "table" or #kinds == 0 then return nil end
+  local set = {}
+  for _, kind in ipairs(kinds) do set[kind] = true end
+  return set
+end
+
+handlers.list_midi_events = function(args)
+  local take = midi_take(args)
+  local kinds = wanted_kinds(args.kinds)
+  local _, _, cc_count, text_count = reaper.MIDI_CountEvts(take)
+  local events = {}
+  for i = 0, cc_count - 1 do
+    local event = describe_cc(take, i)
+    if not kinds or kinds[event.kind] then events[#events + 1] = event end
+  end
+  for i = 0, text_count - 1 do
+    local event = describe_text(take, i)
+    if not kinds or kinds[event.kind] then events[#events + 1] = event end
+  end
+  table.sort(events, function(a, b) return a.time_seconds < b.time_seconds end)
+  return { returned = #events, events = events }
+end
+
+local function sysex_bytes(data, prefix)
+  if type(data) ~= "string" or not data:match("^%s*%x%x[%s%x]*$") then
+    error(prefix .. 'data must be hex bytes like "7E 7F 09 01"', 0)
+  end
+  local bytes = {}
+  for pair in data:gmatch("%x%x") do bytes[#bytes + 1] = string.char(tonumber(pair, 16)) end
+  return table.concat(bytes)
+end
+
+-- The status byte and data bytes of a channel event, or nil for a text or sysex event.
+local function channel_message(event, prefix)
+  local kind = event.kind
+  if kind == "cc" then
+    return byte_range(event.controller, "controller", 0, 127, prefix), byte_range(event.value, "value", 0, 127, prefix)
+  elseif kind == "pitch_bend" then
+    local value = byte_range(event.value, "value", -8192, 8191, prefix) + 8192
+    return value & 0x7F, value >> 7
+  elseif kind == "program" then
+    return byte_range(event.program, "program", 0, 127, prefix), 0
+  elseif kind == "channel_pressure" then
+    return byte_range(event.value, "value", 0, 127, prefix), 0
+  elseif kind == "aftertouch" then
+    return byte_range(event.pitch, "pitch", 0, 127, prefix), byte_range(event.value, "value", 0, 127, prefix)
+  end
+end
+
+handlers.add_midi_events = function(args)
+  local take = midi_take(args)
+  if type(args.events) ~= "table" or #args.events == 0 then error("events must be a non-empty list", 0) end
+  local prepared = {}
+  for i, event in ipairs(args.events) do
+    local prefix = "event " .. i .. ": "
+    if type(event.time_seconds) ~= "number" then error(prefix .. "time_seconds must be a number", 0) end
+    local entry = { ppq = reaper.MIDI_GetPPQPosFromProjTime(take, event.time_seconds) }
+    if CHANNEL_STATUS[event.kind] then
+      entry.status = CHANNEL_STATUS[event.kind]
+      entry.channel = byte_range(event.channel or 0, "channel", 0, 15, prefix)
+      entry.msg2, entry.msg3 = channel_message(event, prefix)
+      if event.shape ~= nil then
+        entry.shape = CC_SHAPE_VALUES[event.shape]
+        if entry.shape == nil then error(prefix .. "shape must be square, linear, slow, fast_start, fast_end or bezier", 0) end
+      end
+    elseif event.kind == "sysex" then
+      entry.text_type, entry.msg = -1, sysex_bytes(event.data, prefix)
+    elseif TEXT_TYPE[event.kind] then
+      if type(event.text) ~= "string" then error(prefix .. "text must be a string", 0) end
+      entry.text_type, entry.msg = TEXT_TYPE[event.kind], event.text
+    else
+      error(prefix .. "kind must be cc, pitch_bend, program, channel_pressure, aftertouch, sysex, text, lyric, "
+        .. "marker, cue, copyright, track_name or instrument", 0)
+    end
+    prepared[i] = entry
+  end
+  return undo("add MIDI events", function()
+    for _, entry in ipairs(prepared) do
+      if entry.status then
+        reaper.MIDI_InsertCC(take, false, false, entry.ppq, entry.status, entry.channel, entry.msg2, entry.msg3)
+        if entry.shape then
+          -- REAPER keeps events in time order, so find the one just inserted.
+          local _, _, cc_count = reaper.MIDI_CountEvts(take)
+          for i = cc_count - 1, 0, -1 do
+            local _, _, _, ppq, status, channel, msg2, msg3 = reaper.MIDI_GetCC(take, i)
+            if math.abs(ppq - entry.ppq) < 0.5 and status == entry.status and channel == entry.channel
+                and msg2 == entry.msg2 and msg3 == entry.msg3 then
+              reaper.MIDI_SetCCShape(take, i, entry.shape, 0, true)
+              break
+            end
+          end
+        end
+      else
+        reaper.MIDI_InsertTextSysexEvt(take, false, false, entry.ppq, entry.text_type, entry.msg)
+      end
+    end
+    reaper.MIDI_Sort(take)
+    return { added = #prepared }
+  end)
+end
+
+-- Deletes channel, text and sysex events of a kind (and controller) in a time range; all = true deletes all.
+handlers.delete_midi_events = function(args)
+  local take = midi_take(args)
+  local filtered = args.kind ~= nil or args.controller ~= nil or args.start_seconds ~= nil or args.end_seconds ~= nil
+  if not filtered and args.all ~= true then error("give a filter (kind, controller, start_seconds, end_seconds) or all", 0) end
+  return undo("delete MIDI events", function()
+    local deleted = 0
+    local _, _, cc_count, text_count = reaper.MIDI_CountEvts(take)
+    for i = cc_count - 1, 0, -1 do
+      local event = describe_cc(take, i)
+      local _, _, _, ppq = reaper.MIDI_GetCC(take, i)
+      if (args.kind == nil or args.kind == event.kind)
+          and (args.controller == nil or args.controller == event.controller)
+          and in_time(take, ppq, args) and reaper.MIDI_DeleteCC(take, i) then
+        deleted = deleted + 1
+      end
+    end
+    if args.controller == nil then
+      for i = text_count - 1, 0, -1 do
+        local event = describe_text(take, i)
+        local _, _, _, ppq = reaper.MIDI_GetTextSysexEvt(take, i)
+        if (args.kind == nil or args.kind == event.kind) and in_time(take, ppq, args)
+            and reaper.MIDI_DeleteTextSysexEvt(take, i) then
+          deleted = deleted + 1
+        end
+      end
+    end
+    return { deleted = deleted }
+  end)
+end
+
+local GRID_QN = { ["1/1"] = 4, ["1/2"] = 2, ["1/4"] = 1, ["1/8"] = 0.5, ["1/16"] = 0.25, ["1/32"] = 0.125,
+  ["1/64"] = 0.0625, ["1/4T"] = 2 / 3, ["1/8T"] = 1 / 3, ["1/16T"] = 1 / 6 }
+
+-- Moves note starts toward the nearest grid line by strength percent; the length is kept
+-- unless ends = true quantizes the ends too.
+handlers.quantize_midi = function(args)
+  local take = midi_take(args)
+  local grid = args.grid or "grid"
+  local step = GRID_QN[grid]
+  if grid == "grid" then
+    local _, division = reaper.GetSetProjectGrid(0, false)
+    step = division * 4
+  end
+  if not step then error("grid must be grid, 1/1, 1/2, 1/4, 1/8, 1/16, 1/32, 1/64, 1/4T, 1/8T or 1/16T", 0) end
+  local strength = (args.strength or 100) / 100
+  if type(strength) ~= "number" or strength < 0 or strength > 1 then error("strength must be from 0 to 100", 0) end
+  local function snap(ppq)
+    local qn = reaper.MIDI_GetProjQNFromPPQPos(take, ppq)
+    local target = math.floor(qn / step + 0.5) * step
+    return reaper.MIDI_GetPPQPosFromProjQN(take, qn + (target - qn) * strength)
+  end
+  return undo("quantize MIDI", function()
+    local count = note_count(take)
+    for i = 0, count - 1 do
+      local _, _, _, start_ppq, end_ppq, _, pitch = reaper.MIDI_GetNote(take, i)
+      if args.pitch == nil or args.pitch == pitch then
+        local new_start = snap(start_ppq)
+        local new_end = args.ends == true and snap(end_ppq) or end_ppq + (new_start - start_ppq)
+        if new_end <= new_start then new_end = end_ppq end
+        reaper.MIDI_SetNote(take, i, nil, nil, new_start, new_end, nil, nil, nil, true)
+      end
+    end
+    reaper.MIDI_Sort(take)
+    return { quantized = count, grid = grid, strength = strength * 100 }
+  end)
+end

@@ -298,15 +298,7 @@ handlers.set_media_offline = function(args)
 end
 
 -- MIDI -----------------------------------------------------------------------------------------
-local function midi_take(args)
-  local track = resolve_track(args.track)
-  local index = require_int(args.item, "item", 0)
-  local item = reaper.GetTrackMediaItem(track, index)
-  if not item then error("item index is out of range") end
-  local take = reaper.GetActiveTake(item)
-  if not take or not reaper.TakeIsMIDI(take) then error("the item has no MIDI take") end
-  return take, item, track, index
-end
+local midi_take = S.midi_take
 
 handlers.list_midi_notes = function(args)
   local take = midi_take(args)
