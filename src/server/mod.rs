@@ -149,7 +149,9 @@ impl ReaperMcp {
         bridge_tool_timeout(&self.bridge, "open_project", to_args(&args), LONG_TIMEOUT).await
     }
 
-    #[tool(description = "Save the current project in place, or save a copy to `path`.")]
+    #[tool(
+        description = "Save the current project in place, or save a copy to `path` (the project keeps its own path). Returns `path` (the file written) and `project_path`; fails when the copy was not written."
+    )]
     async fn save_project(&self, Parameters(args): Parameters<SaveProjectArgs>) -> CallToolResult {
         bridge_tool_timeout(&self.bridge, "save_project", to_args(&args), LONG_TIMEOUT).await
     }

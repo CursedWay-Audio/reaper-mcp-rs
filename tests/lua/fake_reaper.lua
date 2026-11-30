@@ -288,6 +288,16 @@ local fake = {
   -- Project info, tempo map and time conversion.
   GetProjectName = function() return "fake-project.rpp" end,
   EnumProjects = function() return {}, "/fake/project.rpp" end,
+  Audio_IsRunning = function() return 1 end,
+  Main_SaveProject = function() project.dirty = false end,
+  -- Saving a copy writes the file like REAPER does, and leaves the project's own path alone.
+  Main_SaveProjectEx = function(_, path)
+    local file = io.open(path, "wb")
+    if file then
+      file:write("<REAPER_PROJECT\n>\n")
+      file:close()
+    end
+  end,
   GetProjectLength = function()
     local length = 0
     for _, track in ipairs(project.tracks) do

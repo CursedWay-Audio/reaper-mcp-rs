@@ -548,7 +548,7 @@ Run a REAPER action by numeric ID or named command. Escape hatch for features wi
 
 ## `save_project`
 
-Save the current project in place, or save a copy to `path`.
+Save the current project in place, or save a copy to `path` (the project keeps its own path). Returns `path` (the file written) and `project_path`; fails when the copy was not written.
 
 | Argument | Type | Description |
 |---|---|---|

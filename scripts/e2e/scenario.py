@@ -1,0 +1,133 @@
+"""End-to-end scenario: drives reaper-mcp-rs over stdio MCP against a running REAPER.
+
+Usage: python3 -I scenario.py <reaper-mcp-rs binary> <IPC directory> <work directory>
+
+Expects REAPER with the bridge running and an empty project (started with -new). Prints one
+line per check and exits non-zero when one fails. Uses only REAPER's bundled plugins.
+"""
+import json
+import os
+import subprocess
+import sys
+
+server, ipc, work = sys.argv[1:4]
+proc = subprocess.Popen(
+    [server], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    env={**os.environ, "REAPER_MCP_DIR": ipc},
+)
+failures = []
+request_id = 0
+
+
+def rpc(method, params=None):
+    global request_id
+    message = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+    if not method.startswith("notifications/"):
+        request_id += 1
+        message["id"] = request_id
+    proc.stdin.write(json.dumps(message) + "\n")
+    proc.stdin.flush()
+    if "id" not in message:
+        return None
+    while True:
+        reply = json.loads(proc.stdout.readline())
+        if reply.get("id") == request_id:
+            return reply
+
+
+def call(name, args=None):
+    """Calls a tool; returns (ok, parsed result or error text)."""
+    reply = rpc("tools/call", {"name": name, "arguments": args or {}})
+    result = reply.get("result", {})
+    text = result.get("content", [{}])[0].get("text", "")
+    if result.get("isError") or "error" in reply:
+        return False, text or json.dumps(reply.get("error"))
+    try:
+        return True, json.loads(text)
+    except ValueError:
+        return True, text
+
+
+def check(label, condition, detail=""):
+    print(f"{'PASS' if condition else 'FAIL'} {label}" + (f"  ({detail})" if detail and not condition else ""))
+    if not condition:
+        failures.append(label)
+
+
+def ok(name, args=None):
+    success, value = call(name, args)
+    check(f"{name} succeeds", success, str(value)[:300])
+    return value if success else None
+
+
+init = rpc("initialize", {
+    "protocolVersion": "2025-06-18", "capabilities": {},
+    "clientInfo": {"name": "reaper-mcp-e2e", "version": "1"},
+})
+print("server:", init["result"]["serverInfo"])
+rpc("notifications/initialized")
+tools = rpc("tools/list")["result"]["tools"]
+check("tools are listed", len(tools) > 70, f"{len(tools)} tools")
+
+health = ok("health") or {}
+check("bridge is connected", health.get("connected") is True, health)
+
+# Tracks.
+ok("create_track", {"name": "Synth"})
+ok("create_track", {"name": "Bass"})
+track = ok("set_track", {"track": 1, "volume_db": -6, "pan": -0.25}) or {}
+check("fader is -6 dB", abs(track.get("volume_db", 0) + 6) < 0.01, track.get("volume_db"))
+names = [t["name"] for t in ok("list_tracks") or []]
+check("tracks are Synth, Bass", names == ["Synth", "Bass"], names)
+
+# FX and parameters by displayed value.
+ok("add_fx", {"track": 0, "name": "ReaSynth"})
+ok("add_fx", {"track": 0, "name": "ReaEQ"})
+gain = ok("set_fx_param", {"track": 0, "fx": 1, "param": "Gain-Low Shelf", "display_value": -6}) or {}
+check("ReaEQ gain shows -6.0", gain.get("formatted") == "-6.0", gain.get("formatted"))
+freq = ok("set_fx_param", {"track": 0, "fx": 1, "param": "freq-low", "display_value": 250}) or {}
+check("ReaEQ frequency shows 250.0", freq.get("formatted") == "250.0", freq.get("formatted"))
+
+# Markers, MIDI, automation, musical time.
+ok("add_markers", {"markers": [
+    {"name": "Intro", "position_seconds": 0},
+    {"name": "Hook", "position_seconds": 2, "end_seconds": 4, "color": "#ff8800"},
+]})
+markers = ok("list_markers") or []
+check("two markers, one region", len(markers) == 2 and any(m.get("is_region") for m in markers), markers)
+ok("create_midi_item", {"track": 0, "start_seconds": 0, "end_seconds": 4})
+ok("add_midi_notes", {"track": 0, "item": 0, "notes": [
+    {"start_seconds": i * 0.5, "end_seconds": i * 0.5 + 0.4, "pitch": 48 + (i % 4) * 4, "velocity": 100}
+    for i in range(8)
+]})
+notes = ok("list_midi_notes", {"track": 0, "item": 0}) or {}
+check("eight notes", len(notes.get("notes", [])) == 8, len(notes.get("notes", [])))
+ok("set_envelope_points", {"track": 1, "envelope": "Volume", "points": [
+    {"time": 0, "value_db": -12}, {"time": 4, "value_db": 0},
+]})
+ok("move_items", {"tracks": [0], "value": 0.5, "unit": "bar"})
+items = ok("list_items", {"track": 0}) or []
+check("item moved to bar 1 beat 3", bool(items) and items[0].get("position_bbt") == "1.3.00", items[:1])
+ok("move_items", {"tracks": [0], "value": -0.5, "unit": "bar"})
+ok("project_snapshot")
+
+# Render and analyse.
+render = ok("render_project", {"directory": work, "name": "e2e-mix", "format": "float32"}) or {}
+check("render wrote the file", not render.get("warnings"), render.get("warnings"))
+mix = os.path.join(work, "e2e-mix.wav")
+analysis = ok("analyze_audio", {"path": mix}) if os.path.exists(mix) else None
+if analysis:
+    check("the render is not silent", analysis["peak_dbfs"] > -40, analysis["peak_dbfs"])
+
+# Saving a copy and errors.
+copy = os.path.join(work, "e2e-copy.rpp")
+saved = ok("save_project", {"path": copy}) or {}
+check("save_project reports the copy", saved.get("path") == copy and os.path.exists(copy), saved)
+success, message = call("rename_track", {"index": 9, "name": "x"})
+check("bad index fails with a clean message",
+      not success and message.endswith("failed: track index is out of range"), message)
+
+proc.stdin.close()
+proc.wait(timeout=10)
+print(f"\n{'all checks passed' if not failures else f'{len(failures)} failed: ' + ', '.join(failures)}")
+sys.exit(1 if failures else 0)

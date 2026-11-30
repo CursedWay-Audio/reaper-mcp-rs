@@ -96,7 +96,8 @@ local function run_request(request)
     response.ok = true
     response.result = result
   else
-    response.error = tostring(result)
+    -- error("message") prefixes the handler file and line; the caller only needs the message.
+    response.error = (tostring(result):gsub("^[^\n]-%.lua:%d+: ", "", 1))
   end
   return response
 end

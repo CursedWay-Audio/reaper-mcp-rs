@@ -146,3 +146,13 @@ fn a_stopped_bridge_is_reported() {
         .contains("heartbeat missing"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn errors_carry_the_message_without_the_lua_file_location() {
+    let reaper = reaper!();
+    let error = reaper.call_err("rename_track", json!({"index": 3, "name": "x"}));
+    assert_eq!(
+        error,
+        "REAPER command rename_track failed: track index is out of range"
+    );
+}
