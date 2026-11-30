@@ -35,6 +35,8 @@ handlers.get_project_info = function()
     tempo_bpm = tempo,
     time_signature = { numerator = numerator, denominator = denominator },
     length_seconds = reaper.GetProjectLength(0),
+    -- The project play rate (the Rate control): a render lasts length_seconds / play_rate.
+    play_rate = reaper.Master_GetPlayRate(0),
     sample_rate = reaper.GetSetProjectInfo(0, "PROJECT_SRATE", 0, false),
     track_count = reaper.CountTracks(0),
     reaper_version = reaper.GetAppVersion(),

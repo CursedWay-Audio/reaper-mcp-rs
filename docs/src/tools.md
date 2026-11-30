@@ -18,7 +18,8 @@ installed REAPER to load the bridge again. None of them terminates REAPER.
 
 ## Projects and tabs
 
-`get_project_info` (name, tempo, time signature, track count, sample rate, length), `open_project`,
+`get_project_info` (name, tempo, time signature, track count, sample rate, length, and the play
+rate: a render lasts length / play rate), `open_project`,
 `save_project`, `set_project_sample_rate`. Project tabs: `list_projects`, `switch_project`,
 `new_project_tab` and `close_project_tab`. Closing **requires `index`**, keeps the active tab
 active and refuses a tab with unsaved changes or the last tab.

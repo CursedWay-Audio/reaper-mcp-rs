@@ -156,3 +156,55 @@ fn errors_carry_the_message_without_the_lua_file_location() {
         "REAPER command rename_track failed: track index is out of range"
     );
 }
+
+fn write_heartbeat(dir: &std::path::Path, age_seconds: u64) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    fs::write(dir.join("heartbeat"), (now - age_seconds).to_string()).unwrap();
+}
+
+/// A modal dialog (for example REAPER's project load warning) stops the bridge mid-command; the
+/// timeout must say so instead of only reporting the time.
+#[test]
+fn a_timeout_while_the_heartbeat_stopped_points_at_a_dialog() {
+    let dir = std::env::temp_dir().join(format!("reaper-mcp-test-{}", uuid::Uuid::new_v4()));
+    let client = BridgeClient::with_dir(&dir).unwrap();
+    write_heartbeat(&dir, 4);
+    let error = client
+        .call("open_project", json!({}), std::time::Duration::from_secs(2))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("REAPER stopped responding during open_project"),
+        "{error}"
+    );
+    assert!(error.contains("dialog"), "{error}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_timeout_with_a_live_heartbeat_reports_only_the_time() {
+    let dir = std::env::temp_dir().join(format!("reaper-mcp-test-{}", uuid::Uuid::new_v4()));
+    let client = BridgeClient::with_dir(&dir).unwrap();
+    let beat_dir = dir.clone();
+    let beating = std::thread::spawn(move || {
+        for _ in 0..15 {
+            write_heartbeat(&beat_dir, 0);
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    });
+    let error = client
+        .call(
+            "render_project",
+            json!({}),
+            std::time::Duration::from_secs(2),
+        )
+        .unwrap_err()
+        .to_string();
+    beating.join().unwrap();
+    assert!(error.contains("timed out after"), "{error}");
+    assert!(!error.contains("dialog"), "{error}");
+    let _ = fs::remove_dir_all(&dir);
+}

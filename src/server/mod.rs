@@ -105,7 +105,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Read the current REAPER project name, tempo, time signature, and track count."
+        description = "Read the current REAPER project: name, path, tempo, time signature, length, play rate (a render lasts length / play rate), sample rate and track count."
     )]
     async fn get_project_info(&self) -> CallToolResult {
         bridge_tool(&self.bridge, "get_project_info", json!({})).await

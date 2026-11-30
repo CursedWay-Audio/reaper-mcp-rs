@@ -1,0 +1,192 @@
+"""End-to-end scenario on a realistic multitrack project, built through the MCP tools the way an
+agent would build it, then mixed, rendered, exported and reopened.
+
+Usage: python3 -I project_scenario.py <reaper-mcp-rs binary> <IPC directory> <work directory>
+
+Expects REAPER with the bridge running. Works in a new project tab and closes it at the end.
+Audio comes from make_audio.py (8 bars at 120 BPM: Intro, Verse, Chorus).
+"""
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from mcp_client import call, check, finish, ok, start  # noqa: E402
+
+server, ipc, work = sys.argv[1:4]
+audio = os.path.join(work, "audio")
+subprocess.run([sys.executable, "-I", os.path.join(HERE, "make_audio.py"), audio], check=True)
+start(server, ipc)
+
+# The project: index, name, folder depth, source file, FX, pan, color.
+TRACKS = [
+    ("MIX BUS", 1, None, ["ReaComp", "ReaLimit"], 0, "#606060"),
+    ("DRUMS", 1, None, ["ReaComp"], 0, "#c0392b"),
+    ("Kick", 0, "Kick.wav", ["ReaEQ"], 0, "#c0392b"),
+    ("Snare", 0, "Snare.wav", ["ReaComp"], 0, "#c0392b"),
+    ("Hats", 0, "Hats.wav", [], 0.3, "#c0392b"),
+    ("Overheads", -1, "Overheads.wav", ["ReaEQ"], 0, "#c0392b"),
+    ("BASS", 1, None, [], 0, "#2980b9"),
+    ("Bass DI", -1, "Bass DI.wav", ["ReaComp", "ReaEQ"], 0, "#2980b9"),
+    ("GUITARS", 1, None, [], 0, "#27ae60"),
+    ("Gtr L", 0, "Gtr L.wav", ["ReaEQ"], -0.7, "#27ae60"),
+    ("Gtr R", -1, "Gtr R.wav", ["ReaEQ"], 0.7, "#27ae60"),
+    ("VOCALS", 1, None, [], 0, "#8e44ad"),
+    ("Lead Vox", -1, "Lead Vox.wav", ["ReaComp", "ReaEQ"], 0, "#8e44ad"),
+    ("Keys", -1, None, ["ReaSynth"], 0, "#f39c12"),
+    ("RETURNS", 1, None, [], 0, "#7f8c8d"),
+    ("Reverb", 0, None, ["ReaVerbate"], 0, "#7f8c8d"),
+    ("Delay", -1, None, ["ReaDelay"], 0, "#7f8c8d"),
+]
+INDEX = {name: i for i, (name, *_rest) in enumerate(TRACKS)}
+
+# Build ---------------------------------------------------------------------------------------
+tab = ok("new_project_tab") or {}
+ok("set_tempo_map", {"markers": [{"quarter_notes": 0, "bpm": 120, "numerator": 4, "denominator": 4}]})
+for name, depth, source, fx, pan, color in TRACKS:
+    index = INDEX[name]
+    ok("create_track", {"name": name})
+    ok("set_track", {"track": index, "pan": pan, "color": color})
+    if source:
+        ok("insert_media", {"track": index, "path": os.path.join(audio, source), "position": 0})
+    for plugin in fx:
+        ok("add_fx", {"track": index, "name": plugin})
+for name, depth, *_rest in TRACKS:
+    if depth:
+        ok("set_track_folder_depth", {"index": INDEX[name], "depth": depth})
+# Keys: a ReaSynth part in the chorus.
+ok("create_midi_item", {"track": INDEX["Keys"], "start_seconds": 8, "end_seconds": 16})
+ok("add_midi_notes", {"track": INDEX["Keys"], "item": 0, "notes": [
+    {"start_seconds": 8 + bar * 2, "end_seconds": 9.9 + bar * 2, "pitch": pitch, "velocity": 70}
+    for bar, chord in enumerate([(57, 60, 64), (53, 57, 60), (48, 52, 55), (55, 59, 62)]) for pitch in chord]})
+# Sends to the returns, and some mixing.
+for source, destination, level in [("Snare", "Reverb", -12), ("Lead Vox", "Reverb", -8), ("Lead Vox", "Delay", -14),
+                                   ("Gtr L", "Reverb", -18), ("Gtr R", "Reverb", -18)]:
+    ok("create_send", {"source": INDEX[source], "destination": INDEX[destination], "volume_db": level})
+ok("set_track", {"track": INDEX["Reverb"], "volume_db": -6})
+ok("set_fx_param", {"track": INDEX["Lead Vox"], "fx": 0, "param": 0, "display_value": -18})
+ok("set_fx_param", {"track": INDEX["MIX BUS"], "fx": 1, "param": 0, "display_value": -1})
+ok("add_markers", {"markers": [
+    {"name": "Intro", "position_seconds": 0, "end_seconds": 4, "color": "#3498db"},
+    {"name": "Verse", "position_seconds": 4, "end_seconds": 8, "color": "#2ecc71"},
+    {"name": "Chorus", "position_seconds": 8, "end_seconds": 16, "color": "#e74c3c"}]})
+project_dir = os.path.join(work, "Realistic")
+os.makedirs(project_dir, exist_ok=True)
+rpp = os.path.join(project_dir, "Realistic.rpp")
+ok("save_project", {"path": rpp})
+# Open the saved file, so the project has a path (needed by the fresh renders).
+ok("open_project", {"path": rpp, "discard_unsaved": True})
+
+# Structure -----------------------------------------------------------------------------------
+info = ok("get_project_info") or {}
+check("17 tracks, about 16 s long", info.get("track_count") == 17 and abs(info.get("length_seconds", 0) - 16) < 0.1,
+      info)
+snapshot = ok("project_snapshot") or {}
+tracks = snapshot.get("tracks", [])
+# project_snapshot calls the parent folder `parent` (describe_track says parent_index).
+parents = {t.get("name"): t.get("parent") for t in tracks}
+check("folders: Kick in DRUMS, DRUMS in MIX BUS, Reverb in RETURNS",
+      parents.get("Kick") == INDEX["DRUMS"] and parents.get("DRUMS") == INDEX["MIX BUS"]
+      and parents.get("Reverb") == INDEX["RETURNS"] and parents.get("RETURNS") is None, parents)
+vox = ok("describe_track", {"track": INDEX["Lead Vox"]}) or {}
+destinations = sorted(s.get("other_name") for s in vox.get("sends", []))
+check("Lead Vox sends to Reverb and Delay", destinations == ["Delay", "Reverb"], vox.get("sends"))
+check("Lead Vox chain is ReaComp then ReaEQ", [f.get("name", "").split(": ")[-1] for f in vox.get("fx_chain", [])]
+      == ["ReaComp (Cockos)", "ReaEQ (Cockos)"], vox.get("fx_chain"))
+reverb = ok("describe_track", {"track": INDEX["Reverb"]}) or {}
+check("Reverb receives four sends", len(reverb.get("receives", [])) == 4, reverb.get("receives"))
+plugins = ok("list_plugins") or {}
+comp = next((p for p in plugins.get("plugins", []) if "ReaComp" in p.get("name", "")), {})
+check("five ReaComp instances", comp.get("instances") == 5 or comp.get("count") == 5, comp)
+
+# Editing -------------------------------------------------------------------------------------
+moves = ok("move_items", {"tracks": [INDEX["DRUMS"]], "with_children": True, "value": 1, "dry_run": True}) or {}
+check("moving DRUMS with children would move its four items", len(moves.get("moves", moves.get("items", []))) == 4,
+      moves)
+norm = ok("normalize_items", {"tracks": [INDEX["Kick"], INDEX["Snare"]], "target_db": -6, "dry_run": True}) or {}
+check("normalizing kick and snare would touch two items", len(norm.get("items", [])) == 2, norm)
+ok("normalize_items", {"tracks": [INDEX["Kick"]], "target_db": -3})
+kick = (ok("list_items", {"track": INDEX["Kick"]}) or [{}])[0]
+check("kick item gain changed by normalization", abs(kick.get("volume_db", 0)) > 0.1, kick)
+batch = ok("batch", {"calls": [{"tool": "set_track", "args": {"track": INDEX["Hats"], "volume_db": -4}},
+                              {"tool": "set_track", "args": {"track": INDEX["Keys"], "volume_db": -10}}]}) or {}
+check("batch ran two calls", len(batch.get("results", [])) == 2, batch)
+
+# Rendering and analysis ----------------------------------------------------------------------
+renders = os.path.join(work, "renders")
+os.makedirs(renders, exist_ok=True)
+mix = ok("render_project", {"directory": renders, "name": "mix", "format": "float32"}) or {}
+check("mix rendered", not mix.get("warnings"), mix.get("warnings"))
+analysis = ok("analyze_audio", {"path": os.path.join(renders, "mix.wav")}) or {}
+check("mix loudness between -30 and -6 LUFS", -30 < (analysis.get("integrated_lufs") or -99) < -6, analysis.get(
+    "integrated_lufs"))
+check("mix has real stereo width", (analysis.get("side_to_mid_db") or -99) > -40, analysis.get("side_to_mid_db"))
+compare = ok("compare_audio", {"a": os.path.join(audio, "reference.wav"), "b": os.path.join(renders, "mix.wav")}) or {}
+check("mix compared with the reference", isinstance(compare.get("loudness_difference_lu"), (int, float)), compare)
+
+stems = ok("render_stems", {"directory": renders, "tracks": [INDEX[n] for n in ("DRUMS", "BASS", "GUITARS", "VOCALS")],
+                            "format": "float32"}) or {}
+check("four group stems written", len(stems.get("files", [])) == 4 and not stems.get("warnings"), stems)
+for name in ("DRUMS", "BASS", "GUITARS", "VOCALS"):
+    path = os.path.join(renders, name + ".wav")
+    stem = ok("analyze_audio", {"path": path}) if os.path.exists(path) else {}
+    check(f"{name} stem is not silent", (stem or {}).get("peak_dbfs", -150) > -40, (stem or {}).get("peak_dbfs"))
+
+variants = ok("render_variants", {"directory": renders, "tracks": [INDEX["MIX BUS"]], "format": "float32",
+                                  "variants": [{"name": "full"}, {"name": "novox", "mute": ["Lead Vox"]}]}) or {}
+full, novox = os.path.join(renders, "MIX BUS-full.wav"), os.path.join(renders, "MIX BUS-novox.wav")
+check("two variants written", os.path.exists(full) and os.path.exists(novox), variants)
+if os.path.exists(full) and os.path.exists(novox):
+    diff = ok("compare_audio", {"a": full, "b": novox}) or {}
+    check("muting the vocal makes the mix quieter", (diff.get("loudness_difference_lu") or 0) < -0.1,
+          diff.get("loudness_difference_lu"))
+lead = (ok("get_track", {"track": INDEX["Lead Vox"]}) or {})
+check("variants restored the vocal's mute", lead.get("mute") is False, lead.get("mute"))
+
+sections = ok("render_regions", {"directory": renders, "format": "float32"}) or {}
+check("three section files", sorted(os.path.basename(f["path"]) for f in sections.get("files", []))
+      == ["Chorus.wav", "Intro.wav", "Verse.wav"], sections)
+levels = {}
+for name in ("Intro", "Chorus"):
+    path = os.path.join(renders, name + ".wav")
+    levels[name] = ((ok("analyze_audio", {"path": path}) if os.path.exists(path) else {}) or {}).get("integrated_lufs")
+check("the chorus is louder than the intro", (levels.get("Chorus") or -99) > (levels.get("Intro") or 0) + 2, levels)
+
+# Templates and FX chains ---------------------------------------------------------------------
+templates = os.path.join(work, "templates")
+exported = ok("export_mix_template", {"directory": templates}) or {}
+written = sorted(os.listdir(templates)) if os.path.isdir(templates) else []
+# Files are named <project>-<group>.RTrackTemplate; a master chain is only written when the master has FX.
+groups = {name.split("-", 1)[-1].rsplit(".", 1)[0] for name in written if name.endswith(".RTrackTemplate")}
+check("a mix template for every group", {"drums", "bass", "guitars", "vocals", "mix-bus", "returns"} <= groups, written)
+vocals_template = next((os.path.join(templates, n) for n in written if n.endswith("-vocals.RTrackTemplate")), "")
+ok("create_track", {"name": "Vox Double"})
+double = len(TRACKS)
+ok("apply_track_fx_template", {"template_path": vocals_template,
+                               "source_track": "Lead Vox", "target_track": double})
+fx = [f.get("name") for f in ok("list_fx", {"track": double}) or []]
+check("the template gave Vox Double the Lead Vox chain", len(fx) == 2 and "ReaComp" in (fx[0] or ""), fx)
+chain = os.path.join(templates, "bass.RfxChain")
+ok("export_fx_chain", {"track": INDEX["Bass DI"], "path": chain})
+ok("create_track", {"name": "Bass Amp"})
+ok("import_fx_chain", {"track": double + 1, "path": chain})
+fx = [f.get("name") for f in ok("list_fx", {"track": double + 1}) or []]
+check("the FX chain file recreated the bass chain", len(fx) == 2, fx)
+
+# Round trip ----------------------------------------------------------------------------------
+before = ok("project_snapshot") or {}
+ok("save_project")
+ok("open_project", {"path": rpp, "discard_unsaved": True})
+after = ok("project_snapshot") or {}
+check("the reopened project matches the saved one", before.get("tracks") == after.get("tracks"),
+      [t.get("name") for t in after.get("tracks", [])])
+
+projects = ok("list_projects") or {}
+tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects
+index = next((p.get("index") for p in tabs if (p.get("path") or "").endswith("Realistic.rpp")), None)
+check("the project tab is listed", index is not None, tabs)
+if index is not None:
+    ok("switch_project", {"index": 0})
+    ok("close_project_tab", {"index": index})
+finish()

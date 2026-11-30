@@ -81,13 +81,27 @@ The bridge tests use a fake ReaScript API. To check the tools against a real REA
 ```sh
 mkdir -p ~/opt/reaper-test && tar -xJf reaper*_linux_x86_64.tar.xz -C ~/opt/reaper-test
 touch ~/opt/reaper-test/reaper_linux_x86_64/REAPER/reaper.ini   # portable: leaves ~/.config/REAPER alone
-scripts/e2e-reaper.sh ~/opt/reaper-test/reaper_linux_x86_64/REAPER
+scripts/e2e-reaper.sh [--samples] ~/opt/reaper-test/reaper_linux_x86_64/REAPER
 ```
 
 The script builds the server, installs the bridge from the checkout into that REAPER, starts it with
-an empty project on its own virtual X display (Xvnc or Xvfb), runs `scripts/e2e/scenario.py` over
-MCP and stops REAPER. The scenario creates tracks, sets ReaEQ parameters by their displayed values,
-adds markers, MIDI notes and automation, moves items by musical time, renders, analyses the render,
-saves a copy and checks an error message; it prints one line per check and fails on the first
-wrong value. It uses only REAPER's bundled plugins and works in evaluation mode. Run it before a
-release and after changing a handler; extend the scenario when a tool changes.
+an empty project on its own virtual X display (Xvnc or Xvfb) and runs three scenarios over MCP:
+
+- `scripts/e2e/scenario.py` tries the tools one area at a time on a few tracks.
+- `scripts/e2e/project_scenario.py` builds a realistic 17-track project the way an agent would:
+  audio from `make_audio.py` (drums, bass, guitars and a vocal-like part, generated, so nothing is
+  stored in the repository), folders under a MIX BUS, reverb and delay returns fed by sends, a
+  ReaSynth part, song sections as regions. It then checks the structure, normalizes, renders the
+  mix, group stems, variants and sections, compares the mix with a reference, exports and applies
+  mix templates and FX chains, and saves and reopens the project.
+- With `--samples`, `scripts/e2e/samples_scenario.py` opens eight of the old sample projects
+  Cockos publishes (recorded audio, REAPER 0.x to 2.x), reads every track with the read-only tools,
+  checks the track and item counts against the `.rpp` files, renders and analyses each mix. The
+  projects are downloaded once into `~/.cache/reaper-mcp-e2e/samples`; they are copyrighted by
+  their authors and never stored in this repository.
+
+Some projects make REAPER open a modal window while loading ("Project Load Warning" for unknown
+project tokens, "Project Settings" for a project that shows its notes on load). It blocks REAPER, so
+the script closes such windows with `xdotool` when it is installed. Each check prints one line, and
+the run fails when a value is wrong. It uses only REAPER's bundled plugins and works in evaluation
+mode. Run it before a release and after changing a handler; extend a scenario when a tool changes.

@@ -1,3 +1,4 @@
 /target/
 *.tmp
 /docs/book/
+__pycache__/

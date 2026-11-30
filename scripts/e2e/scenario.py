@@ -5,68 +5,14 @@ Usage: python3 -I scenario.py <reaper-mcp-rs binary> <IPC directory> <work direc
 Expects REAPER with the bridge running and an empty project (started with -new). Prints one
 line per check and exits non-zero when one fails. Uses only REAPER's bundled plugins.
 """
-import json
 import os
-import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_client import call, check, finish, ok, start  # noqa: E402
+
 server, ipc, work = sys.argv[1:4]
-proc = subprocess.Popen(
-    [server], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-    env={**os.environ, "REAPER_MCP_DIR": ipc},
-)
-failures = []
-request_id = 0
-
-
-def rpc(method, params=None):
-    global request_id
-    message = {"jsonrpc": "2.0", "method": method, "params": params or {}}
-    if not method.startswith("notifications/"):
-        request_id += 1
-        message["id"] = request_id
-    proc.stdin.write(json.dumps(message) + "\n")
-    proc.stdin.flush()
-    if "id" not in message:
-        return None
-    while True:
-        reply = json.loads(proc.stdout.readline())
-        if reply.get("id") == request_id:
-            return reply
-
-
-def call(name, args=None):
-    """Calls a tool; returns (ok, parsed result or error text)."""
-    reply = rpc("tools/call", {"name": name, "arguments": args or {}})
-    result = reply.get("result", {})
-    text = result.get("content", [{}])[0].get("text", "")
-    if result.get("isError") or "error" in reply:
-        return False, text or json.dumps(reply.get("error"))
-    try:
-        return True, json.loads(text)
-    except ValueError:
-        return True, text
-
-
-def check(label, condition, detail=""):
-    print(f"{'PASS' if condition else 'FAIL'} {label}" + (f"  ({detail})" if detail and not condition else ""))
-    if not condition:
-        failures.append(label)
-
-
-def ok(name, args=None):
-    success, value = call(name, args)
-    check(f"{name} succeeds", success, str(value)[:300])
-    return value if success else None
-
-
-init = rpc("initialize", {
-    "protocolVersion": "2025-06-18", "capabilities": {},
-    "clientInfo": {"name": "reaper-mcp-e2e", "version": "1"},
-})
-print("server:", init["result"]["serverInfo"])
-rpc("notifications/initialized")
-tools = rpc("tools/list")["result"]["tools"]
+tools = start(server, ipc)
 check("tools are listed", len(tools) > 70, f"{len(tools)} tools")
 
 health = ok("health") or {}
@@ -335,7 +281,4 @@ success, message = call("rename_track", {"index": 9, "name": "x"})
 check("bad index fails with a clean message",
       not success and message.endswith("failed: track index is out of range"), message)
 
-proc.stdin.close()
-proc.wait(timeout=10)
-print(f"\n{'all checks passed' if not failures else f'{len(failures)} failed: ' + ', '.join(failures)}")
-sys.exit(1 if failures else 0)
+finish()
