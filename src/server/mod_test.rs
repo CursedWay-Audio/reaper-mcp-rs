@@ -159,6 +159,7 @@ fn every_bridge_command_has_a_lua_handler() {
         include_str!("takes.rs"),
         include_str!("markers.rs"),
         include_str!("midi.rs"),
+        include_str!("automation.rs"),
     ]
     .join("\n");
     let lua = [
