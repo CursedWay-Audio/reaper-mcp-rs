@@ -1,8 +1,8 @@
 name: Release
 
 # Publishes a GitHub release when a release pull request lands on main. The pull request
-# comes from scripts/release.sh: it sets the version in Cargo.toml and regenerates
-# CHANGELOG.md, so this workflow commits nothing and main stays protected. Run it by hand
+# comes from scripts/release-pr.sh (release-pr.yml, after every merge to main): it sets the version
+# in Cargo.toml and adds the release to CHANGELOG.md, so this workflow commits nothing and main stays protected. Run it by hand
 # to retry a failed release of the version in Cargo.toml.
 on:
   push:
