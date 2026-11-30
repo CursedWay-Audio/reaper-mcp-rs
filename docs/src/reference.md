@@ -1,6 +1,6 @@
 # Tool reference
 
-All 114 tools with their arguments, generated from the tool definitions. To change a
+All 119 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -121,6 +121,21 @@ Frequency and level comparison of two WAV files, for example your render against
 | `b` (required) | string | File B, compared against A (for example your render). |
 | `b_start_seconds` | number | Start time in B in seconds (default 0). |
 | `duration_seconds` | number | Length of the compared part in seconds (default: as much as both files have after their start). |
+
+## `create_hardware_output`
+
+Send a track straight to a hardware output (for a click track, a headphone mix or outboard gear). Returns the new hardware output.
+
+| Argument | Type | Description |
+|---|---|---|
+| `mode` | integer | 0 post-fader (default), 1 pre-FX, 3 post-FX. |
+| `mono` | boolean | Mix to mono on the output channel. |
+| `mute` | boolean |  |
+| `output_channel` | integer | First output channel, starting at 1 (see `list_outputs`); default 1. |
+| `pan` | number | Pan from -1 to 1. |
+| `source_channel` | integer | First track channel to send, 0 = channels 1/2, 2 = 3/4 …; -1 sends no audio. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+| `volume_db` | number | Level in dB (0 = unity). |
 
 ## `create_midi_item`
 
@@ -440,6 +455,14 @@ Read the current preset name and preset count of an FX.
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
+## `list_hardware_outputs`
+
+List a track's hardware outputs: output channel (1-based) and its name, mono, source channel, level, pan, mute, mode.
+
+| Argument | Type | Description |
+|---|---|---|
+| `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
 ## `list_inputs`
 
 List the audio inputs (1-based channel and name) and MIDI input devices (index and name) REAPER can record from, for set_track record_input.
@@ -481,6 +504,12 @@ List the notes of a MIDI item: start/end in project seconds, pitch, velocity, ch
 | `offset` | integer | Skip this many notes first. |
 | `pitch` | integer | Only notes of this MIDI pitch (the per-pitch counts always cover all notes). |
 | `track` (required) | integer | Zero-based track index. |
+
+## `list_outputs`
+
+List the audio outputs of the machine (1-based channel and name), for hardware outputs.
+
+No arguments.
 
 ## `list_plugins`
 
@@ -668,6 +697,15 @@ Delete an FX from a track by index.
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `remove_hardware_output`
+
+Remove a hardware output from a track. Returns the remaining hardware outputs.
+
+| Argument | Type | Description |
+|---|---|---|
+| `index` (required) | integer | Hardware output index from `list_hardware_outputs`. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `remove_send`
@@ -911,6 +949,22 @@ Set the global automation override for all tracks (none, trim_read, read, touch,
 | Argument | Type | Description |
 |---|---|---|
 | `mode` (required) | AutomationOverride | `none` lets each track use its own mode; `bypass` turns all automation off. |
+
+## `set_hardware_output`
+
+Change a hardware output of a track: output channel, mono, source channel, level, pan, mute, mode.
+
+| Argument | Type | Description |
+|---|---|---|
+| `index` (required) | integer | Hardware output index from `list_hardware_outputs`. |
+| `mode` | integer | 0 post-fader, 1 pre-FX, 3 post-FX. |
+| `mono` | boolean | Mix to mono on the output channel. |
+| `mute` | boolean |  |
+| `output_channel` | integer | First output channel, starting at 1. |
+| `pan` | number | Pan from -1 to 1. |
+| `source_channel` | integer | First track channel to send, 0 = channels 1/2, 2 = 3/4 …; -1 sends no audio. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+| `volume_db` | number | Level in dB (0 = unity). |
 
 ## `set_item`
 

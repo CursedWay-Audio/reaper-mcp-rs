@@ -281,14 +281,21 @@ fake = {
     return ai[key]
   end,
 
-  -- Sends and receives. category 0 = sends of the track, -1 = receives of the track.
+  -- Sends and receives. category 0 = sends of the track, -1 = receives, 1 = hardware outputs.
   CreateTrackSend = function(source, destination)
-    table.insert(source.sends, { dest = destination, info = { D_VOL = 1, D_PAN = 0, B_MUTE = 0,
-      I_SENDMODE = 0, I_SRCCHAN = 0, I_DSTCHAN = 0, B_MONO = 0, B_PHASE = 0 } })
+    local send = { dest = destination, info = { D_VOL = 1, D_PAN = 0, B_MUTE = 0,
+      I_SENDMODE = 0, I_SRCCHAN = 0, I_DSTCHAN = 0, B_MONO = 0, B_PHASE = 0 } }
+    if destination == nil then
+      source.hw = source.hw or {}
+      table.insert(source.hw, send)
+      return #source.hw - 1
+    end
+    table.insert(source.sends, send)
     return #source.sends - 1
   end,
   GetTrackNumSends = function(track, category)
     if category == 0 then return #track.sends end
+    if category == 1 then return #(track.hw or {}) end
     local count = 0
     for _, other in ipairs(project.tracks) do
       for _, send in ipairs(other.sends) do if send.dest == track then count = count + 1 end end
@@ -297,7 +304,8 @@ fake = {
   end,
   GetTrackSendInfo_Value = function(track, category, index, key)
     local owner, send = track, track.sends[index + 1]
-    if category ~= 0 then
+    if category == 1 then send = (track.hw or {})[index + 1] end
+    if category < 0 then
       local seen = 0
       for _, other in ipairs(project.tracks) do
         for _, candidate in ipairs(other.sends) do
@@ -312,13 +320,17 @@ fake = {
     if key == "P_SRCTRACK" then return owner end
     return send.info[key] or 0
   end,
-  SetTrackSendInfo_Value = function(track, _, index, key, value)
-    track.sends[index + 1].info[key] = value
+  SetTrackSendInfo_Value = function(track, category, index, key, value)
+    local list = category == 1 and track.hw or track.sends
+    list[index + 1].info[key] = value
     return true
   end,
-  RemoveTrackSend = function(track, _, index)
-    return table.remove(track.sends, index + 1) ~= nil
+  RemoveTrackSend = function(track, category, index)
+    local list = category == 1 and (track.hw or {}) or track.sends
+    return table.remove(list, index + 1) ~= nil
   end,
+  GetNumAudioOutputs = function() return 4 end,
+  GetOutputChannelName = function(index) return "Out " .. (index + 1) end,
 
   -- FX chains: a few fake plugins with parameters that print like real ones.
   TrackFX_AddByName = function(track, name)

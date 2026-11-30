@@ -231,6 +231,17 @@ check("tracks 0, 1 and one item selected", selection.get("tracks") == [0, 1]
 ok("select_tracks", {"tracks": []})
 ok("select_items", {"items": []})
 
+# Hardware outputs (#23).
+output = ok("create_hardware_output", {"track": 0, "output_channel": 1, "volume_db": -6}) or {}
+check("hardware output on channel 1 at -6 dB", output.get("output_channel") == 1
+      and abs(output.get("volume_db", 0) + 6) < 0.01, output)
+output = ok("set_hardware_output", {"track": 0, "index": 0, "mono": True, "mode": 1}) or {}
+check("hardware output mono, pre-FX", output.get("mono") is True and output.get("mode") == 1, output)
+sends = (ok("list_sends", {"track": 0}) or {}).get("sends", [])
+check("hardware output is not a send", sends == [], sends)
+check("outputs are listed", isinstance(ok("list_outputs"), list))
+check("hardware output removed", ok("remove_hardware_output", {"track": 0, "index": 0}) == [])
+
 # Transport, cursor, ranges and undo (#16).
 state = ok("get_transport") or {}
 check("transport is stopped", state.get("state") == "stopped", state.get("state"))
