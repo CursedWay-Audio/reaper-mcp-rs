@@ -1,6 +1,6 @@
 # Roadmap
 
-> Last updated: 2026-11-22. A living document: it explains the order of work, and GitHub issues track the
+> Last updated: 2026-11-30. A living document: it explains the order of work, and GitHub issues track the
 > details. The gaps listed here come from [REAPER API coverage](https://ansromanov.github.io/reaper-mcp-rs/api-coverage.html).
 
 ## Goal
@@ -17,64 +17,46 @@ to `run_action` or back to the human.
 - **Extensions as a requirement.** SWS, js_ReaScriptAPI or ReaImGui may be used when present, but every tool
   must work without them.
 
-## 0.1: first release
+## Released
 
-Make the project easy to install and safe to change. Done, waiting for the first release:
+- **0.1** (2026-11-26): CI on Linux, macOS and Windows, releases from release pull requests, one-line
+  installers, the documentation site with a generated tool reference, bridge tests against a fake ReaScript API.
+- **0.2** (2026-11-30): everyday editing (transport, cursor, time selection, undo, splits, fades, takes,
+  stretch and take markers, track color and recording, single markers, time signatures), MIDI editing, take
+  envelopes and automation items, automation modes, track groups and selection, hardware outputs, region
+  rendering, FX containers, parameter modulation and links ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)–[#25](https://github.com/ansromanov/reaper-mcp-rs/issues/25)); end-to-end runs on a realistic
+  project and on Cockos sample projects ([#36](https://github.com/ansromanov/reaper-mcp-rs/issues/36)).
 
-- [x] CI on pull requests and `main`: `cargo fmt`, `clippy -D warnings` and tests on Linux, macOS and Windows;
-  `main` accepts changes only through pull requests with passing CI.
-- [x] Releases from release pull requests: SemVer from Conventional Commits, `CHANGELOG.md` and release notes
-  from git-cliff, archives for Windows, macOS and Linux with the binary, the bridge and the install scripts,
-  plus `SHA256SUMS`.
-- [x] One-line installers (`install.sh`, `install.ps1`) and `--version`.
-- [x] A documentation site (mdBook on GitHub Pages) with a tool reference generated from the code.
-- [x] Issue and pull request templates, `CONTRIBUTING.md`, `SECURITY.md`.
-- [x] macOS resource directory and `--startup` in `install-bridge.sh`.
-- [x] Tests without REAPER: the real Lua bridge against a fake ReaScript API.
+## How a feature is done
 
-## 0.2: everyday editing
+Every item below has an issue. It is done when its tests were written first against the fake ReaScript API,
+**and** a scenario in `scripts/e2e/` exercises it against a real REAPER with checks on the values it returns
+(`scripts/e2e-reaper.sh` passes on a freshly extracted copy), and the reference, the tools guide and the API
+coverage tables are updated.
 
-What an agent needs between "the project is open" and "the mix can start".
+## 0.3: every tool tested on a real REAPER
 
-- [x] Transport: play, stop, record, pause, and the play state and position ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
-- [x] Edit cursor, time selection and loop range ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
-- [x] Items: split, fades (length and shape), play rate and pitch, the active take ([#17](https://github.com/ansromanov/reaper-mcp-rs/issues/17)).
-- [x] Tracks: color, record arm, record input and monitoring ([#18](https://github.com/ansromanov/reaper-mcp-rs/issues/18)).
-- [x] Tracks: automation mode, groups and selection ([#22](https://github.com/ansromanov/reaper-mcp-rs/issues/22)).
-- [x] Markers and regions: edit and delete a single one, not only add or clear all ([#19](https://github.com/ansromanov/reaper-mcp-rs/issues/19)).
-- [x] Undo and redo ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
+92 of the 128 tools are exercised against a real REAPER today; this version closes the gap and the
+platforms that have never run end to end.
 
-## 0.3: MIDI
+- Every tool runs against a real REAPER, and CI fails when a tool is not covered ([#49](https://github.com/ansromanov/reaper-mcp-rs/issues/49)).
+- The end-to-end scenarios on Windows, the main platform: the Windows-only tools and the PowerShell installers
+  ([#48](https://github.com/ansromanov/reaper-mcp-rs/issues/48)).
+- Opening some projects blocks REAPER with a modal window ([#37](https://github.com/ansromanov/reaper-mcp-rs/issues/37)).
+- A project built from real multitrack stems, downloaded by hand ([#50](https://github.com/ansromanov/reaper-mcp-rs/issues/50)).
+- Several MCP clients per IPC directory and several REAPER instances ([#51](https://github.com/ansromanov/reaper-mcp-rs/issues/51)).
 
-MIDI was the least covered area (8 of 75 functions; 22 since [#20](https://github.com/ansromanov/reaper-mcp-rs/issues/20)).
+## 0.4: take FX and deeper editing
 
-- [x] Edit and delete notes, not only add them.
-- [x] CC, pitch bend, program change and aftertouch events, including CC shapes.
-- [x] Text, lyric and sysex events.
-- [x] Quantize by the project grid or a note value.
-- Humanize.
-
-## 0.4: take FX and envelopes
-
-- Take FX through the same tools as track FX (one code path with a target of track or take).
-- [x] Take envelopes, and deleting an envelope ([#21](https://github.com/ansromanov/reaper-mcp-rs/issues/21)).
-- [x] Automation items ([#21](https://github.com/ansromanov/reaper-mcp-rs/issues/21)).
+- Take FX through the same tools as track FX: one code path with a target of track or take ([#52](https://github.com/ansromanov/reaper-mcp-rs/issues/52)).
+- Analyze an item or a track without rendering, through audio accessors and peaks ([#53](https://github.com/ansromanov/reaper-mcp-rs/issues/53)).
+- Project notes and ExtState, so that an agent can leave notes in the project ([#54](https://github.com/ansromanov/reaper-mcp-rs/issues/54)).
+- Nested FX containers ([#55](https://github.com/ansromanov/reaper-mcp-rs/issues/55)).
+- Humanize MIDI ([#56](https://github.com/ansromanov/reaper-mcp-rs/issues/56)).
+- Marker navigation and action discovery (search actions, toggle state) ([#57](https://github.com/ansromanov/reaper-mcp-rs/issues/57)).
 
 ## Later
 
-- [x] FX containers, parameter modulation and parameter linking ([#25](https://github.com/ansromanov/reaper-mcp-rs/issues/25)); nested containers are not addressed yet.
-- [x] Hardware outputs ([#23](https://github.com/ansromanov/reaper-mcp-rs/issues/23)).
-- [x] The region render matrix and region-based rendering ([#24](https://github.com/ansromanov/reaper-mcp-rs/issues/24)).
-- [x] Time signature changes in the tempo map ([#19](https://github.com/ansromanov/reaper-mcp-rs/issues/19)).
-- [x] Take markers and stretch markers ([#17](https://github.com/ansromanov/reaper-mcp-rs/issues/17)).
-- Project notes and ExtState, so that an agent can leave notes in the project.
-- The plugin version REAPER has actually loaded, not only the one on disk.
-
-## Reliability
-
-These run alongside the versions above.
-
-- Several MCP clients per IPC directory: today two clients share one request file and disturb each other.
-- Several REAPER instances.
-- Bridge tests for every handler, not only tracks and markers.
+- The plugin version REAPER has actually loaded, not only the one on disk ([#58](https://github.com/ansromanov/reaper-mcp-rs/issues/58)).
+- Track visibility, heights and layouts.
 - A self-test that runs the project-changing tools in a throwaway project tab and closes it.
