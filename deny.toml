@@ -1,5 +1,6 @@
 # cargo-deny: what may enter the dependency graph. CI runs `cargo deny check`
-# (licenses, bans, sources on every pull request; advisories in deny.yml).
+# (licenses, bans, sources on every pull request; advisories are checked by cargo audit
+# in audit.yml, with the same ignore list in .cargo/audit.toml).
 
 [graph]
 all-features = true
@@ -7,7 +8,11 @@ all-features = true
 [advisories]
 # A RustSec advisory fails the check. An unmaintained crate with no maintained
 # replacement yet goes into `ignore` with the reason, and leaves when it can.
-ignore = []
+ignore = [
+    # chrono is unmaintained (#46); only rmcp uses it, in its public API. Remove when rmcp
+    # moves to jiff or time.
+    { id = "RUSTSEC-2026-0543", reason = "transitive through rmcp; not used by reaper-mcp-rs" },
+]
 
 [licenses]
 # Permissive licences only, so the project's own licence terms stay intact.
