@@ -138,7 +138,10 @@ size and the length of a bar.
 
 `set_tempo_map` writes tempo markers given in quarter notes (the unit of a MIDI file or a Cubase
 tempo track), so MIDI placed by seconds lands on the bars of the audio. `add_markers` adds markers
-and regions by project seconds with an optional `#rrggbb` color; `list_markers` lists them.
+and regions by project seconds with an optional `#rrggbb` color; `list_markers` lists them. Each marker can also change the time signature (`numerator`, `denominator`); `get_tempo_map`
+lists the markers with their bar.beat position and the signature in effect, and `get_grid` with
+`seconds` or `bar` reports the tempo and signature at that point. `set_marker` changes one marker
+or region by its number (name, position, end, color) and `delete_marker` removes one.
 
 ## MIDI
 

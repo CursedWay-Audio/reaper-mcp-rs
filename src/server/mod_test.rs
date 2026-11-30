@@ -157,6 +157,7 @@ fn every_bridge_command_has_a_lua_handler() {
         include_str!("handlers.rs"),
         include_str!("transport.rs"),
         include_str!("takes.rs"),
+        include_str!("markers.rs"),
     ]
     .join("\n");
     let lua = [

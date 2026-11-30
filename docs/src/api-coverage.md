@@ -2,7 +2,7 @@
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
 (734 functions, not counting the EEL2, Lua and Python built-ins); counts updated on 2026-11-30. The Lua bridge
-calls 162 of them, about 22%. The function count understates what the tools can do: REAPER exposes most track, item, take,
+calls 164 of them, about 22%. The function count understates what the tools can do: REAPER exposes most track, item, take,
 send and project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. Audio analysis reads rendered WAV files in Rust and needs no API
 calls at all.
@@ -16,7 +16,7 @@ calls at all.
 | Media items and takes | 24 / 57 | list, insert media, move by musical time, position, length, offset, gain, take pan, channel mode, source, delete, normalize, split, fades, play rate and pitch, takes and the active take | automation items |
 | MIDI | 10 / 75 | create MIDI items, list and add notes, list MIDI inputs | edit or delete notes, CC, pitch bend, sysex and text events, MIDI editor |
 | Envelopes | 15 / 40 | volume, pan and FX parameter envelopes on tracks: list, write points, activate | take envelopes, automation items, deleting an envelope |
-| Markers, regions, tempo | 21 / 69 | markers and regions with colors, tempo map, grid, bar and beat conversion, take markers, stretch markers | edit or delete single markers, time signature changes, region render matrix |
+| Markers, regions, tempo | 23 / 69 | markers and regions with colors, edit and delete single markers, tempo map with time signature changes, grid, bar and beat conversion, take markers, stretch markers | region render matrix |
 | Project, transport, undo | 27 / 72 | open, save, project tabs, sample rate, length, undo blocks around edits, transport (play, stop, pause, record, repeat), edit cursor, time selection and loop, undo and redo | project notes |
 | Render and audio | 4 / 28 | render settings, project, stems and variants, loudness normalization; analysis of WAV files in Rust | region render matrix, peaks, audio accessors |
 | Actions | 1 / 16 | `run_action` by command ID or named command | toggle state, action list |

@@ -41,7 +41,7 @@ What an agent needs between "the project is open" and "the mix can start".
 - [x] Items: split, fades (length and shape), play rate and pitch, the active take ([#17](https://github.com/ansromanov/reaper-mcp-rs/issues/17)).
 - [x] Tracks: color, record arm, record input and monitoring ([#18](https://github.com/ansromanov/reaper-mcp-rs/issues/18)).
 - Tracks: automation mode, groups and selection ([#22](https://github.com/ansromanov/reaper-mcp-rs/issues/22)).
-- Markers and regions: edit and delete a single one, not only add or clear all.
+- [x] Markers and regions: edit and delete a single one, not only add or clear all ([#19](https://github.com/ansromanov/reaper-mcp-rs/issues/19)).
 - [x] Undo and redo ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
 
 ## 0.3: MIDI
@@ -64,7 +64,7 @@ MIDI is the least covered area (8 of 75 functions).
 - FX containers, parameter modulation and parameter linking.
 - Hardware outputs.
 - The region render matrix and region-based rendering.
-- Time signature changes in the tempo map.
+- [x] Time signature changes in the tempo map ([#19](https://github.com/ansromanov/reaper-mcp-rs/issues/19)).
 - [x] Take markers and stretch markers ([#17](https://github.com/ansromanov/reaper-mcp-rs/issues/17)).
 - Project notes and ExtState, so that an agent can leave notes in the project.
 - The plugin version REAPER has actually loaded, not only the one on disk.

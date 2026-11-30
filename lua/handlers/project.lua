@@ -57,6 +57,20 @@ end
 -- tempo track uses), so that MIDI imported by tick lands on the same bars as the audio. The first marker
 -- must be at quarter note 0; a marker's time in seconds follows from the tempi before it. Clears the
 -- existing tempo markers unless clear is false.
+-- Tempo and time signature markers. A marker that does not change the time signature reports the
+-- signature in effect there.
+local function tempo_map()
+  local count = reaper.CountTempoTimeSigMarkers(0)
+  local result = {}
+  for i = 0, count - 1 do
+    local _, time, _, _, bpm = reaper.GetTempoTimeSigMarker(0, i)
+    local numerator, denominator = reaper.TimeMap_GetTimeSigAtTime(0, time)
+    result[#result + 1] = { time_seconds = time, time_bbt = bbt(time), bpm = bpm,
+      numerator = numerator, denominator = denominator }
+  end
+  return { marker_count = count, markers = result }
+end
+
 handlers.set_tempo_map = function(args)
   local markers = args.markers
   if type(markers) ~= "table" or #markers == 0 then error("markers must be a non-empty list") end
@@ -86,14 +100,12 @@ handlers.set_tempo_map = function(args)
       last = marker
     end
     reaper.UpdateTimeline()
-    local count = reaper.CountTempoTimeSigMarkers(0)
-    local result = {}
-    for i = 0, count - 1 do
-      local _, time, _, _, bpm, num, den = reaper.GetTempoTimeSigMarker(0, i)
-      result[#result + 1] = { time_seconds = time, bpm = bpm, numerator = num, denominator = den }
-    end
-    return { marker_count = count, markers = result }
+    return tempo_map()
   end)
+end
+
+handlers.get_tempo_map = function()
+  return tempo_map()
 end
 
 local function list_markers_raw()
@@ -121,6 +133,62 @@ local function marker_color(hex)
   local r, g, b = tostring(hex):match("^#?(%x%x)(%x%x)(%x%x)$")
   if not r then error("color must be a hex string like #ff8800") end
   return reaper.ColorToNative(tonumber(r, 16), tonumber(g, 16), tonumber(b, 16)) + 0x1000000
+end
+
+-- The marker or region with this number (the number REAPER shows). is_region picks between a marker
+-- and a region that share a number; without it a marker is preferred.
+local function find_marker(number, is_region)
+  local fallback
+  for _, marker in ipairs(list_markers_raw()) do
+    if marker.number == number then
+      if is_region == nil then
+        if not marker.is_region then return marker end
+        fallback = fallback or marker
+      elseif marker.is_region == is_region then
+        return marker
+      end
+    end
+  end
+  if fallback then return fallback end
+  error("no marker with number " .. tostring(number), 0)
+end
+
+-- Changes one marker or region; fields that are not given keep their value.
+handlers.set_marker = function(args)
+  local marker = find_marker(require_int(args.number, "number", 0), args.is_region)
+  local position = args.position_seconds or marker.position
+  if type(position) ~= "number" or position < 0 then error("position_seconds must be a number >= 0", 0) end
+  local region_end = marker.region_end or 0
+  if marker.is_region then
+    region_end = args.end_seconds or region_end
+    if type(region_end) ~= "number" or region_end <= position then
+      error("end_seconds must be greater than the position", 0)
+    end
+  elseif args.end_seconds ~= nil then
+    error("end_seconds only applies to a region", 0)
+  end
+  local name = args.name or marker.name
+  if type(name) ~= "string" then error("name must be a string", 0) end
+  local color = args.color ~= nil and marker_color(args.color) or 0
+  return undo("set marker", function()
+    if not reaper.SetProjectMarker4(0, marker.number, marker.is_region, position, region_end, name, color,
+        name == "" and 1 or 0) then
+      error("REAPER refused to change marker " .. marker.number, 0)
+    end
+    reaper.UpdateTimeline()
+    return list_markers_raw()
+  end)
+end
+
+handlers.delete_marker = function(args)
+  local marker = find_marker(require_int(args.number, "number", 0), args.is_region)
+  return undo("delete marker", function()
+    if not reaper.DeleteProjectMarker(0, marker.number, marker.is_region) then
+      error("REAPER refused to delete marker " .. marker.number, 0)
+    end
+    reaper.UpdateTimeline()
+    return list_markers_raw()
+  end)
 end
 
 -- Adds markers (position only) and regions (position and end) at project times in seconds, so a long
@@ -401,9 +469,16 @@ handlers.batch = function(args)
 end
 
 -- Project tempo and grid, to see what "one grid step" means before moving anything.
-handlers.get_grid = function()
+handlers.get_grid = function(args)
   local _, division, swing_mode, swing = reaper.GetSetProjectGrid(0, false)
-  local numerator, denominator, tempo = reaper.TimeMap_GetTimeSigAtTime(0, 0)
+  local at = 0
+  if args.bar ~= nil then
+    at = reaper.TimeMap2_beatsToTime(0, (args.beat or 1) - 1, require_int(args.bar, "bar", 1) - 1)
+  elseif args.seconds ~= nil then
+    if type(args.seconds) ~= "number" or args.seconds < 0 then error("seconds must be a number >= 0", 0) end
+    at = args.seconds
+  end
+  local numerator, denominator, tempo = reaper.TimeMap_GetTimeSigAtTime(0, at)
   return {
     grid_division = division,
     grid_quarter_notes = division * 4,

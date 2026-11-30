@@ -17,7 +17,7 @@ and spectrum analysis.
 
 ## Status
 
-Early, version 0.x. The 92 tools grew out of real mixing work and are used on real projects, but
+Early, version 0.x. The 95 tools grew out of real mixing work and are used on real projects, but
 argument names can still change between minor versions.
 
 | Platform | State |
@@ -60,7 +60,7 @@ agent to call `health`, or to describe the open project.
 
 | Area | Tools |
 |---|---|
-| Project | open, save, project tabs, sample rate, tempo map, markers and regions, whole-project snapshot, transport, edit cursor, time selection and loop, undo and redo |
+| Project | open, save, project tabs, sample rate, tempo map with time signatures, markers and regions (add, edit, delete), whole-project snapshot, transport, edit cursor, time selection and loop, undo and redo |
 | Tracks | create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, color, record arm, input and monitoring, multi-output instruments |
 | FX | add, remove, move, enable, parameters by name and displayed value, presets, pins, FX chains and track templates |
 | Routing | sends with channels, mode, level and phase |
