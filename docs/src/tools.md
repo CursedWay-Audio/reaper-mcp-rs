@@ -55,6 +55,13 @@ example an active volume envelope that shifts a limiter's ceiling.
 `list_inputs` names the audio inputs and MIDI devices of the machine. Track descriptions report all
 of them.
 
+`set_track` also sets the automation mode (`trim_read`, `read`, `touch`, `write`, `latch`,
+`latch_preview`); `set_global_automation_override` overrides it for all tracks (`none` or
+`bypass` among others). `set_track_group` puts a track in one of 64 track groups for chosen
+parameters (`volume`, `pan`, `mute`, `solo`, `record_arm`, `polarity` …) as lead, follower or both,
+and `get_track_groups` reads them back. `select_tracks`, `select_items` and `get_selection` set and
+read the selection that some REAPER actions work on.
+
 Folders: `move_track` reorders one track (`before_index`); `set_track_folder_depth` sets the
 folder depth (1 starts a folder, 0 normal, -1..-16 closes levels). Reorder first, then set depths;
 routing is not changed. `delete_track` with `with_children` also removes the inside of a folder.

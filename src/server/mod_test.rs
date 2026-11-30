@@ -160,6 +160,7 @@ fn every_bridge_command_has_a_lua_handler() {
         include_str!("markers.rs"),
         include_str!("midi.rs"),
         include_str!("automation.rs"),
+        include_str!("groups.rs"),
     ]
     .join("\n");
     let lua = [
@@ -173,6 +174,7 @@ fn every_bridge_command_has_a_lua_handler() {
         include_str!("../../lua/handlers/transport.lua"),
         include_str!("../../lua/handlers/takes.lua"),
         include_str!("../../lua/handlers/midi.lua"),
+        include_str!("../../lua/handlers/groups.lua"),
     ]
     .join("\n");
     let handlers: BTreeSet<&str> = lua

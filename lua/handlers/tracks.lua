@@ -106,6 +106,13 @@ local function apply_recording_fields(track, args)
     if value == nil then error("monitor must be off, on or tape", 0) end
     reaper.SetMediaTrackInfo_Value(track, "I_RECMON", value)
   end
+  if args.automation_mode ~= nil then
+    local value = index_of(S.AUTOMATION_MODES, args.automation_mode)
+    if value == nil then
+      error("automation_mode must be one of trim_read, read, touch, write, latch, latch_preview", 0)
+    end
+    reaper.SetMediaTrackInfo_Value(track, "I_AUTOMODE", value)
+  end
   if args.record_mode ~= nil then
     local value = index_of(S.RECORD_MODES, args.record_mode)
     if value == nil then
