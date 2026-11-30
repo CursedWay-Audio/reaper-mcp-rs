@@ -1,6 +1,6 @@
 # Tool reference
 
-All 122 tools with their arguments, generated from the tool definitions. To change a
+All 128 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -121,6 +121,15 @@ Frequency and level comparison of two WAV files, for example your render against
 | `b` (required) | string | File B, compared against A (for example your render). |
 | `b_start_seconds` | number | Start time in B in seconds (default 0). |
 | `duration_seconds` | number | Length of the compared part in seconds (default: as much as both files have after their start). |
+
+## `create_fx_container`
+
+Add an empty FX container at the end of a track's FX chain (REAPER 7+). Returns it with its address.
+
+| Argument | Type | Description |
+|---|---|---|
+| `name` | string | Name shown for the container. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `create_hardware_output`
 
@@ -317,6 +326,16 @@ Project tempo, time signature, grid size and the length of a bar in seconds: wha
 | `beat` | number | Beat within the bar, starting at 1. Default 1. |
 | `seconds` | number | Report the tempo and time signature in effect at this time in seconds (default: the project start). |
 
+## `get_param_modulation`
+
+Read the modulation of an FX parameter: on/off and baseline, the LFO (shape, speed, strength, phase, tempo sync), the audio control signal (attack, release, dB range, channel) and a parameter link.
+
+| Argument | Type | Description |
+|---|---|---|
+| `fx` (required) | integer | FX index, or an address inside a container from `list_fx_tree`. |
+| `param` (required) | ParamRef | Parameter index or name. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
 ## `get_project_info`
 
 Read the current REAPER project name, tempo, time signature, and track count.
@@ -461,6 +480,14 @@ Read the current preset name and preset count of an FX.
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
+## `list_fx_tree`
+
+List a track's FX as a tree: containers with the FX inside them, each with its address. An address inside a container works as `fx` in the other FX tools.
+
+| Argument | Type | Description |
+|---|---|---|
+| `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
 ## `list_hardware_outputs`
 
 List a track's hardware outputs: output channel (1-based) and its name, mono, source channel, level, pan, mute, mode.
@@ -599,6 +626,17 @@ Move an FX to another position in the same chain; to_index is its final index.
 | `fx` (required) | integer | Current zero-based FX index. |
 | `to_index` (required) | integer | Final zero-based FX index in the chain. |
 | `track` (required) | integer |  |
+
+## `move_fx_to_container`
+
+Move a top-level FX into a top-level container, at a position inside it (default: the end). Returns the FX tree.
+
+| Argument | Type | Description |
+|---|---|---|
+| `container` (required) | integer | Top-level index of the container. |
+| `fx` (required) | integer | Top-level index of the FX to move. |
+| `position` | integer | Position inside the container, from 0 (default: the end). |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `move_items`
 
@@ -1063,6 +1101,35 @@ Change MIDI notes by index (from list_midi_notes): pitch, velocity, channel, sta
 | `item` (required) | integer | Zero-based index of the MIDI item on the track. |
 | `notes` (required) | array | The notes to change, by index; fields that are not given keep their value. |
 | `track` (required) | integer | Zero-based track index. |
+
+## `set_param_link`
+
+Link an FX parameter to another FX parameter on the same track (it follows with a scale and offset), or remove the link with active=false.
+
+| Argument | Type | Description |
+|---|---|---|
+| `active` | boolean | false removes the link. |
+| `fx` (required) | integer | FX whose parameter follows. |
+| `offset` | number | Offset added to the follower, -1 to 1. |
+| `param` (required) | ParamRef | Parameter that follows, index or name. |
+| `scale` | number | How far the follower moves per unit of the leader (negative inverts). |
+| `source_fx` | integer | FX that leads (required unless active is false). |
+| `source_param` | ParamRef | Parameter that leads, index or name. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `set_param_modulation`
+
+Modulate an FX parameter with an LFO and/or an audio control signal (an envelope follower, for example from a sidechain), or turn modulation off. Fields that are not given keep their value.
+
+| Argument | Type | Description |
+|---|---|---|
+| `acs` | AcsSettings | Audio control signal (envelope follower) settings; fields that are not given keep their value. |
+| `active` | boolean | Turn the parameter's modulation on or off (turning on an LFO or ACS turns it on). |
+| `baseline` | number | Base value the modulation moves around, 0 to 1. |
+| `fx` (required) | integer | FX index, or an address inside a container from `list_fx_tree`. |
+| `lfo` | LfoSettings | LFO settings; fields that are not given keep their value. |
+| `param` (required) | ParamRef | Parameter index or name. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `set_project_sample_rate`
 

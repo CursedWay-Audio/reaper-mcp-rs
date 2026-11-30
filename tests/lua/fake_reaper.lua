@@ -56,6 +56,14 @@ local function track_envelopes(track)
   return all
 end
 
+-- An FX by REAPER address: a top-level index, or 0x2000000 + (1-based item) * (count + 1) + (1-based container).
+local function fx_at(track, address)
+  if address < 0x2000000 then return track.fx[address + 1] end
+  local rest, size = address - 0x2000000, #track.fx + 1
+  local container = track.fx[rest % size]
+  return container and container.children and container.children[rest // size]
+end
+
 local function index_of(track)
   for i, candidate in ipairs(project.tracks) do
     if candidate == track then return i end
@@ -361,45 +369,88 @@ fake = {
 
   -- FX chains: a few fake plugins with parameters that print like real ones.
   TrackFX_AddByName = function(track, name)
+    if name == "Container" then
+      table.insert(track.fx, { name = "Container", enabled = true, params = {}, children = {}, named = {} })
+      return #track.fx - 1
+    end
     local plugin = FAKE_PLUGINS[name]
     if not plugin then return -1 end
     local params = {}
     for _, spec in ipairs(plugin) do params[#params + 1] = { spec = spec, value = spec.default or 0 } end
-    table.insert(track.fx, { name = name, enabled = true, params = params })
+    table.insert(track.fx, { name = name, enabled = true, params = params, named = {} })
     return #track.fx - 1
   end,
   TrackFX_GetCount = function(track) return #track.fx end,
-  TrackFX_GetFXName = function(track, fx) return true, track.fx[fx + 1].name end,
-  TrackFX_GetEnabled = function(track, fx) return track.fx[fx + 1].enabled end,
-  TrackFX_SetEnabled = function(track, fx, enabled) track.fx[fx + 1].enabled = enabled end,
+  TrackFX_GetFXName = function(track, fx)
+    local f = fx_at(track, fx)
+    if not f then return false, "" end
+    return true, (f.named and f.named.renamed_name ~= "" and f.named.renamed_name) or f.name
+  end,
+  TrackFX_GetEnabled = function(track, fx) return fx_at(track, fx).enabled end,
+  TrackFX_SetEnabled = function(track, fx, enabled) fx_at(track, fx).enabled = enabled end,
   TrackFX_Delete = function(track, fx) return table.remove(track.fx, fx + 1) ~= nil end,
+  -- Moves a top-level FX; a container address as the destination puts it inside that container.
   TrackFX_CopyToTrack = function(source, fx, destination, index)
+    if index >= 0x2000000 then
+      local rest, size = index - 0x2000000, #destination.fx + 1
+      local container = destination.fx[rest % size]
+      local moved = table.remove(source.fx, fx + 1)
+      table.insert(container.children, math.min(rest // size, #container.children + 1), moved)
+      return
+    end
     local moved = table.remove(source.fx, fx + 1)
     if index > fx then index = index - 1 end
     table.insert(destination.fx, index + 1, moved)
   end,
+  TrackFX_GetNamedConfigParm = function(track, fx, key)
+    local f = fx_at(track, fx)
+    if not f then return false, "" end
+    if key == "container_count" then
+      if not f.children then return false, "" end
+      return true, tostring(#f.children)
+    end
+    local item = key:match("^container_item%.(%d+)$")
+    if item then
+      local container
+      for i, candidate in ipairs(track.fx) do if candidate == f then container = i end end
+      if not f.children or not f.children[tonumber(item) + 1] then return false, "" end
+      return true, tostring(0x2000000 + (tonumber(item) + 1) * (#track.fx + 1) + container)
+    end
+    local value = f.named[key]
+    if value == nil then
+      if key:match("^param%.%d+%.") then return true, "0" end
+      return false, ""
+    end
+    return true, tostring(value)
+  end,
+  TrackFX_SetNamedConfigParm = function(track, fx, key, value)
+    local f = fx_at(track, fx)
+    if not f then return false end
+    f.named[key] = value
+    return true
+  end,
   TrackFX_GetIOSize = function() return 2, 2, 2 end,
   TrackFX_GetPinMappings = function(_, _, _, pin) return 1 << pin, 0 end,
-  TrackFX_GetNumParams = function(track, fx) return #track.fx[fx + 1].params end,
-  TrackFX_GetParamName = function(track, fx, param) return true, track.fx[fx + 1].params[param + 1].spec.name end,
+  TrackFX_GetNumParams = function(track, fx) return #fx_at(track, fx).params end,
+  TrackFX_GetParamName = function(track, fx, param) return true, fx_at(track, fx).params[param + 1].spec.name end,
   TrackFX_GetParam = function(track, fx, param)
-    return track.fx[fx + 1].params[param + 1].value, 0, 1
+    return fx_at(track, fx).params[param + 1].value, 0, 1
   end,
-  TrackFX_GetParamNormalized = function(track, fx, param) return track.fx[fx + 1].params[param + 1].value end,
+  TrackFX_GetParamNormalized = function(track, fx, param) return fx_at(track, fx).params[param + 1].value end,
   TrackFX_SetParamNormalized = function(track, fx, param, value)
     if value < 0 or value > 1 then return false end
-    track.fx[fx + 1].params[param + 1].value = value
+    fx_at(track, fx).params[param + 1].value = value
     return true
   end,
   TrackFX_FormatParamValueNormalized = function(track, fx, param, value)
-    return true, track.fx[fx + 1].params[param + 1].spec.format(value)
+    return true, fx_at(track, fx).params[param + 1].spec.format(value)
   end,
   TrackFX_GetFormattedParamValue = function(track, fx, param)
-    local p = track.fx[fx + 1].params[param + 1]
+    local p = fx_at(track, fx).params[param + 1]
     return true, p.spec.format(p.value)
   end,
   GetFXEnvelope = function(track, fx, param, create)
-    local p = track.fx[fx + 1].params[param + 1]
+    local p = fx_at(track, fx).params[param + 1]
     if not p.env and create then p.env = new_envelope("PARMENV", p.spec and p.spec.name or "param") end
     return p.env
   end,

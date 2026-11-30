@@ -29,9 +29,14 @@ local function resolve_track(index, field)
   return track, i
 end
 
+-- A top-level FX index, or an address inside a container (0x2000000 and up, from list_fx_tree).
 local function resolve_fx(track, fx, field)
   field = field or "fx"
   local i = require_int(fx, field, 0)
+  if i >= 0x2000000 then
+    if not reaper.TrackFX_GetFXName(track, i, "") then error(field .. " address is not an FX on this track") end
+    return i
+  end
   if i >= reaper.TrackFX_GetCount(track) then error(field .. " index is out of range") end
   return i
 end

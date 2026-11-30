@@ -62,7 +62,7 @@ MIDI was the least covered area (8 of 75 functions; 22 since [#20](https://githu
 
 ## Later
 
-- FX containers, parameter modulation and parameter linking.
+- [x] FX containers, parameter modulation and parameter linking ([#25](https://github.com/ansromanov/reaper-mcp-rs/issues/25)); nested containers are not addressed yet.
 - [x] Hardware outputs ([#23](https://github.com/ansromanov/reaper-mcp-rs/issues/23)).
 - [x] The region render matrix and region-based rendering ([#24](https://github.com/ansromanov/reaper-mcp-rs/issues/24)).
 - [x] Time signature changes in the tempo map ([#19](https://github.com/ansromanov/reaper-mcp-rs/issues/19)).

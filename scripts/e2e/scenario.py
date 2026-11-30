@@ -242,6 +242,30 @@ check("hardware output is not a send", sends == [], sends)
 check("outputs are listed", isinstance(ok("list_outputs"), list))
 check("hardware output removed", ok("remove_hardware_output", {"track": 0, "index": 0}) == [])
 
+# FX containers, modulation and links (#25), on the Bass track.
+ok("add_fx", {"track": 1, "name": "ReaComp"})
+ok("add_fx", {"track": 1, "name": "ReaEQ"})
+container = ok("create_fx_container", {"track": 1, "name": "Parallel"}) or {}
+check("container created", container.get("is_container") is True, container)
+ok("move_fx_to_container", {"track": 1, "fx": 0, "container": container.get("address", 2)})
+tree = ok("move_fx_to_container", {"track": 1, "fx": 0, "container": 1, "position": 0}) or {}
+top = tree.get("fx", [])
+children = top[0].get("children", []) if top else []
+check("container holds ReaEQ then ReaComp", len(top) == 1 and [c.get("name", "").split(":")[-1].strip()
+      for c in children] == ["ReaEQ (Cockos)", "ReaComp (Cockos)"], tree)
+if len(children) == 2:
+    eq, comp = children[0]["address"], children[1]["address"]
+    gain = ok("set_fx_param", {"track": 1, "fx": eq, "param": "Gain-Low Shelf", "display_value": -6}) or {}
+    check("parameter inside the container set by display value", gain.get("formatted") == "-6.0", gain)
+    mod = ok("set_param_modulation", {"track": 1, "fx": comp, "param": 0, "baseline": 0.3,
+                                      "lfo": {"active": True, "shape": "triangle", "speed": 2, "strength": 0.4}}) or {}
+    check("LFO on the compressor threshold", mod.get("active") is True and mod.get("lfo", {}).get("shape") == "triangle"
+          and abs(mod.get("lfo", {}).get("speed", 0) - 2) < 1e-6, mod)
+    link = ok("set_param_link", {"track": 1, "fx": eq, "param": "Gain-Low Shelf", "source_fx": comp,
+                                 "source_param": 0, "scale": -1}) or {}
+    check("EQ gain linked to the compressor", link.get("link", {}).get("active") is True
+          and link.get("link", {}).get("source_param") == 0, link)
+
 # Transport, cursor, ranges and undo (#16).
 state = ok("get_transport") or {}
 check("transport is stopped", state.get("state") == "stopped", state.get("state"))
