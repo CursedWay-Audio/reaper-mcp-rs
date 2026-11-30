@@ -8,7 +8,8 @@
 local bridge_path, max_seconds = arg[1], tonumber(arg[2] or "30")
 local ipc_dir = assert(os.getenv("REAPER_MCP_DIR"), "REAPER_MCP_DIR must be set")
 
-local project = { tracks = {}, markers = {}, tempos = {}, dirty = false, next_guid = 1, info = {} }
+local project = { tracks = {}, markers = {}, tempos = {}, dirty = false, next_guid = 1, info = {},
+  undo = {}, redo = {}, play_state = 0, cursor = 0, ["repeat"] = false }
 local master = { name = "MASTER", guid = "{MASTER}", info = { IP_TRACKNUMBER = -1, D_VOL = 1 },
   fx = {}, sends = {}, items = {}, envelopes = {}, selected = false }
 
@@ -51,9 +52,48 @@ local fake = {
   defer = function(fn) deferred = fn end,
   GetAppVersion = function() return "7.0/fake" end,
 
-  -- Undo and refresh: no visible effect here.
+  -- Undo keeps the step names (the project itself is not rolled back); refresh has no effect here.
   Undo_BeginBlock2 = function() end,
-  Undo_EndBlock2 = function() end,
+  Undo_EndBlock2 = function(_, label)
+    table.insert(project.undo, label)
+    project.redo = {}
+  end,
+  Undo_CanUndo2 = function() return project.undo[#project.undo] end,
+  Undo_CanRedo2 = function() return project.redo[#project.redo] end,
+  Undo_DoUndo2 = function()
+    local label = table.remove(project.undo)
+    if label then table.insert(project.redo, label) end
+    return label and 1 or 0
+  end,
+  Undo_DoRedo2 = function()
+    local label = table.remove(project.redo)
+    if label then table.insert(project.undo, label) end
+    return label and 1 or 0
+  end,
+
+  -- Transport: play state bits as REAPER reports them (1 playing, 2 paused, 4 recording).
+  GetPlayState = function() return project.play_state end,
+  GetPlayPosition = function() return project.cursor end,
+  OnPlayButton = function() project.play_state = 1 end,
+  OnStopButton = function() project.play_state = 0 end,
+  OnPauseButton = function() project.play_state = 2 end,
+  CSurf_OnRecord = function() project.play_state = 5 end,
+  GetSetRepeat = function(value)
+    if value >= 0 then project["repeat"] = value == 1 end
+    return project["repeat"] and 1 or 0
+  end,
+  GetCursorPosition = function() return project.cursor end,
+  SetEditCurPos = function(time) project.cursor = time end,
+  -- Loop points linked to the time selection, REAPER's default: setting one sets both.
+  GetSet_LoopTimeRange = function(set, is_loop, start, stop)
+    local key = is_loop and "loop" or "selection"
+    if set then
+      project.loop = { start, stop }
+      project.selection = { start, stop }
+    end
+    local current = project[key] or { 0, 0 }
+    return current[1], current[2]
+  end,
   MarkProjectDirty = function() project.dirty = true end,
   IsProjectDirty = function() return project.dirty and 1 or 0 end,
   PreventUIRefresh = function() end,
@@ -338,6 +378,11 @@ local fake = {
     local total = time * bpm / 60
     local measures = math.floor(total / 4)
     return total - measures * 4, measures
+  end,
+  -- A constant tempo in 4/4, like the other conversions here.
+  TimeMap2_beatsToTime = function(_, beats, measures)
+    local bpm = project.tempos[1] and project.tempos[1].bpm or 120
+    return ((measures or 0) * 4 + beats) * 60 / bpm
   end,
 
   -- Markers and regions.

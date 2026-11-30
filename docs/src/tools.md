@@ -28,6 +28,18 @@ counts and master FX. Compare two snapshots to see what changed. `list_plugins` 
 in use with their instance count and the VST3 version on disk. REAPER keeps an old DLL loaded
 after an update, so a newer version on disk needs a REAPER restart.
 
+## Transport, cursor and undo
+
+`get_transport` reads the play state (stopped, playing, paused, recording), the play position, the
+edit cursor in seconds and bar.beat, the time selection, the loop range and whether repeat is on.
+`transport` plays, stops, pauses or records (on the armed tracks) and turns repeat on or off.
+`set_edit_cursor` moves the cursor to seconds or to a bar and beat; `set_time_selection` sets or
+clears the time selection, or with `loop` the loop range, by seconds or bars. With REAPER's default
+setting the loop points are linked to the time selection, so the other range follows.
+
+`undo` and `redo` step through REAPER's undo history (`steps`, default one) and return the names of
+the steps, for example `MCP: rename track`, so an agent can take back its own edits.
+
 ## Tracks and folders
 
 `list_tracks`, `get_track`, `create_track`, `rename_track`, `delete_track`, and `set_track` for the

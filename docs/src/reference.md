@@ -1,6 +1,6 @@
 # Tool reference
 
-All 77 tools with their arguments, generated from the tool definitions. To change a
+All 83 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -239,6 +239,12 @@ Read one track in detail: fader, pan, mute/solo, whole-chain FX enabled state, f
 |---|---|---|
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
 
+## `get_transport`
+
+Read the transport: state (stopped, playing, paused, recording), play position, edit cursor (seconds and bar.beat), time selection and loop range (null when empty) and whether repeat is on.
+
+No arguments.
+
 ## `health`
 
 Check whether the REAPER Lua bridge is running.
@@ -450,6 +456,14 @@ The whole project in one call: tracks with folder structure, fader, pan, mute, F
 
 No arguments.
 
+## `redo`
+
+Redo steps undone before (default one). Returns the names of the redone steps and the next undo and redo.
+
+| Argument | Type | Description |
+|---|---|---|
+| `steps` | integer | How many steps to undo or redo (default 1). Stops early when the history ends. |
+
 ## `reload_bridge`
 
 Re-read the bridge's Lua handlers inside REAPER after the bridge files were updated, without restarting REAPER.
@@ -553,6 +567,18 @@ Save the current project in place, or save a copy to `path` (the project keeps i
 | Argument | Type | Description |
 |---|---|---|
 | `path` | string | Save a copy to this path instead of saving in place. |
+
+## `set_edit_cursor`
+
+Move the edit cursor to a time in seconds or to a bar and beat. Returns the transport state.
+
+| Argument | Type | Description |
+|---|---|---|
+| `bar` | integer | Alternative to seconds: bar number, starting at 1. |
+| `beat` | number | Beat within the bar, starting at 1 (fractions allowed). Default 1. |
+| `move_view` | boolean | Scroll the arrange view to the cursor (default false). |
+| `seconds` | number | Position in seconds. |
+| `seek_play` | boolean | While playing, jump playback to the cursor (default false). |
 
 ## `set_envelope_active`
 
@@ -724,6 +750,21 @@ Write the project tempo map from markers given in quarter notes (the unit of a M
 | `clear` | boolean | Remove the existing tempo markers first (default true). |
 | `markers` (required) | array | Tempo markers in increasing quarter-note order, the first at 0. |
 
+## `set_time_selection`
+
+Set or clear the time selection, or with loop=true the loop range, by seconds or by bars and beats. With REAPER's default setting (loop points linked to time selection) the other range follows. Returns the transport state with both ranges.
+
+| Argument | Type | Description |
+|---|---|---|
+| `clear` | boolean | Remove the time selection (or, with loop, the loop range). |
+| `end_bar` | integer | Alternative to end_seconds: bar number, starting at 1 (bar 5 ends the range at the start of bar 5). |
+| `end_beat` | number | Beat within end_bar, starting at 1. Default 1. |
+| `end_seconds` | number | End in seconds. |
+| `loop` | boolean | Set the loop range instead of the time selection (default false). |
+| `start_bar` | integer | Alternative to start_seconds: bar number, starting at 1. |
+| `start_beat` | number | Beat within start_bar, starting at 1. Default 1. |
+| `start_seconds` | number | Start in seconds. |
+
 ## `set_track`
 
 Change track name, fader (dB), pan, mute, solo, phase, master send, channel count or the whole FX-chain enabled state. Only the given fields change. Track -1 is master.
@@ -757,3 +798,20 @@ Make another open project tab the active one.
 | Argument | Type | Description |
 |---|---|---|
 | `index` (required) | integer | Zero-based project tab index from `list_projects`. |
+
+## `transport`
+
+Play, stop, pause or record, and/or turn repeat on or off. Record starts recording on the armed tracks. Returns the transport state afterwards.
+
+| Argument | Type | Description |
+|---|---|---|
+| `action` | TransportAction | `play`, `stop`, `pause` (toggles pause) or `record` (starts recording on armed tracks). |
+| `repeat` | boolean | Turn repeat (loop playback) on or off. |
+
+## `undo`
+
+Undo the last steps in REAPER's undo history (default one). Returns the names of the undone steps and the next undo and redo.
+
+| Argument | Type | Description |
+|---|---|---|
+| `steps` | integer | How many steps to undo or redo (default 1). Stops early when the history ends. |

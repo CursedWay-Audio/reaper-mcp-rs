@@ -119,6 +119,28 @@ analysis = ok("analyze_audio", {"path": mix}) if os.path.exists(mix) else None
 if analysis:
     check("the render is not silent", analysis["peak_dbfs"] > -40, analysis["peak_dbfs"])
 
+# Transport, cursor, ranges and undo (#16).
+state = ok("get_transport") or {}
+check("transport is stopped", state.get("state") == "stopped", state.get("state"))
+state = ok("set_edit_cursor", {"bar": 2, "beat": 3}) or {}
+check("edit cursor at bar 2 beat 3", state.get("edit_cursor_bbt") == "2.3.00", state.get("edit_cursor_bbt"))
+state = ok("set_time_selection", {"loop": True, "start_bar": 1, "end_bar": 3}) or {}
+loop = state.get("loop") or {}
+check("loop is bars 1 to 3", loop.get("start_bbt") == "1.1.00" and loop.get("end_bbt") == "3.1.00", loop)
+state = ok("set_time_selection", {"clear": True}) or {}
+check("time selection cleared", state.get("time_selection") is None, state)
+state = ok("transport", {"repeat": True}) or {}
+check("repeat is on", state.get("repeat") is True, state.get("repeat"))
+ok("rename_track", {"index": 1, "name": "Renamed"})
+undone = ok("undo") or {}
+check("undo names the step", undone.get("undone") == ["MCP: rename track"], undone)
+names = [t["name"] for t in ok("list_tracks") or []]
+check("undo restored the track name", names[1:2] == ["Bass"], names)
+ok("redo")
+names = [t["name"] for t in ok("list_tracks") or []]
+check("redo applied it again", names[1:2] == ["Renamed"], names)
+ok("undo")
+
 # Saving a copy and errors.
 copy = os.path.join(work, "e2e-copy.rpp")
 saved = ok("save_project", {"path": copy}) or {}
