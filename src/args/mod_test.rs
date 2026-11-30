@@ -50,6 +50,20 @@ fn record_input_passes_midi_devices_by_index_or_name_to_the_bridge() {
 }
 
 #[test]
+fn midi_events_pass_their_kind_and_values_to_the_bridge_unchanged() {
+    let event = json!({"kind": "pitch_bend", "time_seconds": 0.5, "channel": 0, "value": -8192});
+    let args: AddMidiEventsArgs = parse(json!({"track": 0, "item": 0, "events": [event]})).unwrap();
+    assert_eq!(to_args(&args)["events"][0], event);
+    let cc = json!({"kind": "cc", "time_seconds": 0.0, "controller": 1, "value": 64, "shape": "fast_start"});
+    let args: AddMidiEventsArgs = parse(json!({"track": 0, "item": 0, "events": [cc]})).unwrap();
+    assert_eq!(to_args(&args)["events"][0], cc);
+    assert!(parse::<AddMidiEventsArgs>(
+        json!({"track": 0, "item": 0, "events": [{"kind": "noise", "time_seconds": 0}]})
+    )
+    .is_err());
+}
+
+#[test]
 fn a_track_index_accepts_minus_one_for_the_master() {
     let args: TrackRef = parse(json!({"track": -1})).unwrap();
     assert_eq!(args.track, -1);

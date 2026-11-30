@@ -1,0 +1,249 @@
+//! MIDI editing: notes, CC and other events, text and sysex, quantize (#20).
+#![cfg(unix)]
+
+mod common;
+
+use common::FakeReaper;
+use serde_json::{json, Value};
+
+fn approx(value: &Value, expected: f64) {
+    let actual = value
+        .as_f64()
+        .unwrap_or_else(|| panic!("{value} is not a number"));
+    assert!((actual - expected).abs() < 1e-6, "{actual} != {expected}");
+}
+
+/// A 4 s MIDI item at 0 on track 0 with four notes, one per beat (120 BPM: 0.5 s per beat).
+fn with_notes(reaper: &FakeReaper) {
+    reaper.tracks(&["Keys"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 0.0, "end_seconds": 4.0}),
+    );
+    reaper.ok(
+        "add_midi_notes",
+        json!({"track": 0, "item": 0, "notes": [
+            {"start_seconds": 0.0, "end_seconds": 0.4, "pitch": 60, "velocity": 100},
+            {"start_seconds": 0.5, "end_seconds": 0.9, "pitch": 62, "velocity": 90},
+            {"start_seconds": 1.0, "end_seconds": 1.4, "pitch": 64, "velocity": 80},
+            {"start_seconds": 1.5, "end_seconds": 1.9, "pitch": 60, "velocity": 70}
+        ]}),
+    );
+}
+
+fn list_notes(reaper: &FakeReaper) -> Vec<Value> {
+    reaper.ok("list_midi_notes", json!({"track": 0, "item": 0}))["notes"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn set_midi_notes_changes_only_the_given_fields() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    let result = reaper.ok(
+        "set_midi_notes",
+        json!({"track": 0, "item": 0, "notes": [
+            {"index": 1, "pitch": 67, "velocity": 127},
+            {"index": 2, "start_seconds": 1.1, "end_seconds": 1.8, "muted": true}
+        ]}),
+    );
+    assert_eq!(result["changed"], 2);
+    let notes = list_notes(&reaper);
+    assert_eq!(notes[1]["pitch"], 67);
+    assert_eq!(notes[1]["velocity"], 127);
+    approx(&notes[1]["start_seconds"], 0.5);
+    approx(&notes[2]["start_seconds"], 1.1);
+    approx(&notes[2]["end_seconds"], 1.8);
+    assert_eq!(notes[2]["muted"], true);
+    assert_eq!(notes[2]["pitch"], 64);
+}
+
+#[test]
+fn set_midi_notes_rejects_an_unknown_index_and_a_bad_velocity() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    let error = reaper.call_err(
+        "set_midi_notes",
+        json!({"track": 0, "item": 0, "notes": [{"index": 9, "pitch": 60}]}),
+    );
+    assert!(error.ends_with("note 1: no note with index 9"), "{error}");
+    let error = reaper.call_err(
+        "set_midi_notes",
+        json!({"track": 0, "item": 0, "notes": [{"index": 0, "velocity": 200}]}),
+    );
+    assert!(
+        error.ends_with("note 1: velocity must be from 1 to 127"),
+        "{error}"
+    );
+}
+
+#[test]
+fn delete_midi_notes_by_index_or_by_pitch_and_time() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    let result = reaper.ok(
+        "delete_midi_notes",
+        json!({"track": 0, "item": 0, "indexes": [1]}),
+    );
+    assert_eq!(result["deleted"], 1);
+    assert_eq!(result["note_count"], 3);
+    let result = reaper.ok(
+        "delete_midi_notes",
+        json!({"track": 0, "item": 0, "pitch": 60, "start_seconds": 1.0}),
+    );
+    assert_eq!(result["deleted"], 1);
+    let pitches: Vec<_> = list_notes(&reaper)
+        .iter()
+        .map(|n| n["pitch"].clone())
+        .collect();
+    assert_eq!(pitches, [json!(60), json!(64)]);
+    let error = reaper.call_err("delete_midi_notes", json!({"track": 0, "item": 0}));
+    assert!(
+        error.ends_with("give indexes, a filter (pitch, start_seconds, end_seconds) or all"),
+        "{error}"
+    );
+}
+
+#[test]
+fn midi_events_are_added_listed_and_decoded() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    let result = reaper.ok(
+        "add_midi_events",
+        json!({"track": 0, "item": 0, "events": [
+            {"kind": "cc", "time_seconds": 0.0, "channel": 0, "controller": 1, "value": 64, "shape": "linear"},
+            {"kind": "pitch_bend", "time_seconds": 0.5, "channel": 0, "value": -8192},
+            {"kind": "program", "time_seconds": 0.0, "channel": 9, "program": 25},
+            {"kind": "channel_pressure", "time_seconds": 1.0, "channel": 0, "value": 50},
+            {"kind": "aftertouch", "time_seconds": 1.0, "channel": 0, "pitch": 64, "value": 30},
+            {"kind": "lyric", "time_seconds": 0.0, "text": "la"},
+            {"kind": "sysex", "time_seconds": 0.0, "data": "7E 7F 09 01"}
+        ]}),
+    );
+    assert_eq!(result["added"], 7);
+    let events = reaper.ok("list_midi_events", json!({"track": 0, "item": 0}));
+    let events = events["events"].as_array().unwrap();
+    let find = |kind: &str| {
+        events
+            .iter()
+            .find(|e| e["kind"] == kind)
+            .unwrap_or_else(|| panic!("no {kind} in {events:?}"))
+            .clone()
+    };
+    let cc = find("cc");
+    assert_eq!(
+        (
+            cc["controller"].clone(),
+            cc["value"].clone(),
+            cc["shape"].clone()
+        ),
+        (json!(1), json!(64), json!("linear"))
+    );
+    assert_eq!(find("pitch_bend")["value"], -8192);
+    assert_eq!(find("program")["program"], 25);
+    assert_eq!(find("program")["channel"], 9);
+    assert_eq!(find("channel_pressure")["value"], 50);
+    assert_eq!(find("aftertouch")["pitch"], 64);
+    assert_eq!(find("lyric")["text"], "la");
+    assert_eq!(find("sysex")["data"], "7E 7F 09 01");
+    approx(&find("pitch_bend")["time_seconds"], 0.5);
+
+    let only_cc = reaper.ok(
+        "list_midi_events",
+        json!({"track": 0, "item": 0, "kinds": ["cc"]}),
+    );
+    assert_eq!(only_cc["events"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn add_midi_events_validates_values() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    let error = reaper.call_err(
+        "add_midi_events",
+        json!({"track": 0, "item": 0, "events": [{"kind": "cc", "time_seconds": 0, "controller": 128, "value": 1}]}),
+    );
+    assert!(
+        error.ends_with("event 1: controller must be from 0 to 127"),
+        "{error}"
+    );
+    let error = reaper.call_err(
+        "add_midi_events",
+        json!({"track": 0, "item": 0, "events": [{"kind": "pitch_bend", "time_seconds": 0, "value": 9000}]}),
+    );
+    assert!(
+        error.ends_with("event 1: value must be from -8192 to 8191"),
+        "{error}"
+    );
+    let error = reaper.call_err(
+        "add_midi_events",
+        json!({"track": 0, "item": 0, "events": [{"kind": "sysex", "time_seconds": 0, "data": "zz"}]}),
+    );
+    assert!(
+        error.ends_with("event 1: data must be hex bytes like \"7E 7F 09 01\""),
+        "{error}"
+    );
+}
+
+#[test]
+fn delete_midi_events_by_kind_controller_and_time() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    reaper.ok(
+        "add_midi_events",
+        json!({"track": 0, "item": 0, "events": [
+            {"kind": "cc", "time_seconds": 0.0, "controller": 1, "value": 10},
+            {"kind": "cc", "time_seconds": 1.0, "controller": 1, "value": 20},
+            {"kind": "cc", "time_seconds": 1.0, "controller": 7, "value": 100},
+            {"kind": "text", "time_seconds": 0.0, "text": "hello"}
+        ]}),
+    );
+    let result = reaper.ok(
+        "delete_midi_events",
+        json!({"track": 0, "item": 0, "kind": "cc", "controller": 1, "start_seconds": 0.5}),
+    );
+    assert_eq!(result["deleted"], 1);
+    let events = reaper.ok("list_midi_events", json!({"track": 0, "item": 0}));
+    assert_eq!(events["events"].as_array().unwrap().len(), 3);
+    let result = reaper.ok(
+        "delete_midi_events",
+        json!({"track": 0, "item": 0, "all": true}),
+    );
+    assert_eq!(result["deleted"], 3);
+}
+
+#[test]
+fn quantize_midi_moves_note_starts_to_the_grid_with_strength() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 0.0, "end_seconds": 4.0}),
+    );
+    // 1/8 at 120 BPM is 0.25 s; 0.3 is 0.05 late, 0.7 is 0.05 early.
+    reaper.ok(
+        "add_midi_notes",
+        json!({"track": 0, "item": 0, "notes": [
+            {"start_seconds": 0.3, "end_seconds": 0.5, "pitch": 60},
+            {"start_seconds": 0.7, "end_seconds": 0.9, "pitch": 62}
+        ]}),
+    );
+    let result = reaper.ok(
+        "quantize_midi",
+        json!({"track": 0, "item": 0, "grid": "1/8", "strength": 50}),
+    );
+    assert_eq!(result["quantized"], 2);
+    let notes = list_notes(&reaper);
+    approx(&notes[0]["start_seconds"], 0.275);
+    approx(&notes[0]["end_seconds"], 0.475);
+    approx(&notes[1]["start_seconds"], 0.725);
+    reaper.ok(
+        "quantize_midi",
+        json!({"track": 0, "item": 0, "grid": "1/8"}),
+    );
+    let notes = list_notes(&reaper);
+    approx(&notes[0]["start_seconds"], 0.25);
+    approx(&notes[1]["start_seconds"], 0.75);
+}

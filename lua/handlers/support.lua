@@ -206,8 +206,20 @@ local function bbt(time)
   return string.format("%d.%d.%02d", measures + 1, beat + 1, math.floor((beats - beat) * 100 + 0.5))
 end
 
+-- The active MIDI take of an item given by track and item index.
+local function midi_take(args)
+  local track = resolve_track(args.track)
+  local index = require_int(args.item, "item", 0)
+  local item = reaper.GetTrackMediaItem(track, index)
+  if not item then error("item index is out of range") end
+  local take = reaper.GetActiveTake(item)
+  if not take or not reaper.TakeIsMIDI(take) then error("the item has no MIDI take") end
+  return take, item, track, index
+end
+
 return {
   MONITOR_NAMES = MONITOR_NAMES,
+  midi_take = midi_take,
   RECORD_MODES = RECORD_MODES,
   bbt = bbt,
   db_to_gain = db_to_gain,

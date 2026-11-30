@@ -146,8 +146,16 @@ or region by its number (name, position, end, color) and `delete_marker` removes
 ## MIDI
 
 `create_midi_item`, `add_midi_notes` and `list_midi_notes` (start and end in project seconds,
-pitch, velocity, note count per pitch, `pitch` filter). Editing CC and other events is on the
-[roadmap](roadmap.md).
+pitch, velocity, note count per pitch, `pitch` filter). `set_midi_notes` changes notes by index
+(pitch, velocity, channel, start, end, mute) and `delete_midi_notes` removes them by index, by pitch
+and time range, or all. MIDI channels are 0-15 in these tools.
+
+`list_midi_events`, `add_midi_events` and `delete_midi_events` handle everything that is not a
+note: CC (with the curve to the next point: `square`, `linear`, `slow`, `fast_start`, `fast_end`,
+`bezier`), pitch bend (-8192 to 8191), program change, channel pressure, poly aftertouch, text,
+lyric, marker, cue and sysex events (bytes in hex without F0 and F7). `quantize_midi` moves note
+starts toward the project grid or a note value (triplets too) with a strength in percent, keeping
+lengths unless `ends` is true.
 
 ## Automation
 

@@ -12,6 +12,7 @@ use serde_json::json;
 
 mod handlers;
 mod markers;
+mod midi;
 mod support;
 mod takes;
 mod transport;
@@ -41,6 +42,7 @@ impl ReaperMcp {
             + Self::transport_router()
             + Self::takes_router()
             + Self::markers_router()
+            + Self::midi_router()
     }
 }
 

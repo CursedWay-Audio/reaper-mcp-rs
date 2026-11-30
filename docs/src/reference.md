@@ -1,6 +1,6 @@
 # Tool reference
 
-All 95 tools with their arguments, generated from the tool definitions. To change a
+All 101 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -23,6 +23,16 @@ Add markers (a position) and regions (a position and an end) by name at project 
 |---|---|---|
 | `clear` | boolean | Delete all existing markers and regions first (default false). |
 | `markers` (required) | array | Markers and regions to add. |
+
+## `add_midi_events`
+
+Add MIDI events to an item: CC (with an optional curve shape), pitch bend, program change, channel pressure, poly aftertouch, text, lyric, marker, cue or sysex.
+
+| Argument | Type | Description |
+|---|---|---|
+| `events` (required) | array | The events to add. |
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `add_midi_notes`
 
@@ -175,6 +185,34 @@ Delete one marker or region by its number. Returns the remaining markers.
 |---|---|---|
 | `is_region` | boolean | Pick the region (true) or the marker (false) when both have this number; default: the marker. |
 | `number` (required) | integer | The marker or region number REAPER shows (`number` in `list_markers`). |
+
+## `delete_midi_events`
+
+Delete non-note MIDI events matching a kind, a CC controller and/or a time range, or all of them. Returns how many were deleted.
+
+| Argument | Type | Description |
+|---|---|---|
+| `all` | boolean | Delete every event that is not a note. |
+| `controller` | integer | Only CC events of this controller. |
+| `end_seconds` | number | Only events before this time. |
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `kind` | MidiEventKind | Only events of this kind. |
+| `start_seconds` | number | Only events at or after this time. |
+| `track` (required) | integer | Zero-based track index. |
+
+## `delete_midi_notes`
+
+Delete MIDI notes by index, or every note matching a pitch and/or time range, or all notes. Returns how many were deleted.
+
+| Argument | Type | Description |
+|---|---|---|
+| `all` | boolean | Delete every note. |
+| `end_seconds` | number | Instead of indexes: delete notes starting before this time. |
+| `indexes` | array | Note indexes from `list_midi_notes`. |
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `pitch` | integer | Instead of indexes: delete the notes of this pitch. |
+| `start_seconds` | number | Instead of indexes: delete notes starting at or after this time. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `delete_track`
 
@@ -364,6 +402,16 @@ List project markers and regions with list index, marker number, name, position 
 
 No arguments.
 
+## `list_midi_events`
+
+List the non-note MIDI events of an item in time order: CC (with shape), pitch bend (-8192..8191), program change, channel pressure, poly aftertouch, text, lyric, marker, cue and sysex (hex).
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `kinds` | array | Only these kinds (default: all events except notes). |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `list_midi_notes`
 
 List the notes of a MIDI item: start/end in project seconds, pitch, velocity, channel, plus the note count per pitch.
@@ -518,6 +566,19 @@ Find out what a multi-out instrument plays on each output pair: renders every pa
 The whole project in one call: tracks with folder structure, fader, pan, mute, FX, sends and item counts, plus the master FX. Compare two snapshots to see what changed.
 
 No arguments.
+
+## `quantize_midi`
+
+Quantize MIDI note starts to the project grid or a note value (1/1 to 1/64, triplets) with a strength in percent; lengths are kept unless ends is true.
+
+| Argument | Type | Description |
+|---|---|---|
+| `ends` | boolean | Quantize note ends too (default false: the length is kept). |
+| `grid` | string | `grid` (the project grid, default), `1/1` … `1/64`, or triplets `1/4T`, `1/8T`, `1/16T`. |
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `pitch` | integer | Only notes of this pitch. |
+| `strength` | number | How far to move toward the grid, 0-100 percent (default 100). |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `redo`
 
@@ -808,6 +869,16 @@ Set every item that plays a media file offline (REAPER closes the file, so it ca
 |---|---|---|
 | `offline` (required) | boolean | true closes the file (so it can be overwritten), false opens it again. |
 | `path` (required) | string | Path of the media file the items play. |
+
+## `set_midi_notes`
+
+Change MIDI notes by index (from list_midi_notes): pitch, velocity, channel, start, end, mute. Fields that are not given keep their value.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `notes` (required) | array | The notes to change, by index; fields that are not given keep their value. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `set_project_sample_rate`
 
