@@ -476,3 +476,34 @@ fn batch_runs_a_call_without_args_with_empty_args() {
     let result = reaper.ok("batch", json!({"calls": [{"tool": "list_tracks"}]}));
     assert_eq!(result["results"][0]["result"][0]["name"], "A");
 }
+
+#[test]
+fn save_project_in_place_reports_the_project_path() {
+    let reaper = reaper!();
+    let saved = reaper.ok("save_project", json!({}));
+    assert_eq!(saved["path"], "/fake/project.rpp");
+    assert_eq!(saved["project_path"], "/fake/project.rpp");
+}
+
+#[test]
+fn save_project_to_a_path_reports_the_copy_it_wrote() {
+    let reaper = reaper!();
+    let copy = reaper.dir.join("copy.rpp");
+    let copy = copy.to_str().unwrap();
+    let saved = reaper.ok("save_project", json!({ "path": copy }));
+    assert_eq!(saved["path"], copy);
+    assert_eq!(saved["project_path"], "/fake/project.rpp");
+}
+
+#[test]
+fn save_project_fails_when_the_copy_was_not_written() {
+    let reaper = reaper!();
+    let error = reaper.call_err(
+        "save_project",
+        json!({ "path": "/nonexistent-dir/reaper-mcp/copy.rpp" }),
+    );
+    assert!(
+        error.ends_with("REAPER did not write /nonexistent-dir/reaper-mcp/copy.rpp"),
+        "{error}"
+    );
+}

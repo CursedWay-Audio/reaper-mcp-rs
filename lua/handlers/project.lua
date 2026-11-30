@@ -193,18 +193,29 @@ local function flush_fx_state()
 end
 
 handlers.save_project = function(args)
+  if args.path ~= nil and (type(args.path) ~= "string" or args.path == "") then
+    error("path must be a non-empty string")
+  end
   local flushed = flush_fx_state()
+  local saved_to
   if args.path ~= nil then
-    if type(args.path) ~= "string" or args.path == "" then error("path must be a non-empty string") end
+    -- A copy: REAPER writes it and keeps the project's own path, and reports no failure.
+    os.remove(args.path)
     reaper.Main_SaveProjectEx(0, args.path, 0)
+    local file = io.open(args.path, "rb")
+    if not file then error("REAPER did not write " .. args.path, 0) end
+    file:close()
+    saved_to = args.path
   else
     -- Save always writes the file: without the dirty flag REAPER may skip it and changes
     -- made through the API (for example plugin parameters) would be lost on reload.
     reaper.MarkProjectDirty(0)
     reaper.Main_SaveProject(0, false)
+    saved_to = project_path()
   end
   return {
-    path = project_path(),
+    path = saved_to,
+    project_path = project_path(),
     dirty = reaper.IsProjectDirty(0) == 1,
     audio_running = reaper.Audio_IsRunning() == 1,
     flushed_fx = flushed,
