@@ -48,6 +48,9 @@ jobs:
       - name: Shell scripts
         run: shellcheck scripts/*.sh
 
+      - name: REAPER API coverage tables
+        run: python3 scripts/check-api-coverage.py
+
       - name: Tests
         run: cargo test --all-targets
 
