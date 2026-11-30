@@ -57,8 +57,8 @@ MIDI was the least covered area (8 of 75 functions; 22 since [#20](https://githu
 ## 0.4: take FX and envelopes
 
 - Take FX through the same tools as track FX (one code path with a target of track or take).
-- Take envelopes, and deleting an envelope.
-- Automation items.
+- [x] Take envelopes, and deleting an envelope ([#21](https://github.com/ansromanov/reaper-mcp-rs/issues/21)).
+- [x] Automation items ([#21](https://github.com/ansromanov/reaper-mcp-rs/issues/21)).
 
 ## Later
 

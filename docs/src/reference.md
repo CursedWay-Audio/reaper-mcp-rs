@@ -1,6 +1,6 @@
 # Tool reference
 
-All 101 tools with their arguments, generated from the tool definitions. To change a
+All 108 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -168,6 +168,27 @@ Create a named track at the end of the current REAPER project.
 |---|---|---|
 | `name` (required) | string | Name to assign to the new track. |
 
+## `delete_automation_item`
+
+Delete one automation item from an envelope. Returns the remaining automation items.
+
+| Argument | Type | Description |
+|---|---|---|
+| `envelope` (required) | ParamRef | Track envelope name (`Volume`, `Pan` …), or with `fx` the parameter name or index. |
+| `fx` | integer | FX index when the envelope belongs to an FX parameter. |
+| `index` (required) | integer | Automation item index from `list_automation_items`. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `delete_envelope`
+
+Delete a track envelope (Volume, Pan …) or an FX parameter envelope with all its points and automation items: the lane is removed from the track.
+
+| Argument | Type | Description |
+|---|---|---|
+| `envelope` (required) | ParamRef | Track envelope name (`Volume`, `Pan` …), or with `fx` the parameter name or index. |
+| `fx` | integer | FX index when the envelope belongs to an FX parameter. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
 ## `delete_item`
 
 Delete one media item from a track (indexes from list_items).
@@ -329,6 +350,19 @@ Put the FX of an .RfxChain file on a track, after its existing FX (append) or in
 | `path` (required) | string | Path of an `.RfxChain` file. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
+## `insert_automation_item`
+
+Insert an automation item on an existing track or FX parameter envelope: from the envelope points in its range, or as a new instance of a pool. Returns the automation items.
+
+| Argument | Type | Description |
+|---|---|---|
+| `envelope` (required) | ParamRef | Track envelope name (`Volume`, `Pan` …), or with `fx` the parameter name or index. |
+| `fx` | integer | FX index when the envelope belongs to an FX parameter. |
+| `length` (required) | number | Length in seconds. |
+| `pool_id` | integer | Pool to make a new instance of (shares its contents); default: a new item from the envelope points in its range. |
+| `position` (required) | number | Position in project seconds. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
 ## `insert_media`
 
 Put an audio file on a track as a new item at a position in seconds.
@@ -344,6 +378,16 @@ Put an audio file on a track as a new item at a position in seconds.
 Inspect REAPER process windows and visible owned dialogs without using the Lua bridge. Reports window titles, class names, static child text, and whether the main window responds.
 
 No arguments.
+
+## `list_automation_items`
+
+List the automation items on a track or FX parameter envelope: pool, position, length, start offset, rate, baseline, amplitude, loop.
+
+| Argument | Type | Description |
+|---|---|---|
+| `envelope` (required) | ParamRef | Track envelope name (`Volume`, `Pan` …), or with `fx` the parameter name or index. |
+| `fx` | integer | FX index when the envelope belongs to an FX parameter. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `list_fx`
 
@@ -449,6 +493,15 @@ List sends and receives of a track.
 ## `list_stretch_markers`
 
 List the stretch markers of an item's active take: position on the item and the source position that plays there.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
+
+## `list_take_envelopes`
+
+List the envelopes of an item's active take (Volume, Pan, Mute, Pitch, take FX parameters) with their state, point count and value range.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -702,6 +755,24 @@ Choose the active take of an item by its index from list_takes. Returns the take
 | `take` (required) | integer | Zero-based take index from `list_takes`. |
 | `track` (required) | integer | Zero-based track index. |
 
+## `set_automation_item`
+
+Change an automation item: position, length, start offset, rate, baseline, amplitude or loop. Returns the automation items.
+
+| Argument | Type | Description |
+|---|---|---|
+| `amplitude` | number | Amplitude, -1 to 1. |
+| `baseline` | number | Baseline, 0 to 1. |
+| `envelope` (required) | ParamRef | Track envelope name (`Volume`, `Pan` …), or with `fx` the parameter name or index. |
+| `fx` | integer | FX index when the envelope belongs to an FX parameter. |
+| `index` (required) | integer | Automation item index from `list_automation_items`. |
+| `length` | number | Length in seconds. |
+| `loop` | boolean | Loop the contents over the item length. |
+| `play_rate` | number | Playback rate of the contents. |
+| `position` | number | Position in project seconds. |
+| `start_offset` | number | Start offset into the contents in seconds. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
 ## `set_edit_cursor`
 
 Move the edit cursor to a time in seconds or to a bar and beat. Returns the transport state.
@@ -913,6 +984,18 @@ Replace the stretch markers of an item's active take (an empty list removes them
 |---|---|---|
 | `item` (required) | integer | Zero-based item index from `list_items`. |
 | `markers` (required) | array | The stretch markers of the active take; replaces the existing ones, an empty list removes them. |
+| `track` (required) | integer | Zero-based track index. |
+
+## `set_take_envelope_points`
+
+Write the points of a take envelope of an item's active take (Volume with value_db, Pan, Mute, Pitch in semitones), creating it if missing. Times are seconds from the item start.
+
+| Argument | Type | Description |
+|---|---|---|
+| `clear` | boolean | Delete the existing points first (default true); an empty list then clears the envelope. |
+| `envelope` (required) | TakeEnvelopeName | Take envelope of the active take: `Volume`, `Pan`, `Mute` or `Pitch` (created if missing). |
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `points` (required) | array | Points with times in seconds from the item start; Volume takes `value_db`, Pitch semitones as `value`. |
 | `track` (required) | integer | Zero-based track index. |
 
 ## `set_take_markers`

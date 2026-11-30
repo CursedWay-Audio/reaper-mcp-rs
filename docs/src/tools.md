@@ -163,7 +163,16 @@ lengths unless `ends` is true.
 FX parameter with `fx`; a missing envelope is created and shown. `set_fx_envelope` does the same
 for one FX parameter. `list_track_envelopes` lists volume, trim, pan, width, mute and plugin
 envelopes with their state and range; `set_envelope_active` switches one on or off without
-deleting it.
+deleting it, and `delete_envelope` removes a track or FX parameter envelope with its lane.
+
+Take envelopes: `set_take_envelope_points` writes the Volume (`value_db`), Pan, Mute or Pitch
+(semitones) envelope of an item's active take, creating it if missing; point times are seconds
+from the item start. `list_take_envelopes` lists them.
+
+Automation items on an existing track or FX parameter envelope: `insert_automation_item` (from the
+envelope points in its range, or as a new instance of a pool with `pool_id`), `set_automation_item`
+(position, length, start offset, rate, baseline, amplitude, loop), `delete_automation_item` and
+`list_automation_items`.
 
 ## Rendering
 

@@ -4,6 +4,7 @@ use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+mod automation;
 mod fx;
 mod items;
 mod midi;
@@ -13,6 +14,7 @@ mod takes;
 mod tracks;
 mod transport;
 
+pub(crate) use automation::*;
 pub(crate) use fx::*;
 pub(crate) use items::*;
 pub(crate) use midi::*;

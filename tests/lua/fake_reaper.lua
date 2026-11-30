@@ -26,6 +26,35 @@ local function new_track()
   }
 end
 
+-- An automation envelope; its state chunk is built from these fields (see GetEnvelopeStateChunk).
+local function new_envelope(tag, name)
+  local guid = string.format("{EEEEEEEE-0000-4000-8000-%012d}", project.next_guid)
+  project.next_guid = project.next_guid + 1
+  return { tag = tag, name = name, guid = guid, points = {}, ai = {}, act = 1, vis = 1 }
+end
+
+local function envelope_chunk(env)
+  local lines = { "<" .. env.tag, "EGUID " .. env.guid, "ACT " .. env.act .. " -1", "VIS " .. env.vis .. " 1 1" }
+  for _, ai in ipairs(env.ai) do
+    lines[#lines + 1] = string.format("POOLEDENVINST %d %.14g %.14g 0 1 0 %.14g %.14g %d", ai.pool, ai.position,
+      ai.length, ai.baseline, ai.amplitude, ai.loop)
+  end
+  lines[#lines + 1] = ">"
+  return table.concat(lines, "\n") .. "\n"
+end
+
+-- Every envelope of a track: its own and those of its FX parameters.
+local function track_envelopes(track)
+  local all = {}
+  for _, env in pairs(track.envelopes) do all[#all + 1] = env end
+  for _, fx in ipairs(track.fx) do
+    for _, p in ipairs(fx.params or {}) do
+      if p.env then all[#all + 1] = p.env end
+    end
+  end
+  return all
+end
+
 local function index_of(track)
   for i, candidate in ipairs(project.tracks) do
     if candidate == track then return i end
@@ -136,12 +165,25 @@ fake = {
 
   -- Track chunks, selection and actions.
   GetTrackStateChunk = function(track)
-    return true, track.chunk or ("<TRACK\n  NAME \"" .. track.name .. "\"\n>\n")
+    if track.chunk and not next(track_envelopes(track)) then return true, track.chunk end
+    local parts = { "<TRACK\n  NAME \"" .. track.name .. "\"\n" }
+    for _, env in ipairs(track_envelopes(track)) do parts[#parts + 1] = envelope_chunk(env) end
+    parts[#parts + 1] = ">\n"
+    return true, table.concat(parts)
   end,
+  -- Like REAPER, an envelope whose block is missing from the new chunk is gone.
   SetTrackStateChunk = function(track, chunk)
-    track.chunk = chunk
     local name = chunk:match('\n%s*NAME%s+"([^"]*)"')
     if name then track.name = name end
+    for key, env in pairs(track.envelopes) do
+      if not chunk:find(env.guid, 1, true) then track.envelopes[key] = nil end
+    end
+    for _, fx in ipairs(track.fx) do
+      for _, p in ipairs(fx.params or {}) do
+        if p.env and not chunk:find(p.env.guid, 1, true) then p.env = nil end
+      end
+    end
+    track.chunk = chunk
     return true
   end,
   SetTrackSelected = function(track, selected) track.selected = selected end,
@@ -166,10 +208,62 @@ fake = {
       local name = command == 40406 and "Volume" or "Pan"
       for _, track in ipairs(project.tracks) do
         if track.selected and not track.envelopes[name] then
-          track.envelopes[name] = { points = {}, chunk = "<ENV\nACT 1 -1\nVIS 1 1 1\n>\n" }
+          track.envelopes[name] = new_envelope(name == "Volume" and "VOLENV2" or "PANENV2", name)
+        end
+      end
+    else
+      -- Take envelope toggles on the selected items.
+      local take_envelopes = { [40693] = "Volume", [40694] = "Pan", [40695] = "Mute", [41612] = "Pitch" }
+      local name = take_envelopes[command]
+      if not name then return end
+      for _, track in ipairs(project.tracks) do
+        for _, item in ipairs(track.items) do
+          local take = item.active or item.takes[1]
+          if item.selected and take then
+            take.envelopes = take.envelopes or {}
+            local found
+            for _, env in ipairs(take.envelopes) do if env.name == name then found = env end end
+            if not found then table.insert(take.envelopes, new_envelope(name:upper() .. "ENV", name)) end
+          end
         end
       end
     end
+  end,
+  SelectAllMediaItems = function(_, selected)
+    for _, track in ipairs(project.tracks) do
+      for _, item in ipairs(track.items) do item.selected = selected end
+    end
+  end,
+  SetMediaItemSelected = function(item, selected) item.selected = selected end,
+  CountTakeEnvelopes = function(take) return #(take.envelopes or {}) end,
+  GetTakeEnvelope = function(take, index) return (take.envelopes or {})[index + 1] end,
+  GetTakeEnvelopeByName = function(take, name)
+    for _, env in ipairs(take.envelopes or {}) do if env.name == name then return env end end
+    return nil
+  end,
+  GetEnvelopeName = function(env) return true, env.name end,
+
+  -- Automation items, kept in position order.
+  CountAutomationItems = function(env) return #env.ai end,
+  InsertAutomationItem = function(env, pool, position, length)
+    if pool < 0 then
+      project.next_pool = (project.next_pool or 0) + 1
+      pool = project.next_pool
+    end
+    local entry = { pool = pool, position = position, length = length, start_offset = 0, play_rate = 1,
+      baseline = 0.5, amplitude = 1, loop = 0 }
+    local at = #env.ai + 1
+    for i, ai in ipairs(env.ai) do if ai.position > position then at = i break end end
+    table.insert(env.ai, at, entry)
+    return at - 1
+  end,
+  GetSetAutomationItemInfo = function(env, index, field, value, set)
+    local keys = { D_POOL_ID = "pool", D_POSITION = "position", D_LENGTH = "length", D_STARTOFFS = "start_offset",
+      D_PLAYRATE = "play_rate", D_BASELINE = "baseline", D_AMPLITUDE = "amplitude", D_LOOPSRC = "loop" }
+    local ai, key = env.ai[index + 1], keys[field]
+    if not ai or not key then return 0 end
+    if set then ai[key] = value end
+    return ai[key]
   end,
 
   -- Sends and receives. category 0 = sends of the track, -1 = receives of the track.
@@ -252,14 +346,29 @@ fake = {
   end,
   GetFXEnvelope = function(track, fx, param, create)
     local p = track.fx[fx + 1].params[param + 1]
-    if not p.env and create then p.env = { points = {}, chunk = "<PARMENV\nACT 1 -1\nVIS 1 1 1\n>\n" } end
+    if not p.env and create then p.env = new_envelope("PARMENV", p.spec and p.spec.name or "param") end
     return p.env
   end,
 
   -- Automation envelopes (amplitude scaling: envelope values equal gains).
   GetTrackEnvelopeByName = function(track, name) return track.envelopes[name] end,
-  GetEnvelopeStateChunk = function(env) return true, "\n" .. env.chunk end,
-  SetEnvelopeStateChunk = function(env, chunk) env.chunk = chunk:gsub("^\n", "") return true end,
+  GetEnvelopeStateChunk = function(env) return true, envelope_chunk(env) end,
+  -- Reads back ACT, VIS and which automation items (pool and position) are still there.
+  SetEnvelopeStateChunk = function(env, chunk)
+    env.act = tonumber(chunk:match("\n%s*ACT%s+(%d)")) or env.act
+    env.vis = tonumber(chunk:match("\n%s*VIS%s+(%d)")) or env.vis
+    local kept = {}
+    for _, ai in ipairs(env.ai) do
+      for id, pos in chunk:gmatch("POOLEDENVINST%s+(%-?%d+)%s+([%d%.%-e]+)") do
+        if tonumber(id) == ai.pool and math.abs(tonumber(pos) - ai.position) < 1e-6 then
+          kept[#kept + 1] = ai
+          break
+        end
+      end
+    end
+    env.ai = kept
+    return true
+  end,
   CountEnvelopePoints = function(env) return #env.points end,
   GetEnvelopeScalingMode = function() return 0 end,
   ScaleFromEnvelopeMode = function(_, value) return value end,

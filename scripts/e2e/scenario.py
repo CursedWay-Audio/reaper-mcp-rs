@@ -188,6 +188,29 @@ if os.path.exists(mix):
         {"source_position": 0.25, "name": "Hit", "color": "#00ff00"}]}) or []
     check("take marker named Hit", len(marks) == 1 and marks[0].get("name") == "Hit", marks)
 
+# Take envelopes, automation items, deleting an envelope (#21).
+if os.path.exists(mix):
+    result = ok("set_take_envelope_points", {"track": 1, "item": 0, "envelope": "Volume", "points": [
+        {"time": 0, "value_db": -12}, {"time": 0.5, "value_db": 0}]}) or {}
+    check("take volume envelope has 2 points", result.get("points") == 2, result)
+    ok("set_take_envelope_points", {"track": 1, "item": 0, "envelope": "Pitch", "points": [{"time": 0.2, "value": 3}]})
+    names = [e.get("name") for e in ok("list_take_envelopes", {"track": 1, "item": 0}) or []]
+    check("take envelopes Volume and Pitch", "Volume" in names and "Pitch" in names, names)
+autos = ok("insert_automation_item", {"track": 1, "envelope": "Volume", "position": 1, "length": 1}) or []
+check("one automation item", len(autos) == 1 and abs(autos[0].get("position", 0) - 1) < 1e-6, autos)
+pool = autos[0].get("pool_id") if autos else None
+autos = ok("insert_automation_item", {"track": 1, "envelope": "Volume", "position": 3, "length": 1,
+                                      "pool_id": pool}) or []
+check("second instance of the same pool", len(autos) == 2 and autos[1].get("pool_id") == pool, autos)
+autos = ok("set_automation_item", {"track": 1, "envelope": "Volume", "index": 0, "loop": True, "length": 1.5}) or []
+check("automation item looped and longer", bool(autos) and autos[0].get("loop") is True
+      and abs(autos[0].get("length", 0) - 1.5) < 1e-6, autos)
+autos = ok("delete_automation_item", {"track": 1, "envelope": "Volume", "index": 0}) or []
+check("one automation item left at 3 s", len(autos) == 1 and abs(autos[0].get("position", 0) - 3) < 1e-6, autos)
+ok("delete_envelope", {"track": 1, "envelope": "Volume"})
+names = [e.get("name") for e in (ok("list_track_envelopes", {"track": 1}) or {}).get("envelopes", [])]
+check("track volume envelope deleted", "Volume" not in names, names)
+
 # Transport, cursor, ranges and undo (#16).
 state = ok("get_transport") or {}
 check("transport is stopped", state.get("state") == "stopped", state.get("state"))
