@@ -211,6 +211,26 @@ ok("delete_envelope", {"track": 1, "envelope": "Volume"})
 names = [e.get("name") for e in (ok("list_track_envelopes", {"track": 1}) or {}).get("envelopes", [])]
 check("track volume envelope deleted", "Volume" not in names, names)
 
+# Automation mode, groups and selection (#22).
+track = ok("set_track", {"track": 1, "automation_mode": "latch"}) or {}
+check("track automation mode latch", track.get("automation_mode") == "latch", track.get("automation_mode"))
+ok("set_track", {"track": 1, "automation_mode": "trim_read"})
+result = ok("set_global_automation_override", {"mode": "bypass"}) or {}
+check("global override bypass", result.get("global_automation_override") == "bypass", result)
+ok("set_global_automation_override", {"mode": "none"})
+ok("set_track_group", {"track": 0, "group": 3, "params": ["volume", "mute"], "role": "lead"})
+groups = (ok("set_track_group", {"track": 1, "group": 3, "params": ["volume", "mute"], "role": "follow"}) or {})
+check("track 2 follows group 3 volume and mute", groups.get("groups") == [{"group": 3, "lead": [], "follow": ["mute", "volume"]}],
+      groups)
+lead = ok("get_track_groups", {"track": 0}) or {}
+check("track 1 leads group 3", lead.get("groups") == [{"group": 3, "lead": ["mute", "volume"], "follow": []}], lead)
+ok("select_tracks", {"tracks": [0, 1]})
+selection = ok("select_items", {"items": [{"track": 0, "item": 0}]}) or {}
+check("tracks 0, 1 and one item selected", selection.get("tracks") == [0, 1]
+      and selection.get("items") == [{"track": 0, "item": 0}], selection)
+ok("select_tracks", {"tracks": []})
+ok("select_items", {"items": []})
+
 # Transport, cursor, ranges and undo (#16).
 state = ok("get_transport") or {}
 check("transport is stopped", state.get("state") == "stopped", state.get("state"))

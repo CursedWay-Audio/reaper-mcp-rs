@@ -11,6 +11,7 @@ use rmcp::{
 use serde_json::json;
 
 mod automation;
+mod groups;
 mod handlers;
 mod markers;
 mod midi;
@@ -45,6 +46,7 @@ impl ReaperMcp {
             + Self::markers_router()
             + Self::midi_router()
             + Self::automation_router()
+            + Self::groups_router()
     }
 }
 

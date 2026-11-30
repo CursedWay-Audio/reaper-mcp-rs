@@ -60,6 +60,7 @@ end
 
 -- Record monitoring (I_RECMON) and record mode (I_RECMODE) by name.
 local MONITOR_NAMES = { [0] = "off", "on", "tape" }
+local AUTOMATION_MODES = { [0] = "trim_read", "read", "touch", "write", "latch", "latch_preview" }
 local RECORD_MODES = { [0] = "input", "output_stereo", "none", "output_stereo_latency_comp", "output_midi",
   "output_mono", "output_mono_latency_comp", "midi_overdub", "midi_replace" }
 
@@ -104,6 +105,7 @@ local function describe_track(track, index)
     record_input = decode_record_input(reaper.GetMediaTrackInfo_Value(track, "I_RECINPUT")),
     monitor = MONITOR_NAMES[math.floor(reaper.GetMediaTrackInfo_Value(track, "I_RECMON"))],
     record_mode = RECORD_MODES[math.floor(reaper.GetMediaTrackInfo_Value(track, "I_RECMODE"))],
+    automation_mode = AUTOMATION_MODES[math.floor(reaper.GetMediaTrackInfo_Value(track, "I_AUTOMODE"))],
   }
 end
 
@@ -218,6 +220,7 @@ local function midi_take(args)
 end
 
 return {
+  AUTOMATION_MODES = AUTOMATION_MODES,
   MONITOR_NAMES = MONITOR_NAMES,
   midi_take = midi_take,
   RECORD_MODES = RECORD_MODES,

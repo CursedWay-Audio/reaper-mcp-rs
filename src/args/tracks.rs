@@ -81,6 +81,20 @@ pub(crate) struct SetTrackArgs {
     /// What recording captures: the input, the track output, or MIDI overdub / replace.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) record_mode: Option<RecordMode>,
+    /// Track automation mode.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) automation_mode: Option<AutomationMode>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AutomationMode {
+    TrimRead,
+    Read,
+    Touch,
+    Write,
+    Latch,
+    LatchPreview,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

@@ -24,6 +24,7 @@ fn to_args_leaves_out_optional_fields_that_were_not_given() {
         record_input: None,
         monitor: None,
         record_mode: None,
+        automation_mode: None,
     };
     assert_eq!(to_args(&args), json!({"track": 2, "volume_db": -3.0}));
 }

@@ -1,6 +1,6 @@
 # Tool reference
 
-All 108 tools with their arguments, generated from the tool definitions. To change a
+All 114 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -314,6 +314,12 @@ Read the project's current render settings (output folder, pattern, sample rate,
 
 No arguments.
 
+## `get_selection`
+
+Read the selected tracks and items (track indexes, and track and item index pairs).
+
+No arguments.
+
 ## `get_tempo_map`
 
 List the tempo map: every tempo and time signature marker with its time (seconds and bar.beat), BPM and the time signature in effect there.
@@ -323,6 +329,14 @@ No arguments.
 ## `get_track`
 
 Read one track in detail: fader, pan, mute/solo, whole-chain FX enabled state, folder depth, parent, channels, FX/send/receive/item counts. Track -1 is master.
+
+| Argument | Type | Description |
+|---|---|---|
+| `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
+## `get_track_groups`
+
+List the track groups a track belongs to, with the parameters it leads and follows in each.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -745,6 +759,24 @@ Save the current project in place, or save a copy to `path` (the project keeps i
 |---|---|---|
 | `path` | string | Save a copy to this path instead of saving in place. |
 
+## `select_items`
+
+Select items by track and item index (replacing the selection, or adding with add=true); an empty list clears it. Returns the selection.
+
+| Argument | Type | Description |
+|---|---|---|
+| `add` | boolean | Add to the current selection instead of replacing it. |
+| `items` (required) | array | Items to select by track and item index; an empty list clears the selection. |
+
+## `select_tracks`
+
+Select tracks (replacing the selection, or adding with add=true); an empty list clears it. Some REAPER actions work on the selected tracks. Returns the selection.
+
+| Argument | Type | Description |
+|---|---|---|
+| `add` | boolean | Add to the current selection instead of replacing it. |
+| `tracks` (required) | array | Zero-based track indexes to select; an empty list clears the selection. |
+
 ## `set_active_take`
 
 Choose the active take of an item by its index from list_takes. Returns the takes.
@@ -871,6 +903,14 @@ Load a named FX preset (as REAPER lists it for the plugin).
 | `fx` (required) | integer |  |
 | `preset` (required) | string | Preset name as REAPER lists it for the plugin. |
 | `track` (required) | integer |  |
+
+## `set_global_automation_override`
+
+Set the global automation override for all tracks (none, trim_read, read, touch, write, latch, bypass). Track modes are set with set_track automation_mode.
+
+| Argument | Type | Description |
+|---|---|---|
+| `mode` (required) | AutomationOverride | `none` lets each track use its own mode; `bypass` turns all automation off. |
 
 ## `set_item`
 
@@ -1038,6 +1078,7 @@ Change track name, fader (dB), pan, mute, solo, phase, master send, channel coun
 
 | Argument | Type | Description |
 |---|---|---|
+| `automation_mode` | AutomationMode | Track automation mode. |
 | `channels` | integer | Number of track channels (even, 2-128), for example 34 so a multi-out instrument such as Kontakt can feed separate kit tracks through sends from channel pairs. |
 | `color` | string | Track color as `#rrggbb`, or `none` to remove the custom color. |
 | `fx_enabled` | boolean | Whether the track's entire FX chain is enabled. |
@@ -1062,6 +1103,18 @@ Set a track's folder depth: 1 starts a folder (the following tracks are its chil
 |---|---|---|
 | `depth` (required) | integer | 1 starts a folder, 0 is a normal track, -1 (or lower, down to -16) closes that many folder levels. |
 | `index` (required) | integer | Zero-based track index. |
+
+## `set_track_group`
+
+Add a track to a track group (1-64) for some parameters (volume, pan, mute, solo, record_arm …) as lead, follower or both, or remove it with member=false. Returns the track's groups.
+
+| Argument | Type | Description |
+|---|---|---|
+| `group` (required) | integer | Group number, 1-64. |
+| `member` | boolean | false removes the track from the group for these parameters (default true). |
+| `params` (required) | array | Which parameters the group links. |
+| `role` | GroupRole | `lead` (changes on this track move the group), `follow`, or `both` (default). |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `split_items`
 

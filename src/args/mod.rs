@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 mod automation;
 mod fx;
+mod groups;
 mod items;
 mod midi;
 mod project;
@@ -16,6 +17,7 @@ mod transport;
 
 pub(crate) use automation::*;
 pub(crate) use fx::*;
+pub(crate) use groups::*;
 pub(crate) use items::*;
 pub(crate) use midi::*;
 pub(crate) use project::*;

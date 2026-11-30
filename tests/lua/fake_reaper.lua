@@ -21,7 +21,8 @@ local function new_track()
     guid = guid,
     info = { D_VOL = 1, D_PAN = 0, B_MUTE = 0, I_SOLO = 0, B_PHASE = 0, I_FOLDERDEPTH = 0,
       I_NCHAN = 2, B_MAINSEND = 1, I_FXEN = 1, I_RECARM = 0, I_RECINPUT = 0, I_RECMON = 1, I_RECMODE = 0,
-      I_CUSTOMCOLOR = 0 },
+      I_CUSTOMCOLOR = 0, I_AUTOMODE = 0 },
+    groups = {}, groups_high = {},
     fx = {}, sends = {}, items = {}, envelopes = {}, selected = false,
   }
 end
@@ -187,6 +188,20 @@ fake = {
     return true
   end,
   SetTrackSelected = function(track, selected) track.selected = selected end,
+  IsTrackSelected = function(track) return track.selected == true end,
+  IsMediaItemSelected = function(item) return item.selected == true end,
+  GetGlobalAutomationOverride = function() return project.global_override or -1 end,
+  SetGlobalAutomationOverride = function(mode) project.global_override = mode end,
+  GetSetTrackGroupMembership = function(track, name, mask, value)
+    local old = track.groups[name] or 0
+    track.groups[name] = (old & ~mask) | (value & mask)
+    return old
+  end,
+  GetSetTrackGroupMembershipHigh = function(track, name, mask, value)
+    local old = track.groups_high[name] or 0
+    track.groups_high[name] = (old & ~mask) | (value & mask)
+    return old
+  end,
   ReorderSelectedTracks = function(before)
     local selected, head, tail = {}, {}, {}
     for i, track in ipairs(project.tracks) do
