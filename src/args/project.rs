@@ -156,3 +156,46 @@ pub(crate) struct InsertMediaArgs {
 #[cfg(test)]
 #[path = "project_test.rs"]
 mod tests;
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SetMarkerArgs {
+    /// The marker or region number REAPER shows (`number` in `list_markers`).
+    pub(crate) number: i32,
+    /// Pick the region (true) or the marker (false) when both have this number; default: the marker.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) is_region: Option<bool>,
+    /// New name (an empty string clears it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    /// New position in project seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) position_seconds: Option<f64>,
+    /// New end in project seconds (regions only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+    /// New color as `#rrggbb`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) color: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct DeleteMarkerArgs {
+    /// The marker or region number REAPER shows (`number` in `list_markers`).
+    pub(crate) number: i32,
+    /// Pick the region (true) or the marker (false) when both have this number; default: the marker.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) is_region: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct GetGridArgs {
+    /// Report the tempo and time signature in effect at this time in seconds (default: the project start).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) seconds: Option<f64>,
+    /// Alternative to seconds: bar number, starting at 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bar: Option<i32>,
+    /// Beat within the bar, starting at 1. Default 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) beat: Option<f64>,
+}

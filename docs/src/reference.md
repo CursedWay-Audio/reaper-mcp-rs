@@ -1,6 +1,6 @@
 # Tool reference
 
-All 92 tools with their arguments, generated from the tool definitions. To change a
+All 95 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -167,6 +167,15 @@ Delete one media item from a track (indexes from list_items).
 | `item` (required) | integer | Zero-based item index from `list_items`. |
 | `track` (required) | integer | Zero-based track index. |
 
+## `delete_marker`
+
+Delete one marker or region by its number. Returns the remaining markers.
+
+| Argument | Type | Description |
+|---|---|---|
+| `is_region` | boolean | Pick the region (true) or the marker (false) when both have this number; default: the marker. |
+| `number` (required) | integer | The marker or region number REAPER shows (`number` in `list_markers`). |
+
 ## `delete_track`
 
 Delete a track. With with_children also everything inside a folder track. The master track cannot be deleted.
@@ -226,9 +235,13 @@ Read an FX's pin mappings: which track channels (bitmask) feed each input pin an
 
 ## `get_grid`
 
-Project tempo, time signature, grid size and the length of a bar in seconds: what one grid step or one bar means before moving anything.
+Project tempo, time signature, grid size and the length of a bar in seconds: what one grid step or one bar means before moving anything. Give seconds or a bar to read the tempo and time signature in effect there.
 
-No arguments.
+| Argument | Type | Description |
+|---|---|---|
+| `bar` | integer | Alternative to seconds: bar number, starting at 1. |
+| `beat` | number | Beat within the bar, starting at 1. Default 1. |
+| `seconds` | number | Report the tempo and time signature in effect at this time in seconds (default: the project start). |
 
 ## `get_project_info`
 
@@ -239,6 +252,12 @@ No arguments.
 ## `get_render_settings`
 
 Read the project's current render settings (output folder, pattern, sample rate, bounds).
+
+No arguments.
+
+## `get_tempo_map`
+
+List the tempo map: every tempo and time signature marker with its time (seconds and bar.beat), BPM and the time signature in effect there.
 
 No arguments.
 
@@ -767,6 +786,19 @@ Set the time base of the items of the chosen tracks: time (stay at their seconds
 |---|---|---|
 | `time_base` | string | `time` (default: items stay at their position in seconds when the tempo map changes), `beats`, `beats_position` (only the position follows the beats) or `default` (the project's setting). |
 | `tracks` | array | Zero-based track indexes (default: every track). |
+
+## `set_marker`
+
+Change one marker or region by its number: name, position, end (regions) or color. Fields that are not given keep their value. Returns all markers.
+
+| Argument | Type | Description |
+|---|---|---|
+| `color` | string | New color as `#rrggbb`. |
+| `end_seconds` | number | New end in project seconds (regions only). |
+| `is_region` | boolean | Pick the region (true) or the marker (false) when both have this number; default: the marker. |
+| `name` | string | New name (an empty string clears it). |
+| `number` (required) | integer | The marker or region number REAPER shows (`number` in `list_markers`). |
+| `position_seconds` | number | New position in project seconds. |
 
 ## `set_media_offline`
 

@@ -11,6 +11,7 @@ use rmcp::{
 use serde_json::json;
 
 mod handlers;
+mod markers;
 mod support;
 mod takes;
 mod transport;
@@ -36,7 +37,10 @@ impl ReaperMcp {
 
     /// Every tool: the core set below and the areas kept in their own modules.
     pub(crate) fn tool_router() -> ToolRouter<Self> {
-        Self::core_router() + Self::transport_router() + Self::takes_router()
+        Self::core_router()
+            + Self::transport_router()
+            + Self::takes_router()
+            + Self::markers_router()
     }
 }
 
@@ -514,10 +518,10 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Project tempo, time signature, grid size and the length of a bar in seconds: what one grid step or one bar means before moving anything."
+        description = "Project tempo, time signature, grid size and the length of a bar in seconds: what one grid step or one bar means before moving anything. Give seconds or a bar to read the tempo and time signature in effect there."
     )]
-    async fn get_grid(&self) -> CallToolResult {
-        bridge_tool(&self.bridge, "get_grid", json!({})).await
+    async fn get_grid(&self, Parameters(args): Parameters<GetGridArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "get_grid", to_args(&args)).await
     }
 
     #[tool(

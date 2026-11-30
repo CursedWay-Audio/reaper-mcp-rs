@@ -417,10 +417,15 @@ local fake = {
     if not m then return false end
     return true, m.time, 0, 0, m.bpm, m.num, m.den, false
   end,
-  TimeMap_GetTimeSigAtTime = function()
-    local first = project.tempos[1]
-    if not first then return 4, 4, 120 end
-    return (first.num ~= 0 and first.num or 4), (first.den ~= 0 and first.den or 4), first.bpm
+  -- The signature and tempo in effect at a time: the last marker at or before it (0 keeps the signature).
+  TimeMap_GetTimeSigAtTime = function(_, time)
+    local num, den, bpm = 4, 4, 120
+    for _, m in ipairs(project.tempos) do
+      if m.time > (time or 0) + 1e-9 then break end
+      if m.num and m.num > 0 then num, den = m.num, m.den end
+      bpm = m.bpm
+    end
+    return num, den, bpm
   end,
   GetSetProjectGrid = function() return 1, 0.25, 0, 0 end,
   TimeMap2_QNToTime = function(_, quarter_notes)
@@ -461,6 +466,27 @@ local fake = {
   end,
   DeleteProjectMarkerByIndex = function(_, index)
     return table.remove(project.markers, index + 1) ~= nil
+  end,
+  SetProjectMarker4 = function(_, number, is_region, position, region_end, name, color, flags)
+    for _, m in ipairs(project.markers) do
+      if m.number == number and m.is_region == is_region then
+        m.position, m.region_end = position, region_end
+        m.name = (flags & 1 ~= 0) and "" or name
+        if color ~= 0 then m.color = color end
+        table.sort(project.markers, function(a, b) return a.position < b.position end)
+        return true
+      end
+    end
+    return false
+  end,
+  DeleteProjectMarker = function(_, number, is_region)
+    for i, m in ipairs(project.markers) do
+      if m.number == number and m.is_region == is_region then
+        table.remove(project.markers, i)
+        return true
+      end
+    end
+    return false
   end,
   EnumProjectMarkers3 = function(_, index)
     local m = project.markers[index + 1]

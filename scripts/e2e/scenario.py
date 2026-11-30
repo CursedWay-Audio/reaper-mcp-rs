@@ -183,6 +183,26 @@ names = [t["name"] for t in ok("list_tracks") or []]
 check("redo applied it again", names[1:2] == ["Renamed"], names)
 ok("undo")
 
+# Single markers and time signature changes (#19).
+markers = ok("list_markers") or []
+hook = next((m for m in markers if m.get("name") == "Hook"), {})
+intro = next((m for m in markers if m.get("name") == "Intro"), {})
+markers = ok("set_marker", {"number": hook.get("number"), "is_region": True, "name": "Chorus",
+                            "end_seconds": 6, "color": "#0000ff"}) or []
+chorus = next((m for m in markers if m.get("name") == "Chorus"), {})
+check("region renamed and extended", chorus.get("is_region") is True and chorus.get("region_end") == 6, chorus)
+markers = ok("delete_marker", {"number": intro.get("number"), "is_region": False}) or []
+check("Intro deleted, Chorus kept", [m.get("name") for m in markers] == ["Chorus"], markers)
+ok("set_tempo_map", {"markers": [{"quarter_notes": 0, "bpm": 120, "numerator": 4, "denominator": 4},
+                                 {"quarter_notes": 16, "bpm": 90, "numerator": 6, "denominator": 8}]})
+tempo = (ok("get_tempo_map") or {}).get("markers", [])
+check("tempo map has the 6/8 change at bar 5", len(tempo) == 2 and tempo[1].get("numerator") == 6
+      and tempo[1].get("denominator") == 8 and tempo[1].get("time_bbt") == "5.1.00", tempo)
+grid = ok("get_grid", {"bar": 6}) or {}
+check("bar 6 is in 6/8 at 90 BPM", grid.get("time_signature") == {"numerator": 6, "denominator": 8}
+      and abs(grid.get("tempo_bpm", 0) - 90) < 1e-6, grid)
+ok("set_tempo_map", {"markers": [{"quarter_notes": 0, "bpm": 120, "numerator": 4, "denominator": 4}]})
+
 # Saving a copy and errors.
 copy = os.path.join(work, "e2e-copy.rpp")
 saved = ok("save_project", {"path": copy}) or {}
