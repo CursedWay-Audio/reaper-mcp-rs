@@ -64,7 +64,7 @@ MIDI was the least covered area (8 of 75 functions; 22 since [#20](https://githu
 
 - FX containers, parameter modulation and parameter linking.
 - [x] Hardware outputs ([#23](https://github.com/ansromanov/reaper-mcp-rs/issues/23)).
-- The region render matrix and region-based rendering.
+- [x] The region render matrix and region-based rendering ([#24](https://github.com/ansromanov/reaper-mcp-rs/issues/24)).
 - [x] Time signature changes in the tempo map ([#19](https://github.com/ansromanov/reaper-mcp-rs/issues/19)).
 - [x] Take markers and stretch markers ([#17](https://github.com/ansromanov/reaper-mcp-rs/issues/17)).
 - Project notes and ExtState, so that an agent can leave notes in the project.

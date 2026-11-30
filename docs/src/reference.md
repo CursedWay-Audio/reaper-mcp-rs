@@ -1,6 +1,6 @@
 # Tool reference
 
-All 119 tools with their arguments, generated from the tool definitions. To change a
+All 122 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -320,6 +320,12 @@ Project tempo, time signature, grid size and the length of a bar in seconds: wha
 ## `get_project_info`
 
 Read the current REAPER project name, tempo, time signature, and track count.
+
+No arguments.
+
+## `get_region_render_matrix`
+
+Read the region render matrix: every region (number, name, position, end) with the tracks it renders (-1 = master mix).
 
 No arguments.
 
@@ -742,6 +748,19 @@ Render the whole project master mix to directory/name.&lt;ext&gt; using the proj
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 1800). |
 
+## `render_regions`
+
+Render every region to its own file, through the master mix or the region render matrix. Deletes the files about to be written first (overwrite=false keeps them), lists the written files and warns when one is missing. Blocks until done.
+
+| Argument | Type | Description |
+|---|---|---|
+| `directory` (required) | string | Output directory. |
+| `format` | string | Output format: `pcm16`, `pcm24`, `float32` or a raw base64 render config. Default: the project's. |
+| `overwrite` | boolean | Delete the files this render is about to write (default true). |
+| `pattern` | string | File name pattern with REAPER wildcards; default `$region` (with the matrix `$region-$track`). |
+| `timeout_seconds` | integer | Give up waiting after this many seconds (default 1800). |
+| `use_matrix` | boolean | Render the tracks the region render matrix assigns to each region instead of the master mix. |
+
 ## `render_stems`
 
 Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing and restores render settings and track selection afterwards. Blocks until done.
@@ -1052,6 +1071,17 @@ Set the project sample rate in Hz (Project Settings, 'Project sample rate'), for
 | Argument | Type | Description |
 |---|---|---|
 | `sample_rate` (required) | integer | Project sample rate in Hz, a whole number such as 44100, 48000 or 96000. |
+
+## `set_region_render_matrix`
+
+Add tracks to (or remove them from) a region in the region render matrix; clear empties the region first. Returns the matrix.
+
+| Argument | Type | Description |
+|---|---|---|
+| `clear` | boolean | Remove every track from the region first. |
+| `region` (required) | integer | Region number as REAPER shows it (`number` in `list_markers`). |
+| `remove` | boolean | Remove these tracks from the region instead of adding them. |
+| `tracks` (required) | array | Track indexes to add (or remove); -1 is the master mix. |
 
 ## `set_send`
 

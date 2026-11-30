@@ -16,6 +16,7 @@ mod handlers;
 mod markers;
 mod midi;
 mod outputs;
+mod regions;
 mod support;
 mod takes;
 mod transport;
@@ -49,6 +50,7 @@ impl ReaperMcp {
             + Self::automation_router()
             + Self::groups_router()
             + Self::outputs_router()
+            + Self::regions_router()
     }
 }
 

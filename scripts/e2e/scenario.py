@@ -284,6 +284,25 @@ check("bar 6 is in 6/8 at 90 BPM", grid.get("time_signature") == {"numerator": 6
       and abs(grid.get("tempo_bpm", 0) - 90) < 1e-6, grid)
 ok("set_tempo_map", {"markers": [{"quarter_notes": 0, "bpm": 120, "numerator": 4, "denominator": 4}]})
 
+# Region render matrix and rendering by regions (#24).
+ok("add_markers", {"markers": [{"name": "Outro", "position_seconds": 6, "end_seconds": 8}]})
+regions = (ok("get_region_render_matrix") or {}).get("regions", [])
+chorus_number = next((r["number"] for r in regions if r.get("name") == "Chorus"), None)
+matrix = ok("set_region_render_matrix", {"region": chorus_number, "tracks": [0, -1]}) or {}
+row = next((r for r in matrix.get("regions", []) if r.get("number") == chorus_number), {})
+check("Chorus renders Synth and the master", [t.get("track") for t in row.get("tracks", [])] == [-1, 0]
+      or [t.get("track") for t in row.get("tracks", [])] == [0, -1], row)
+regions_dir = os.path.join(work, "regions")
+os.makedirs(regions_dir, exist_ok=True)
+result = ok("render_regions", {"directory": regions_dir, "format": "float32"}) or {}
+names = sorted(os.path.basename(f["path"]) for f in result.get("files", []))
+check("one file per region", names == ["Chorus.wav", "Outro.wav"], result)
+check("region files written", not result.get("warnings"), result.get("warnings"))
+result = ok("render_regions", {"directory": regions_dir, "use_matrix": True}) or {}
+check("matrix render wrote its files", bool(result.get("files")) and not result.get("warnings"), result)
+check("old region files replaced, not numbered", not os.path.exists(os.path.join(regions_dir, "Chorus-001.wav")),
+      sorted(os.listdir(regions_dir)))
+
 # Saving a copy and errors.
 copy = os.path.join(work, "e2e-copy.rpp")
 saved = ok("save_project", {"path": copy}) or {}

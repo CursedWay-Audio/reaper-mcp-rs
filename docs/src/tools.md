@@ -195,6 +195,12 @@ lists the written files with their sizes and warns when one is missing. `fresh: 
 reopens the project before rendering. `render_variants` renders the same stems several times with
 different tracks muted per variant and restores the mutes.
 
+`render_regions` renders every region to its own file (pattern `$region` by default), through the
+master mix or, with `use_matrix`, through the region render matrix, with the same safe behaviour:
+the files REAPER is about to write are deleted first and the written files are listed.
+`get_region_render_matrix` and `set_region_render_matrix` read and set which tracks each region
+renders (-1 is the master mix).
+
 ## Audio analysis
 
 These work on WAV files and need no REAPER. `analyze_audio` reports integrated loudness, loudness
