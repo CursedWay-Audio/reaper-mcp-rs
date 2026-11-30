@@ -1,0 +1,9 @@
+# cargo audit (the Audit workflow). An advisory we cannot act on goes into `ignore`
+# with the reason, and leaves as soon as it can.
+[advisories]
+ignore = [
+    # chrono is unmaintained (#46). It reaches us only through rmcp, the MCP SDK, which
+    # uses chrono types in its public API (rmcp 3.12 still does); reaper-mcp-rs does not
+    # use it. Remove when rmcp moves to jiff or time.
+    "RUSTSEC-2026-0543",
+]
