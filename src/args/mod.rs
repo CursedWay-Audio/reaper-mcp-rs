@@ -8,6 +8,7 @@ mod fx;
 mod items;
 mod project;
 mod render;
+mod takes;
 mod tracks;
 mod transport;
 
@@ -15,6 +16,7 @@ pub(crate) use fx::*;
 pub(crate) use items::*;
 pub(crate) use project::*;
 pub(crate) use render::*;
+pub(crate) use takes::*;
 pub(crate) use tracks::*;
 pub(crate) use transport::*;
 

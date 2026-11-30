@@ -297,16 +297,69 @@ local fake = {
     return item
   end,
   AddTakeToMediaItem = function(item)
-    local take = { name = "", info = { D_STARTOFFS = 0, D_PAN = 0, I_CHANMODE = 0, D_VOL = 1, D_PLAYRATE = 1 } }
+    local take = { name = "", item = item, stretch = {}, markers = {},
+      info = { D_STARTOFFS = 0, D_PAN = 0, I_CHANMODE = 0, D_VOL = 1, D_PLAYRATE = 1 } }
     table.insert(item.takes, take)
+    item.active = take
     return take
   end,
+  GetMediaItemNumTakes = function(item) return #item.takes end,
+  GetMediaItemTake = function(item, index) return item.takes[index + 1] end,
+  SetActiveTake = function(take) take.item.active = take end,
+  -- Splits like REAPER: the right part starts at `time` and plays on in the source.
+  SplitMediaItem = function(item, time)
+    local start, length = item.info.D_POSITION, item.info.D_LENGTH
+    if time <= start or time >= start + length then return nil end
+    local right = { track = item.track, takes = {}, info = {} }
+    for key, value in pairs(item.info) do right.info[key] = value end
+    for _, take in ipairs(item.takes) do
+      local copy = { name = take.name, source = take.source, item = right, stretch = {}, markers = {}, info = {} }
+      for key, value in pairs(take.info) do copy.info[key] = value end
+      copy.info.D_STARTOFFS = take.info.D_STARTOFFS + (time - start) * (take.info.D_PLAYRATE or 1)
+      table.insert(right.takes, copy)
+      if item.active == take then right.active = copy end
+    end
+    right.info.D_POSITION = time
+    right.info.D_LENGTH = start + length - time
+    item.info.D_LENGTH = time - start
+    for i, candidate in ipairs(item.track.items) do
+      if candidate == item then table.insert(item.track.items, i + 1, right) break end
+    end
+    return right
+  end,
+  GetTakeNumStretchMarkers = function(take) return #take.stretch end,
+  GetTakeStretchMarker = function(take, index)
+    local m = take.stretch[index + 1]
+    if not m then return -1 end
+    return index, m.pos, m.srcpos
+  end,
+  SetTakeStretchMarker = function(take, _, pos, srcpos)
+    table.insert(take.stretch, { pos = pos, srcpos = srcpos or pos })
+    table.sort(take.stretch, function(a, b) return a.pos < b.pos end)
+    return #take.stretch - 1
+  end,
+  DeleteTakeStretchMarkers = function(take, index, count)
+    for _ = 1, count or 1 do table.remove(take.stretch, index + 1) end
+    return count or 1
+  end,
+  GetNumTakeMarkers = function(take) return #take.markers end,
+  GetTakeMarker = function(take, index)
+    local m = take.markers[index + 1]
+    if not m then return -1, "", 0 end
+    return m.srcpos, m.name, m.color
+  end,
+  SetTakeMarker = function(take, _, name, srcpos, color)
+    table.insert(take.markers, { name = name, srcpos = srcpos, color = color or 0 })
+    table.sort(take.markers, function(a, b) return a.srcpos < b.srcpos end)
+    return #take.markers - 1
+  end,
+  DeleteTakeMarker = function(take, index) return table.remove(take.markers, index + 1) ~= nil end,
   SetMediaItemTake_Source = function(take, source)
     take.source = source
     take.name = source.path:match("[^/]*$")
   end,
   GetMediaItemTake_Source = function(take) return take.source end,
-  GetActiveTake = function(item) return item.takes[1] end,
+  GetActiveTake = function(item) return item.active or item.takes[1] end,
   GetTakeName = function(take) return take.name end,
   GetMediaItemTakeInfo_Value = function(take, key) return take.info[key] or 0 end,
   SetMediaItemTakeInfo_Value = function(take, key, value) take.info[key] = value return true end,

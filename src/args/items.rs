@@ -64,6 +64,39 @@ pub(crate) struct SetItemArgs {
     /// With `source`: set the item length to the new file's length (default true).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) set_length: Option<bool>,
+    /// Fade-in length in seconds (0 removes the fade).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) fade_in: Option<f64>,
+    /// Fade-out length in seconds (0 removes the fade).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) fade_out: Option<f64>,
+    /// Fade-in curve.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) fade_in_shape: Option<FadeShape>,
+    /// Fade-out curve.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) fade_out_shape: Option<FadeShape>,
+    /// Active take playback rate: 0.5 half speed, 1 normal, 2 double speed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) play_rate: Option<f64>,
+    /// Keep the pitch when the play rate changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) preserve_pitch: Option<bool>,
+    /// Active take pitch in semitones (-12 one octave down, 12 one octave up; fractions allowed).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pitch: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum FadeShape {
+    Linear,
+    FastStart,
+    FastEnd,
+    FastStartSteep,
+    FastEndSteep,
+    SlowStartEnd,
+    SlowStartEndSteep,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
