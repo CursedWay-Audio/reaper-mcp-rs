@@ -105,6 +105,18 @@ Normalize): it sets the item gain so that the part of the source an item plays r
 `target_db` in `peak`, `true_peak`, `lufs_i`, `lufs_m`, `lufs_s` or `rms`. `dry_run` only
 reports.
 
+`split_items` splits every item of the given tracks that crosses a position (seconds, or bar and
+beat); the right part plays on from where the left part stops. `set_item` also sets fades (length
+and shape: `linear`, `fast_start`, `fast_end`, `fast_start_steep`, `fast_end_steep`,
+`slow_start_end`, `slow_start_end_steep`), the take's play rate with or without preserving pitch,
+and its pitch in semitones; `list_items` reports them.
+
+Takes: `list_takes`, `add_take` (another file as a new take; the active take stays unless
+`activate`) and `set_active_take`. Stretch markers (`list_stretch_markers`, `set_stretch_markers`)
+pin a source position to a position on the item, so the audio between markers stretches; take
+markers (`list_take_markers`, `set_take_markers`) are named points in a take's source. Both set
+tools replace the markers of the active take; an empty list removes them.
+
 `set_media_offline` closes (or reopens) the file of every item that plays it, so the file can be
 rewritten; otherwise REAPER holds it open (`PermissionError` on Windows).
 

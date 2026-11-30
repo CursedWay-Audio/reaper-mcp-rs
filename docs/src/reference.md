@@ -1,6 +1,6 @@
 # Tool reference
 
-All 83 tools with their arguments, generated from the tool definitions. To change a
+All 91 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -33,6 +33,17 @@ Add notes to an existing MIDI item (times in project seconds).
 | `item` (required) | integer | Zero-based index of the MIDI item on the track. |
 | `notes` (required) | array |  |
 | `track` (required) | integer |  |
+
+## `add_take`
+
+Add a take that plays another audio file to an item (for comp takes or alternatives). The active take stays unless activate is true. Returns the takes.
+
+| Argument | Type | Description |
+|---|---|---|
+| `activate` | boolean | Make the new take the active one (default false: the current take stays active). |
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `path` (required) | string | Absolute path of the audio file the new take plays. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `analyze_audio`
 
@@ -362,6 +373,33 @@ List sends and receives of a track.
 |---|---|---|
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
 
+## `list_stretch_markers`
+
+List the stretch markers of an item's active take: position on the item and the source position that plays there.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
+
+## `list_take_markers`
+
+List the take markers of an item's active take: source position, name and color.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
+
+## `list_takes`
+
+List the takes of an item: name, source file and which one is active.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `list_track_envelopes`
 
 List automation envelopes of a track: volume, trim, pan, width and mute envelopes and plugin parameter envelopes, with active state, point count and value range (dB for volume).
@@ -568,6 +606,16 @@ Save the current project in place, or save a copy to `path` (the project keeps i
 |---|---|---|
 | `path` | string | Save a copy to this path instead of saving in place. |
 
+## `set_active_take`
+
+Choose the active take of an item by its index from list_takes. Returns the takes.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `take` (required) | integer | Zero-based take index from `list_takes`. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `set_edit_cursor`
 
 Move the edit cursor to a time in seconds or to a bar and beat. Returns the transport state.
@@ -669,15 +717,22 @@ Load a named FX preset (as REAPER lists it for the plugin).
 
 ## `set_item`
 
-Change one media item: gain (dB), mute, active take pan (-1..1) or take channel mode (normal, reverse_stereo, mono_mix, left, right). Only the given fields change.
+Change one media item: gain (dB), mute, position, length, fades (length and shape), active take pan, channel mode, start offset, play rate, preserve pitch, pitch or source file. Only the given fields change.
 
 | Argument | Type | Description |
 |---|---|---|
 | `channel_mode` | string | Active take channel mode: normal, reverse_stereo, mono_mix, left or right. |
+| `fade_in` | number | Fade-in length in seconds (0 removes the fade). |
+| `fade_in_shape` | FadeShape | Fade-in curve. |
+| `fade_out` | number | Fade-out length in seconds (0 removes the fade). |
+| `fade_out_shape` | FadeShape | Fade-out curve. |
 | `item` (required) | integer | Zero-based item index on the track, from `list_items`. |
 | `length` | number | Item length in seconds. |
 | `mute` | boolean |  |
+| `pitch` | number | Active take pitch in semitones (-12 one octave down, 12 one octave up; fractions allowed). |
+| `play_rate` | number | Active take playback rate: 0.5 half speed, 1 normal, 2 double speed. |
 | `position` | number | Item position on the timeline in seconds (use `move_items` or `set_item_position` for bars and beats). |
+| `preserve_pitch` | boolean | Keep the pitch when the play rate changes. |
 | `set_length` | boolean | With `source`: set the item length to the new file's length (default true). |
 | `source` | string | Path of an audio file to play instead of the current source. |
 | `start_offset` | number | Start offset of the take in its file (a slip edit), seconds. The audio appears on the timeline at position - start_offset; 0 plays the file from its start at the item position. |
@@ -741,6 +796,26 @@ Change level, pan, mute, source/destination channel pair, mono or phase of an ex
 | `source_channel` | integer | First source channel of the pair: 0 = channels 1/2, 2 = 3/4, 4 = 5/6 ...; -1 = no audio. |
 | `volume_db` | number |  |
 
+## `set_stretch_markers`
+
+Replace the stretch markers of an item's active take (an empty list removes them). Moving a marker's source_position away from its position stretches the audio between markers. Returns the markers.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `markers` (required) | array | The stretch markers of the active take; replaces the existing ones, an empty list removes them. |
+| `track` (required) | integer | Zero-based track index. |
+
+## `set_take_markers`
+
+Replace the take markers of an item's active take (named points in its source, an empty list removes them). Returns the markers.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `markers` (required) | array | The take markers of the active take; replaces the existing ones, an empty list removes them. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `set_tempo_map`
 
 Write the project tempo map from markers given in quarter notes (the unit of a MIDI file or a Cubase tempo track): the first marker at 0, each marker's time follows from the tempi before it. Replaces the existing tempo markers unless clear is false. Use it before importing MIDI so notes land on the same bars as the audio.
@@ -790,6 +865,17 @@ Set a track's folder depth: 1 starts a folder (the following tracks are its chil
 |---|---|---|
 | `depth` (required) | integer | 1 starts a folder, 0 is a normal track, -1 (or lower, down to -16) closes that many folder levels. |
 | `index` (required) | integer | Zero-based track index. |
+
+## `split_items`
+
+Split every item of the given tracks that crosses a position (seconds, or bar and beat). The right part plays on from where the left part stops. Returns how many items were split.
+
+| Argument | Type | Description |
+|---|---|---|
+| `bar` | integer | Alternative to seconds: bar number, starting at 1. |
+| `beat` | number | Beat within the bar, starting at 1 (fractions allowed). Default 1. |
+| `seconds` | number | Split position in seconds. |
+| `tracks` (required) | array | Zero-based indexes of the tracks whose items are split. |
 
 ## `switch_project`
 

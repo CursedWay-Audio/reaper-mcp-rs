@@ -17,7 +17,7 @@ and spectrum analysis.
 
 ## Status
 
-Early, version 0.x. The 83 tools grew out of real mixing work and are used on real projects, but
+Early, version 0.x. The 91 tools grew out of real mixing work and are used on real projects, but
 argument names can still change between minor versions.
 
 | Platform | State |
@@ -64,15 +64,14 @@ agent to call `health`, or to describe the open project.
 | Tracks | create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, multi-output instruments |
 | FX | add, remove, move, enable, parameters by name and displayed value, presets, pins, FX chains and track templates |
 | Routing | sends with channels, mode, level and phase |
-| Items | insert media, move by bars and beats or grid, slip, gain, take pan, channel mode, normalization |
+| Items | insert media, move by bars and beats or grid, split, fades, play rate and pitch, takes, stretch and take markers, slip, gain, take pan, channel mode, normalization |
 | MIDI | create items, add and list notes |
 | Automation | track and FX parameter envelopes |
 | Render | project, stems, variants with different mutes |
 | Analysis | loudness (LUFS), peaks, crest factor, stereo width and spectrum of WAV files; compare a mix to a reference |
 
 The [REAPER API coverage](https://ansromanov.github.io/reaper-mcp-rs/api-coverage.html) page lists
-what is covered area by area and what is not yet (take FX, MIDI CC, item splits and fades among
-others); the [roadmap](ROADMAP.md) gives the order.
+what is covered area by area and what is not yet (take FX and MIDI CC among others); the [roadmap](ROADMAP.md) gives the order.
 
 ## How it works
 

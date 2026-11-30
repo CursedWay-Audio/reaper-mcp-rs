@@ -119,6 +119,31 @@ analysis = ok("analyze_audio", {"path": mix}) if os.path.exists(mix) else None
 if analysis:
     check("the render is not silent", analysis["peak_dbfs"] > -40, analysis["peak_dbfs"])
 
+# Items: split, fades, rate and pitch, takes, stretch and take markers (#17), on the rendered file.
+if os.path.exists(mix):
+    ok("insert_media", {"track": 1, "path": mix, "position": 0})
+    split = ok("split_items", {"tracks": [1], "seconds": 1.0}) or {}
+    check("split cut one item", split.get("split") == 1, split)
+    items = ok("list_items", {"track": 1}) or []
+    check("two items after the split", len(items) == 2 and abs(items[1]["position"] - 1.0) < 1e-6, items)
+    check("the right part plays on in the source", abs((items[1].get("start_offset") or 0) - 1.0) < 1e-6, items[1:])
+    item = ok("set_item", {"track": 1, "item": 0, "fade_in": 0.1, "fade_out": 0.2, "fade_in_shape": "fast_start",
+                           "play_rate": 1.5, "preserve_pitch": True, "pitch": 2}) or {}
+    check("fades read back", abs(item.get("fade_in", 0) - 0.1) < 1e-6 and abs(item.get("fade_out", 0) - 0.2) < 1e-6, item)
+    check("fade shape reads back", item.get("fade_in_shape") == "fast_start", item.get("fade_in_shape"))
+    check("rate and pitch read back", item.get("play_rate") == 1.5 and item.get("pitch") == 2
+          and item.get("preserve_pitch") is True, item)
+    takes = ok("add_take", {"track": 1, "item": 1, "path": mix}) or []
+    check("second take added, first stays active", len(takes) == 2 and takes[0].get("active") is True, takes)
+    takes = ok("set_active_take", {"track": 1, "item": 1, "take": 1}) or []
+    check("second take is active", len(takes) == 2 and takes[1].get("active") is True, takes)
+    stretch = ok("set_stretch_markers", {"track": 1, "item": 1, "markers": [
+        {"position": 0.0}, {"position": 0.5, "source_position": 0.6}, {"position": 1.0}]}) or []
+    check("three stretch markers", len(stretch) == 3, stretch)
+    marks = ok("set_take_markers", {"track": 1, "item": 1, "markers": [
+        {"source_position": 0.25, "name": "Hit", "color": "#00ff00"}]}) or []
+    check("take marker named Hit", len(marks) == 1 and marks[0].get("name") == "Hit", marks)
+
 # Transport, cursor, ranges and undo (#16).
 state = ok("get_transport") or {}
 check("transport is stopped", state.get("state") == "stopped", state.get("state"))

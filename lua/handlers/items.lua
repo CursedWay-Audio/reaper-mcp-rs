@@ -11,6 +11,13 @@ local CHANNEL_MODES = { [0] = "normal", [1] = "reverse_stereo", [2] = "mono_mix"
 local CHANNEL_MODE_VALUES = {}
 for value, name in pairs(CHANNEL_MODES) do CHANNEL_MODE_VALUES[name] = value end
 
+-- Fade shapes (C_FADEINSHAPE, C_FADEOUTSHAPE) by name, as REAPER numbers them.
+local FADE_SHAPES = { [0] = "linear", "fast_start", "fast_end", "fast_start_steep", "fast_end_steep",
+  "slow_start_end", "slow_start_end_steep" }
+local FADE_SHAPE_VALUES = {}
+for value, name in pairs(FADE_SHAPES) do FADE_SHAPE_VALUES[name] = value end
+local FADE_SHAPE_LIST = "linear, fast_start, fast_end, fast_start_steep, fast_end_steep, slow_start_end, slow_start_end_steep"
+
 local function describe_item(item, index)
   local take = reaper.GetActiveTake(item)
   local source, take_name, take_pan, channel_mode, source_channels, start_offset
@@ -43,6 +50,14 @@ local function describe_item(item, index)
     source_channels = source_channels,
     take_name = take_name,
     source = source,
+    take_count = reaper.GetMediaItemNumTakes(item),
+    fade_in = reaper.GetMediaItemInfo_Value(item, "D_FADEINLEN"),
+    fade_out = reaper.GetMediaItemInfo_Value(item, "D_FADEOUTLEN"),
+    fade_in_shape = FADE_SHAPES[math.floor(reaper.GetMediaItemInfo_Value(item, "C_FADEINSHAPE"))],
+    fade_out_shape = FADE_SHAPES[math.floor(reaper.GetMediaItemInfo_Value(item, "C_FADEOUTSHAPE"))],
+    play_rate = take and reaper.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE") or nil,
+    preserve_pitch = take and reaper.GetMediaItemTakeInfo_Value(take, "B_PPITCH") ~= 0 or nil,
+    pitch = take and reaper.GetMediaItemTakeInfo_Value(take, "D_PITCH") or nil,
   }
 end
 
@@ -162,9 +177,34 @@ handlers.set_item = function(args)
       if type(args.length) ~= "number" or args.length <= 0 then error("length must be a number of seconds > 0") end
       reaper.SetMediaItemInfo_Value(item, "D_LENGTH", args.length)
     end
+    for _, side in ipairs({ "in", "out" }) do
+      local length, shape = args["fade_" .. side], args["fade_" .. side .. "_shape"]
+      if length ~= nil then
+        if type(length) ~= "number" or length < 0 then error("fade_" .. side .. " must be a number of seconds >= 0", 0) end
+        reaper.SetMediaItemInfo_Value(item, side == "in" and "D_FADEINLEN" or "D_FADEOUTLEN", length)
+      end
+      if shape ~= nil then
+        local value = FADE_SHAPE_VALUES[shape]
+        if value == nil then error("fade_" .. side .. "_shape must be one of " .. FADE_SHAPE_LIST, 0) end
+        reaper.SetMediaItemInfo_Value(item, side == "in" and "C_FADEINSHAPE" or "C_FADEOUTSHAPE", value)
+      end
+    end
     local take = reaper.GetActiveTake(item)
-    if (args.take_pan ~= nil or args.channel_mode ~= nil or args.start_offset ~= nil) and not take then
+    local wants_take = args.take_pan ~= nil or args.channel_mode ~= nil or args.start_offset ~= nil
+      or args.play_rate ~= nil or args.preserve_pitch ~= nil or args.pitch ~= nil
+    if wants_take and not take then
       error("the item has no active take")
+    end
+    if args.play_rate ~= nil then
+      if type(args.play_rate) ~= "number" or args.play_rate <= 0 then error("play_rate must be a number > 0", 0) end
+      reaper.SetMediaItemTakeInfo_Value(take, "D_PLAYRATE", args.play_rate)
+    end
+    if args.preserve_pitch ~= nil then
+      reaper.SetMediaItemTakeInfo_Value(take, "B_PPITCH", args.preserve_pitch and 1 or 0)
+    end
+    if args.pitch ~= nil then
+      if type(args.pitch) ~= "number" then error("pitch must be a number of semitones", 0) end
+      reaper.SetMediaItemTakeInfo_Value(take, "D_PITCH", args.pitch)
     end
     if args.start_offset ~= nil then
       if type(args.start_offset) ~= "number" or args.start_offset < 0 then error("start_offset must be a number of seconds >= 0") end

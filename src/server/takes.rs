@@ -1,0 +1,75 @@
+//! Split, take, stretch marker and take marker tools.
+
+use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
+
+use super::ReaperMcp;
+use crate::{args::*, bridge::bridge_tool};
+
+#[tool_router(router = takes_router, vis = "pub(crate)")]
+impl ReaperMcp {
+    #[tool(
+        description = "Split every item of the given tracks that crosses a position (seconds, or bar and beat). The right part plays on from where the left part stops. Returns how many items were split."
+    )]
+    async fn split_items(&self, Parameters(args): Parameters<SplitItemsArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "split_items", to_args(&args)).await
+    }
+
+    #[tool(description = "List the takes of an item: name, source file and which one is active.")]
+    async fn list_takes(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "list_takes", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Add a take that plays another audio file to an item (for comp takes or alternatives). The active take stays unless activate is true. Returns the takes."
+    )]
+    async fn add_take(&self, Parameters(args): Parameters<AddTakeArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "add_take", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Choose the active take of an item by its index from list_takes. Returns the takes."
+    )]
+    async fn set_active_take(
+        &self,
+        Parameters(args): Parameters<SetActiveTakeArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "set_active_take", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "List the stretch markers of an item's active take: position on the item and the source position that plays there."
+    )]
+    async fn list_stretch_markers(
+        &self,
+        Parameters(args): Parameters<ItemRefArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "list_stretch_markers", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Replace the stretch markers of an item's active take (an empty list removes them). Moving a marker's source_position away from its position stretches the audio between markers. Returns the markers."
+    )]
+    async fn set_stretch_markers(
+        &self,
+        Parameters(args): Parameters<SetStretchMarkersArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "set_stretch_markers", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "List the take markers of an item's active take: source position, name and color."
+    )]
+    async fn list_take_markers(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "list_take_markers", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Replace the take markers of an item's active take (named points in its source, an empty list removes them). Returns the markers."
+    )]
+    async fn set_take_markers(
+        &self,
+        Parameters(args): Parameters<SetTakeMarkersArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "set_take_markers", to_args(&args)).await
+    }
+}
