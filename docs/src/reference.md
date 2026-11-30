@@ -1,6 +1,6 @@
 # Tool reference
 
-All 91 tools with their arguments, generated from the tool definitions. To change a
+All 92 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -324,6 +324,12 @@ Read the current preset name and preset count of an FX.
 |---|---|---|
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `list_inputs`
+
+List the audio inputs (1-based channel and name) and MIDI input devices (index and name) REAPER can record from, for set_track record_input.
+
+No arguments.
 
 ## `list_items`
 
@@ -842,17 +848,22 @@ Set or clear the time selection, or with loop=true the loop range, by seconds or
 
 ## `set_track`
 
-Change track name, fader (dB), pan, mute, solo, phase, master send, channel count or the whole FX-chain enabled state. Only the given fields change. Track -1 is master.
+Change track name, fader (dB), pan, mute, solo, phase, master send, channel count, the whole FX-chain enabled state, color, record arm, record input, monitoring or record mode. Only the given fields change. Track -1 is master.
 
 | Argument | Type | Description |
 |---|---|---|
 | `channels` | integer | Number of track channels (even, 2-128), for example 34 so a multi-out instrument such as Kontakt can feed separate kit tracks through sends from channel pairs. |
+| `color` | string | Track color as `#rrggbb`, or `none` to remove the custom color. |
 | `fx_enabled` | boolean | Whether the track's entire FX chain is enabled. |
 | `master_send` | boolean | Whether the track feeds its parent / master. |
+| `monitor` | Monitor | Input monitoring: `off`, `on`, or `tape` (not while playing). |
 | `mute` | boolean |  |
 | `name` | string |  |
 | `pan` | number | Pan from -1 (left) to 1 (right). |
 | `phase_inverted` | boolean |  |
+| `record_arm` | boolean | Arm the track for recording. |
+| `record_input` | RecordInput | What the track records from; see `list_inputs` for the inputs of this machine. |
+| `record_mode` | RecordMode | What recording captures: the input, the track output, or MIDI overdub / replace. |
 | `solo` | boolean |  |
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
 | `volume_db` | number | Track fader in dB (0 = unity). |

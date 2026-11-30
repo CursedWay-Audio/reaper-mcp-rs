@@ -2,7 +2,7 @@
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
 (734 functions, not counting the EEL2, Lua and Python built-ins); counts updated on 2026-11-30. The Lua bridge
-calls 155 of them, about 21%. The function count understates what the tools can do: REAPER exposes most track, item, take,
+calls 162 of them, about 22%. The function count understates what the tools can do: REAPER exposes most track, item, take,
 send and project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. Audio analysis reads rendered WAV files in Rust and needs no API
 calls at all.
@@ -11,10 +11,10 @@ calls at all.
 |---|---|---|---|
 | Track FX (`TrackFX_*`) | 21 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain` | FX containers, parameter modulation and linking, offline state, record-input FX |
 | Take FX (`TakeFX_*`) | 0 / 43 | — | everything |
-| Tracks | 16 / 64 | list, create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, master send, channels, templates | color, record arm, input and monitoring, automation mode, track groups, selection |
+| Tracks | 18 / 64 | list, create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, master send, channels, templates, color, record arm, record input, monitoring and record mode | automation mode, track groups, selection |
 | Sends and receives | 5 / 15 | list, create, edit (level, pan, channels, mode, mute, phase), remove | hardware outputs |
 | Media items and takes | 24 / 57 | list, insert media, move by musical time, position, length, offset, gain, take pan, channel mode, source, delete, normalize, split, fades, play rate and pitch, takes and the active take | automation items |
-| MIDI | 8 / 75 | create MIDI items, list and add notes | edit or delete notes, CC, pitch bend, sysex and text events, MIDI editor |
+| MIDI | 10 / 75 | create MIDI items, list and add notes, list MIDI inputs | edit or delete notes, CC, pitch bend, sysex and text events, MIDI editor |
 | Envelopes | 15 / 40 | volume, pan and FX parameter envelopes on tracks: list, write points, activate | take envelopes, automation items, deleting an envelope |
 | Markers, regions, tempo | 21 / 69 | markers and regions with colors, tempo map, grid, bar and beat conversion, take markers, stretch markers | edit or delete single markers, time signature changes, region render matrix |
 | Project, transport, undo | 27 / 72 | open, save, project tabs, sample rate, length, undo blocks around edits, transport (play, stop, pause, record, repeat), edit cursor, time selection and loop, undo and redo | project notes |
@@ -22,7 +22,7 @@ calls at all.
 | Actions | 1 / 16 | `run_action` by command ID or named command | toggle state, action list |
 | ExtState and config | 2 / 12 | resource path, version | ExtState, project ExtState, config variables |
 | Control surfaces (`CSurf_*`) | 0 / 52 | — | not planned: an MCP client is not a control surface |
-| UI, themes, docking, other | 9 / 140 | refresh after edits; window inspection on Windows (without the API) | mostly out of scope for an MCP server |
+| UI, themes, docking, other | 13 / 140 | refresh after edits; window inspection on Windows (without the API) | mostly out of scope for an MCP server |
 
 Extension APIs such as SWS, js_ReaScriptAPI and ReaImGui are not used. The order in which the gaps get
 closed is in the [roadmap](roadmap.md).

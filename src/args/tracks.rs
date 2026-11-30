@@ -66,6 +66,88 @@ pub(crate) struct SetTrackArgs {
     /// can feed separate kit tracks through sends from channel pairs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) channels: Option<u32>,
+    /// Track color as `#rrggbb`, or `none` to remove the custom color.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) color: Option<String>,
+    /// Arm the track for recording.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) record_arm: Option<bool>,
+    /// What the track records from; see `list_inputs` for the inputs of this machine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) record_input: Option<RecordInput>,
+    /// Input monitoring: `off`, `on`, or `tape` (not while playing).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) monitor: Option<Monitor>,
+    /// What recording captures: the input, the track output, or MIDI overdub / replace.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) record_mode: Option<RecordMode>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct RecordInput {
+    /// `none`, `audio` or `midi`.
+    pub(crate) kind: RecordInputKind,
+    /// Audio: first input channel, starting at 1. MIDI: channel 1-16, or 0 for all channels (default 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) channel: Option<u32>,
+    /// Audio: `mono` (default), `stereo` (channel and the next) or `multi` (as many as the track has).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) channels: Option<AudioInputChannels>,
+    /// MIDI: device index from `list_inputs`, `all` (default) or `vkb` (the virtual keyboard).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) device: Option<MidiDevice>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RecordInputKind {
+    None,
+    Audio,
+    Midi,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AudioInputChannels {
+    Mono,
+    Stereo,
+    Multi,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+pub(crate) enum MidiDevice {
+    Index(u32),
+    Named(MidiDeviceName),
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum MidiDeviceName {
+    All,
+    Vkb,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Monitor {
+    Off,
+    On,
+    Tape,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RecordMode {
+    Input,
+    OutputStereo,
+    None,
+    OutputStereoLatencyComp,
+    OutputMidi,
+    OutputMono,
+    OutputMonoLatencyComp,
+    MidiOverdub,
+    MidiReplace,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

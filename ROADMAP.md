@@ -39,7 +39,8 @@ What an agent needs between "the project is open" and "the mix can start".
 - [x] Transport: play, stop, record, pause, and the play state and position ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
 - [x] Edit cursor, time selection and loop range ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
 - [x] Items: split, fades (length and shape), play rate and pitch, the active take ([#17](https://github.com/ansromanov/reaper-mcp-rs/issues/17)).
-- Tracks: color, record arm, record input and monitoring, automation mode, selection.
+- [x] Tracks: color, record arm, record input and monitoring ([#18](https://github.com/ansromanov/reaper-mcp-rs/issues/18)).
+- Tracks: automation mode, groups and selection ([#22](https://github.com/ansromanov/reaper-mcp-rs/issues/22)).
 - Markers and regions: edit and delete a single one, not only add or clear all.
 - [x] Undo and redo ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)).
 

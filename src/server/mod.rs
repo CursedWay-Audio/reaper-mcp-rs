@@ -204,10 +204,17 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Change track name, fader (dB), pan, mute, solo, phase, master send, channel count or the whole FX-chain enabled state. Only the given fields change. Track -1 is master."
+        description = "Change track name, fader (dB), pan, mute, solo, phase, master send, channel count, the whole FX-chain enabled state, color, record arm, record input, monitoring or record mode. Only the given fields change. Track -1 is master."
     )]
     async fn set_track(&self, Parameters(args): Parameters<SetTrackArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "set_track", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "List the audio inputs (1-based channel and name) and MIDI input devices (index and name) REAPER can record from, for set_track record_input."
+    )]
+    async fn list_inputs(&self) -> CallToolResult {
+        bridge_tool(&self.bridge, "list_inputs", json!({})).await
     }
 
     #[tool(

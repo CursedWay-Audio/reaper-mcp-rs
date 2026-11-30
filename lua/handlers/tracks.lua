@@ -57,6 +57,78 @@ local function apply_send_routing(source, send, args)
   end
 end
 
+local function index_of(names, wanted)
+  for value, name in pairs(names) do
+    if name == wanted then return value end
+  end
+end
+
+-- The I_RECINPUT value of a record_input table (see decode_record_input in support.lua).
+local function encode_record_input(input)
+  if type(input) ~= "table" then error("record_input must be an object", 0) end
+  if input.kind == "none" then return -1 end
+  if input.kind == "midi" then
+    local channel = input.channel or 0
+    if type(channel) ~= "number" or channel % 1 ~= 0 or channel < 0 or channel > 16 then
+      error("channel must be from 0 (all) to 16", 0)
+    end
+    local device = input.device or "all"
+    if device == "all" then device = 63 elseif device == "vkb" then device = 62 end
+    device = require_int(device, "device", 0)
+    if device > 63 then error("device must be from 0 to 61, all or vkb", 0) end
+    return 4096 | (device << 5) | channel
+  end
+  if input.kind == "audio" then
+    local channel = require_int(input.channel or 1, "channel", 1)
+    local flags = ({ mono = 0, stereo = 1024, multi = 2048 })[input.channels or "mono"]
+    if flags == nil then error("channels must be mono, stereo or multi", 0) end
+    return (channel - 1) | flags
+  end
+  error("record_input kind must be none, audio or midi", 0)
+end
+
+local function apply_recording_fields(track, args)
+  if args.color ~= nil then
+    if args.color == "none" then
+      reaper.SetMediaTrackInfo_Value(track, "I_CUSTOMCOLOR", 0)
+    else
+      local r, g, b = tostring(args.color):match("^#?(%x%x)(%x%x)(%x%x)$")
+      if not r then error("color must be a hex string like #ff8800, or none", 0) end
+      reaper.SetTrackColor(track, reaper.ColorToNative(tonumber(r, 16), tonumber(g, 16), tonumber(b, 16)))
+    end
+  end
+  if args.record_arm ~= nil then reaper.SetMediaTrackInfo_Value(track, "I_RECARM", args.record_arm and 1 or 0) end
+  if args.record_input ~= nil then
+    reaper.SetMediaTrackInfo_Value(track, "I_RECINPUT", encode_record_input(args.record_input))
+  end
+  if args.monitor ~= nil then
+    local value = index_of(S.MONITOR_NAMES, args.monitor)
+    if value == nil then error("monitor must be off, on or tape", 0) end
+    reaper.SetMediaTrackInfo_Value(track, "I_RECMON", value)
+  end
+  if args.record_mode ~= nil then
+    local value = index_of(S.RECORD_MODES, args.record_mode)
+    if value == nil then
+      error("record_mode must be one of input, output_stereo, none, output_stereo_latency_comp, output_midi, "
+        .. "output_mono, output_mono_latency_comp, midi_overdub, midi_replace", 0)
+    end
+    reaper.SetMediaTrackInfo_Value(track, "I_RECMODE", value)
+  end
+end
+
+-- The audio and MIDI inputs REAPER can record from, for record_input.
+handlers.list_inputs = function()
+  local audio, midi = {}, {}
+  for i = 0, reaper.GetNumAudioInputs() - 1 do
+    audio[#audio + 1] = { channel = i + 1, name = reaper.GetInputChannelName(i) }
+  end
+  for device = 0, reaper.GetNumMIDIInputs() - 1 do
+    local present, name = reaper.GetMIDIInputName(device, "")
+    if present then midi[#midi + 1] = { device = device, name = name } end
+  end
+  return { audio = audio, midi = midi }
+end
+
 local function apply_track_fields(track, args)
   if args.name ~= nil then
     if type(args.name) ~= "string" or args.name:match("^%s*$") or #args.name > 255 then
@@ -86,6 +158,7 @@ local function apply_track_fields(track, args)
     end
     reaper.SetMediaTrackInfo_Value(track, "I_NCHAN", channels)
   end
+  apply_recording_fields(track, args)
 end
 
 -- Export grouped, item-free track templates from the active project. Track state
