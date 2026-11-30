@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 mod automation;
+mod containers;
 mod fx;
 mod groups;
 mod items;
@@ -17,6 +18,7 @@ mod tracks;
 mod transport;
 
 pub(crate) use automation::*;
+pub(crate) use containers::*;
 pub(crate) use fx::*;
 pub(crate) use groups::*;
 pub(crate) use items::*;
