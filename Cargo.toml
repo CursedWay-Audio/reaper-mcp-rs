@@ -1,6 +1,6 @@
 [package]
 name = "reaper-mcp-rs"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "MCP server for controlling REAPER through a local Lua bridge"
 license = "MIT"
