@@ -20,7 +20,8 @@ local function new_track()
     name = "",
     guid = guid,
     info = { D_VOL = 1, D_PAN = 0, B_MUTE = 0, I_SOLO = 0, B_PHASE = 0, I_FOLDERDEPTH = 0,
-      I_NCHAN = 2, B_MAINSEND = 1, I_FXEN = 1 },
+      I_NCHAN = 2, B_MAINSEND = 1, I_FXEN = 1, I_RECARM = 0, I_RECINPUT = 0, I_RECMON = 1, I_RECMODE = 0,
+      I_CUSTOMCOLOR = 0 },
     fx = {}, sends = {}, items = {}, envelopes = {}, selected = false,
   }
 end
@@ -440,6 +441,18 @@ local fake = {
 
   -- Markers and regions.
   ColorToNative = function(r, g, b) return r | (g << 8) | (b << 16) end,
+  ColorFromNative = function(color) return color & 0xff, (color >> 8) & 0xff, (color >> 16) & 0xff end,
+  GetTrackColor = function(track) return track.info.I_CUSTOMCOLOR or 0 end,
+  SetTrackColor = function(track, color) track.info.I_CUSTOMCOLOR = color | 0x1000000 end,
+
+  -- Audio and MIDI inputs of the fake machine.
+  GetNumAudioInputs = function() return 2 end,
+  GetInputChannelName = function(index) return "In " .. (index + 1) end,
+  GetNumMIDIInputs = function() return 1 end,
+  GetMIDIInputName = function(device)
+    if device == 0 then return true, "Fake MIDI In" end
+    return false, ""
+  end,
   AddProjectMarker2 = function(_, is_region, position, region_end, name, _, color)
     table.insert(project.markers, { is_region = is_region, position = position,
       region_end = region_end, name = name, number = #project.markers + 1, color = color })

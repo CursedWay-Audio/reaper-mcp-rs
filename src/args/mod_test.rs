@@ -19,8 +19,34 @@ fn to_args_leaves_out_optional_fields_that_were_not_given() {
         master_send: None,
         fx_enabled: None,
         channels: None,
+        color: None,
+        record_arm: None,
+        record_input: None,
+        monitor: None,
+        record_mode: None,
     };
     assert_eq!(to_args(&args), json!({"track": 2, "volume_db": -3.0}));
+}
+
+#[test]
+fn record_input_passes_midi_devices_by_index_or_name_to_the_bridge() {
+    for (device, expected) in [
+        (json!(3), json!(3)),
+        (json!("all"), json!("all")),
+        (json!("vkb"), json!("vkb")),
+    ] {
+        let args: SetTrackArgs = parse(json!({
+            "track": 0, "record_input": {"kind": "midi", "device": device, "channel": 10}
+        }))
+        .unwrap();
+        assert_eq!(
+            to_args(&args)["record_input"],
+            json!({"kind": "midi", "device": expected, "channel": 10})
+        );
+    }
+    assert!(parse::<SetTrackArgs>(json!({"track": 0, "monitor": "loud"})).is_err());
+    let args: SetTrackArgs = parse(json!({"track": 0, "record_mode": "midi_overdub"})).unwrap();
+    assert_eq!(to_args(&args)["record_mode"], "midi_overdub");
 }
 
 #[test]

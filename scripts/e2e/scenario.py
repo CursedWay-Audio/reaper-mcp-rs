@@ -80,6 +80,23 @@ check("fader is -6 dB", abs(track.get("volume_db", 0) + 6) < 0.01, track.get("vo
 names = [t["name"] for t in ok("list_tracks") or []]
 check("tracks are Synth, Bass", names == ["Synth", "Bass"], names)
 
+# Track color and recording (#18).
+track = ok("set_track", {"track": 0, "color": "#ff8800", "record_arm": True, "monitor": "tape",
+                         "record_mode": "midi_overdub",
+                         "record_input": {"kind": "midi", "device": "all", "channel": 1}}) or {}
+check("color reads back", track.get("color") == "#ff8800", track.get("color"))
+check("armed with tape monitoring", track.get("record_arm") is True and track.get("monitor") == "tape", track)
+check("MIDI input all devices channel 1", track.get("record_input") == {"kind": "midi", "device": "all", "channel": 1},
+      track.get("record_input"))
+check("record mode midi_overdub", track.get("record_mode") == "midi_overdub", track.get("record_mode"))
+track = ok("set_track", {"track": 0, "color": "none", "record_arm": False,
+                         "record_input": {"kind": "audio", "channel": 1, "channels": "stereo"}}) or {}
+check("color removed", track.get("color") is None, track.get("color"))
+check("stereo audio input 1/2", track.get("record_input") == {"kind": "audio", "channel": 1, "channels": "stereo"},
+      track.get("record_input"))
+inputs = ok("list_inputs") or {}
+check("inputs are listed", isinstance(inputs.get("audio"), list) and isinstance(inputs.get("midi"), list), inputs)
+
 # FX and parameters by displayed value.
 ok("add_fx", {"track": 0, "name": "ReaSynth"})
 ok("add_fx", {"track": 0, "name": "ReaEQ"})

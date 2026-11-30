@@ -48,6 +48,13 @@ state. `describe_track` shows everything that sets the level and sound of one tr
 chain with pin mappings, envelopes, sends, receives) and notes what acts after the plugins, for
 example an active volume envelope that shifts a limiter's ceiling.
 
+`set_track` also sets the track color (`#rrggbb`, or `none`) and recording: `record_arm`,
+`record_input` (`{"kind": "audio", "channel": 1, "channels": "stereo"}`, `{"kind": "midi",
+"device": "all", "channel": 0}` or `{"kind": "none"}`), `monitor` (`off`, `on`, `tape`) and
+`record_mode` (`input`, the track output in stereo or mono, `midi_overdub`, `midi_replace` …).
+`list_inputs` names the audio inputs and MIDI devices of the machine. Track descriptions report all
+of them.
+
 Folders: `move_track` reorders one track (`before_index`); `set_track_folder_depth` sets the
 folder depth (1 starts a folder, 0 normal, -1..-16 closes levels). Reorder first, then set depths;
 routing is not changed. `delete_track` with `with_children` also removes the inside of a folder.

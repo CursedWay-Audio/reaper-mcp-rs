@@ -50,6 +50,34 @@ local function track_index_of(track)
   return math.floor(number) - 1
 end
 
+-- Track color as "#rrggbb", or nil when the track has no custom color.
+local function track_color(track)
+  local native = reaper.GetTrackColor(track)
+  if native & 0x1000000 == 0 then return nil end
+  local r, g, b = reaper.ColorFromNative(native & 0xffffff)
+  return string.format("#%02x%02x%02x", r, g, b)
+end
+
+-- Record monitoring (I_RECMON) and record mode (I_RECMODE) by name.
+local MONITOR_NAMES = { [0] = "off", "on", "tape" }
+local RECORD_MODES = { [0] = "input", "output_stereo", "none", "output_stereo_latency_comp", "output_midi",
+  "output_mono", "output_mono_latency_comp", "midi_overdub", "midi_replace" }
+
+-- I_RECINPUT as a table: none, audio (1-based start channel, mono/stereo/multi) or MIDI
+-- (device index, "all" or "vkb", channel 0 = all).
+local function decode_record_input(value)
+  value = math.floor(value)
+  if value < 0 then return { kind = "none" } end
+  if value & 4096 ~= 0 then
+    local device = (value >> 5) & 63
+    if device == 63 then device = "all" elseif device == 62 then device = "vkb" end
+    return { kind = "midi", device = device, channel = value & 31 }
+  end
+  local channels = "mono"
+  if value & 2048 ~= 0 then channels = "multi" elseif value & 1024 ~= 0 then channels = "stereo" end
+  return { kind = "audio", channel = (value & 1023) + 1, channels = channels }
+end
+
 local function describe_track(track, index)
   local volume = reaper.GetMediaTrackInfo_Value(track, "D_VOL")
   return {
@@ -71,6 +99,11 @@ local function describe_track(track, index)
     send_count = reaper.GetTrackNumSends(track, 0),
     receive_count = reaper.GetTrackNumSends(track, -1),
     item_count = reaper.CountTrackMediaItems(track),
+    color = track_color(track),
+    record_arm = reaper.GetMediaTrackInfo_Value(track, "I_RECARM") ~= 0,
+    record_input = decode_record_input(reaper.GetMediaTrackInfo_Value(track, "I_RECINPUT")),
+    monitor = MONITOR_NAMES[math.floor(reaper.GetMediaTrackInfo_Value(track, "I_RECMON"))],
+    record_mode = RECORD_MODES[math.floor(reaper.GetMediaTrackInfo_Value(track, "I_RECMODE"))],
   }
 end
 
@@ -174,6 +207,8 @@ local function bbt(time)
 end
 
 return {
+  MONITOR_NAMES = MONITOR_NAMES,
+  RECORD_MODES = RECORD_MODES,
   bbt = bbt,
   db_to_gain = db_to_gain,
   describe_send = describe_send,
