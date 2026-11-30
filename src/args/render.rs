@@ -130,3 +130,38 @@ pub(crate) struct CompareAudioArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) duration_seconds: Option<f64>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SetRegionRenderMatrixArgs {
+    /// Region number as REAPER shows it (`number` in `list_markers`).
+    pub(crate) region: i32,
+    /// Track indexes to add (or remove); -1 is the master mix.
+    pub(crate) tracks: Vec<i32>,
+    /// Remove these tracks from the region instead of adding them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) remove: Option<bool>,
+    /// Remove every track from the region first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) clear: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct RenderRegionsArgs {
+    /// Output directory.
+    pub(crate) directory: String,
+    /// File name pattern with REAPER wildcards; default `$region` (with the matrix `$region-$track`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pattern: Option<String>,
+    /// Render the tracks the region render matrix assigns to each region instead of the master mix.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) use_matrix: Option<bool>,
+    /// Output format: `pcm16`, `pcm24`, `float32` or a raw base64 render config. Default: the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) format: Option<String>,
+    /// Delete the files this render is about to write (default true).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) overwrite: Option<bool>,
+    /// Give up waiting after this many seconds (default 1800).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) timeout_seconds: Option<u64>,
+}

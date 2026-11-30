@@ -76,6 +76,22 @@ FAKE_PLUGINS = {
 
 local function fake_bpm() return project.tempos[1] and project.tempos[1].bpm or 120 end
 
+-- The files the current render settings write: one per region with "all project regions" bounds,
+-- else one; REAPER's $region wildcard is the region name.
+function fake_render_targets()
+  local strings = project.strings or {}
+  local dir, pattern = strings.RENDER_FILE or "", strings.RENDER_PATTERN or "render"
+  local targets = {}
+  if (project.info.RENDER_BOUNDSFLAG or 0) == 3 then
+    for _, m in ipairs(project.markers) do
+      if m.is_region then targets[#targets + 1] = dir .. "/" .. pattern:gsub("%$region", m.name) .. ".wav" end
+    end
+  else
+    targets[1] = dir .. "/" .. pattern .. ".wav"
+  end
+  return targets
+end
+
 local deferred
 local fake
 fake = {
@@ -217,7 +233,18 @@ fake = {
     return true
   end,
   Main_OnCommand = function(command)
-    if command == 40297 then
+    if command == 42230 then
+      -- Render with the most recent settings; like REAPER, an existing file gets a -001 sibling.
+      for _, path in ipairs(fake_render_targets()) do
+        local existing = io.open(path, "rb")
+        if existing then
+          existing:close()
+          path = path:gsub("%.wav$", "-001.wav")
+        end
+        local file = io.open(path, "wb")
+        if file then file:write("RIFF fake render") file:close() end
+      end
+    elseif command == 40297 then
       for _, track in ipairs(project.tracks) do track.selected = false end
     elseif command == 40406 or command == 40407 then
       local name = command == 40406 and "Volume" or "Pan"
@@ -627,6 +654,29 @@ fake = {
   GetSetProjectInfo = function(_, key, value, set)
     if set then project.info[key] = value end
     return project.info[key] or 0
+  end,
+  GetSetProjectInfo_String = function(_, key, value, set)
+    project.strings = project.strings or {}
+    if key == "RENDER_TARGETS" and not set then return true, table.concat(fake_render_targets(), ";") end
+    if set then project.strings[key] = value end
+    return true, project.strings[key] or ""
+  end,
+  -- Region render matrix: the tracks each region renders, by region number.
+  EnumRegionRenderMatrix = function(_, region, index)
+    return ((project.matrix or {})[region] or {})[index + 1]
+  end,
+  SetRegionRenderMatrix = function(_, region, track, flag)
+    project.matrix = project.matrix or {}
+    local row = project.matrix[region] or {}
+    for i = #row, 1, -1 do if row[i] == track then table.remove(row, i) end end
+    if flag > 0 then
+      table.insert(row, track)
+      table.sort(row, function(a, b)
+        local function order(t) return t == master and -1 or index_of(t) end
+        return order(a) < order(b)
+      end)
+    end
+    project.matrix[region] = row
   end,
   CountTempoTimeSigMarkers = function() return #project.tempos end,
   DeleteTempoTimeSigMarker = function(_, index) return table.remove(project.tempos, index + 1) ~= nil end,

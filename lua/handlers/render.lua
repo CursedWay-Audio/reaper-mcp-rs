@@ -3,7 +3,7 @@
 
 local S, handlers = ...
 
-local file_exists, get_project_string, get_track_name, project_path, render_state, resolve_track, safe_filename, set_project_string = S.file_exists, S.get_project_string, S.get_track_name, S.project_path, S.render_state, S.resolve_track, S.safe_filename, S.set_project_string
+local file_exists, get_project_string, get_track_name, project_path, render_state, require_int, resolve_track, safe_filename, set_project_string, track_index_of = S.file_exists, S.get_project_string, S.get_track_name, S.project_path, S.render_state, S.require_int, S.resolve_track, S.safe_filename, S.set_project_string, S.track_index_of
 
 -- Render file formats as REAPER's base64 render config strings (WAV only).
 local RENDER_FORMATS = {
@@ -257,4 +257,99 @@ handlers.render_variants = function(args)
   handlers.save_project({})
   if not ok then error(failure, 0) end
   return { variants = results }
+end
+
+-- Region render matrix ------------------------------------------------------------------------
+-- Which tracks render for each region when rendering through the matrix (region numbers as REAPER
+-- shows them; track -1 is the master mix).
+local function project_regions()
+  local regions, i = {}, 0
+  while true do
+    local retval, is_region, position, region_end, name, number = reaper.EnumProjectMarkers3(0, i)
+    if retval == 0 then break end
+    if is_region then regions[#regions + 1] = { number = number, name = name, position = position, ["end"] = region_end } end
+    i = i + 1
+  end
+  return regions
+end
+
+local function matrix_tracks(number)
+  local tracks, i = {}, 0
+  while true do
+    local track = reaper.EnumRegionRenderMatrix(0, number, i)
+    if not track then break end
+    tracks[#tracks + 1] = { track = track_index_of(track), name = get_track_name(track) }
+    i = i + 1
+  end
+  return tracks
+end
+
+handlers.get_region_render_matrix = function()
+  local regions = project_regions()
+  for _, region in ipairs(regions) do region.tracks = matrix_tracks(region.number) end
+  return { regions = regions }
+end
+
+handlers.set_region_render_matrix = function(args)
+  local number = require_int(args.region, "region", 0)
+  local found
+  for _, region in ipairs(project_regions()) do
+    if region.number == number then found = region end
+  end
+  if not found then error("no region with number " .. number, 0) end
+  if type(args.tracks) ~= "table" then error("tracks must be a list of track indexes (-1 = master)", 0) end
+  local tracks = {}
+  for _, index in ipairs(args.tracks) do tracks[#tracks + 1] = resolve_track(index, "tracks") end
+  return S.undo("set region render matrix", function()
+    if args.clear == true then
+      for _, entry in ipairs(matrix_tracks(number)) do
+        reaper.SetRegionRenderMatrix(0, number, resolve_track(entry.track), -1)
+      end
+    end
+    for _, track in ipairs(tracks) do
+      reaper.SetRegionRenderMatrix(0, number, track, args.remove == true and -1 or 1)
+    end
+    return handlers.get_region_render_matrix()
+  end)
+end
+
+local function matrix_is_empty()
+  for _, region in ipairs(project_regions()) do
+    if reaper.EnumRegionRenderMatrix(0, region.number, 0) then return false end
+  end
+  return true
+end
+
+-- Renders every region to its own file, through the master mix or the region render matrix. The
+-- files REAPER is about to write (RENDER_TARGETS) are deleted first unless overwrite is false.
+handlers.render_regions = function(args)
+  if type(args.directory) ~= "string" or args.directory == "" then error("directory must be a non-empty string", 0) end
+  if #project_regions() == 0 then error("the project has no regions", 0) end
+  local use_matrix = args.use_matrix == true
+  if use_matrix and matrix_is_empty() then error("the region render matrix is empty", 0) end
+  local before = render_state()
+  local before_bounds = reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 0, false)
+  set_project_string("RENDER_FILE", args.directory)
+  set_project_string("RENDER_PATTERN", args.pattern or (use_matrix and "$region-$track" or "$region"))
+  reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", use_matrix and 8 or 0, true)
+  reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 3, true) -- all project regions
+  local restore_format = use_render_format(args)
+  local targets = {}
+  for path in (get_project_string("RENDER_TARGETS") .. ";"):gmatch("([^;]*);") do
+    if path ~= "" then targets[#targets + 1] = path end
+  end
+  local removed, failed = {}, {}
+  if args.overwrite ~= false then removed, failed = clear_targets(targets) end
+  local started = reaper.time_precise()
+  reaper.Main_OnCommand(42230, 0)
+  local elapsed = reaper.time_precise() - started
+  restore_format()
+  set_project_string("RENDER_FILE", before.file)
+  set_project_string("RENDER_PATTERN", before.pattern)
+  reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", before.settings, true)
+  reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", before_bounds, true)
+  local files, warnings = describe_files(targets)
+  for _, path in ipairs(failed) do warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path end
+  return { directory = args.directory, elapsed_seconds = elapsed, files = files, removed_old_files = removed,
+    warnings = warnings }
 end
