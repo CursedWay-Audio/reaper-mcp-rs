@@ -130,9 +130,11 @@ if os.path.exists(mix):
     stretch = ok("set_stretch_markers", {"track": 1, "item": 1, "markers": [
         {"position": 0.0}, {"position": 0.5, "source_position": 0.6}, {"position": 1.0}]}) or []
     check("three stretch markers", len(stretch) == 3, stretch)
+    check("stretch markers read back", ok("list_stretch_markers", {"track": 1, "item": 1}) == stretch)
     marks = ok("set_take_markers", {"track": 1, "item": 1, "markers": [
         {"source_position": 0.25, "name": "Hit", "color": "#00ff00"}]}) or []
     check("take marker named Hit", len(marks) == 1 and marks[0].get("name") == "Hit", marks)
+    check("take markers read back", ok("list_take_markers", {"track": 1, "item": 1}) == marks)
 
 # Take envelopes, automation items, deleting an envelope (#21).
 if os.path.exists(mix):
@@ -153,6 +155,7 @@ check("automation item looped and longer", bool(autos) and autos[0].get("loop") 
       and abs(autos[0].get("length", 0) - 1.5) < 1e-6, autos)
 autos = ok("delete_automation_item", {"track": 1, "envelope": "Volume", "index": 0}) or []
 check("one automation item left at 3 s", len(autos) == 1 and abs(autos[0].get("position", 0) - 3) < 1e-6, autos)
+check("automation items read back", ok("list_automation_items", {"track": 1, "envelope": "Volume"}) == autos)
 ok("delete_envelope", {"track": 1, "envelope": "Volume"})
 names = [e.get("name") for e in (ok("list_track_envelopes", {"track": 1}) or {}).get("envelopes", [])]
 check("track volume envelope deleted", "Volume" not in names, names)

@@ -473,7 +473,7 @@ List all parameters of an FX with names, normalized values and formatted values 
 
 ## `list_fx_presets`
 
-Read the current preset name and preset count of an FX.
+List the presets of an FX by name, with the count and the current preset (empty when the parameters no longer match it). REAPER only names the current preset, so each one is selected in turn and the plugin is put back as it was.
 
 | Argument | Type | Description |
 |---|---|---|

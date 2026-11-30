@@ -51,6 +51,9 @@ jobs:
       - name: REAPER API coverage tables
         run: python3 scripts/check-api-coverage.py
 
+      - name: Every tool in the end-to-end scenarios
+        run: python3 scripts/check-e2e-coverage.py
+
       - name: Tests
         run: cargo test --all-targets
 

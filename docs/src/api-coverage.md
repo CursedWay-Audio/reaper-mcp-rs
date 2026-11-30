@@ -2,14 +2,14 @@
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
 (734 functions, not counting the EEL2, Lua and Python built-ins); counts are checked by
-`scripts/check-api-coverage.py` in CI. The Lua bridge calls 195 of them, about 27%. The function count understates what the tools can do: REAPER exposes most track, item, take,
+`scripts/check-api-coverage.py` in CI. The Lua bridge calls 196 of them, about 27%. The function count understates what the tools can do: REAPER exposes most track, item, take,
 send and project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. Audio analysis reads rendered WAV files in Rust and needs no API
 calls at all.
 
 | Area | Functions used | Covered | Not covered yet |
 |---|---|---|---|
-| Track FX (`TrackFX_*`) | 23 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain`, FX containers (top level), parameter modulation (LFO, audio control signal) and parameter links | nested containers, offline state, record-input FX, MIDI learn |
+| Track FX (`TrackFX_*`) | 24 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain`, FX containers (top level), parameter modulation (LFO, audio control signal) and parameter links | nested containers, offline state, record-input FX, MIDI learn |
 | Take FX (`TakeFX_*`) | 0 / 43 | — | everything |
 | Tracks | 21 / 64 | list, create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, master send, channels, templates, color, record arm, record input, monitoring and record mode, automation mode, track groups, selection of tracks and items, project play rate | track visibility, layouts, track UI state |
 | Sends and receives | 5 / 15 | list, create, edit (level, pan, channels, mode, mute, phase), remove; hardware outputs the same way | the send UI functions (the `*UI*` variants for control surfaces) |

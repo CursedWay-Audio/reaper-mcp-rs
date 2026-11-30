@@ -99,6 +99,9 @@ python3 -I "$repo_root/scripts/e2e/scenario.py" "$server" "$work/ipc" "$work/out
 echo "== realistic project scenario"
 mkdir -p "$work/project"
 python3 -I "$repo_root/scripts/e2e/project_scenario.py" "$server" "$work/ipc" "$work/project" || status=1
+echo "== remaining tools scenario"
+mkdir -p "$work/tools"
+python3 -I "$repo_root/scripts/e2e/tools_scenario.py" "$server" "$work/ipc" "$work/tools" || status=1
 if [[ "$samples" == true ]]; then
   echo "== Cockos sample projects"
   mkdir -p "$work/samples"

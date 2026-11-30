@@ -87,7 +87,7 @@ scripts/e2e-reaper.sh [--samples] ~/opt/reaper-test/reaper_linux_x86_64/REAPER
 ```
 
 The script builds the server, installs the bridge from the checkout into that REAPER, starts it with
-an empty project on its own virtual X display (Xvnc or Xvfb) and runs three scenarios over MCP:
+an empty project on its own virtual X display (Xvnc or Xvfb) and runs the scenarios over MCP:
 
 - `scripts/e2e/scenario.py` tries the tools one area at a time on a few tracks.
 - `scripts/e2e/project_scenario.py` builds a realistic 17-track project the way an agent would:
@@ -96,6 +96,9 @@ an empty project on its own virtual X display (Xvnc or Xvfb) and runs three scen
   ReaSynth part, song sections as regions. It then checks the structure, normalizes, renders the
   mix, group stems, variants and sections, compares the mix with a reference, exports and applies
   mix templates and FX chains, and saves and reopens the project.
+- `scripts/e2e/tools_scenario.py` covers the tools the others do not reach: FX parameters, choices,
+  presets, pins and envelopes, sends, a multi-output instrument (ReaSynDr), item and track moves, media
+  offline, project settings, actions and reloading the bridge.
 - With `--samples`, `scripts/e2e/samples_scenario.py` opens eight of the old sample projects
   Cockos publishes (recorded audio, REAPER 0.x to 2.x), reads every track with the read-only tools,
   checks the track and item counts against the `.rpp` files, renders and analyses each mix. The
@@ -107,3 +110,7 @@ project tokens, "Project Settings" for a project that shows its notes on load). 
 the script closes such windows with `xdotool` when it is installed. Each check prints one line, and
 the run fails when a value is wrong. It uses only REAPER's bundled plugins and works in evaluation
 mode. Run it before a release and after changing a handler; extend a scenario when a tool changes.
+
+Every tool must run in a scenario: `python3 scripts/check-e2e-coverage.py` (in CI) fails when a tool is
+neither called by a scenario nor listed in that script with the reason it cannot be yet (today the three
+Windows-only tools, until the Windows run in #48). A new tool therefore comes with its scenario steps.
