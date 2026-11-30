@@ -73,3 +73,21 @@ Pull requests are merged with **Squash and merge**: the title becomes the commit
 so it must be a [Conventional Commit](https://www.conventionalcommits.org). `feat:` and `fix:`
 appear in the changelog and choose the next version; `docs:`, `test:`, `refactor:`, `ci:` and
 `chore:` do not. See [Releases](releases.md).
+
+## End-to-end with real REAPER
+
+The bridge tests use a fake ReaScript API. To check the tools against a real REAPER on Linux:
+
+```sh
+mkdir -p ~/opt/reaper-test && tar -xJf reaper*_linux_x86_64.tar.xz -C ~/opt/reaper-test
+touch ~/opt/reaper-test/reaper_linux_x86_64/REAPER/reaper.ini   # portable: leaves ~/.config/REAPER alone
+scripts/e2e-reaper.sh ~/opt/reaper-test/reaper_linux_x86_64/REAPER
+```
+
+The script builds the server, installs the bridge from the checkout into that REAPER, starts it with
+an empty project on its own virtual X display (Xvnc or Xvfb), runs `scripts/e2e/scenario.py` over
+MCP and stops REAPER. The scenario creates tracks, sets ReaEQ parameters by their displayed values,
+adds markers, MIDI notes and automation, moves items by musical time, renders, analyses the render,
+saves a copy and checks an error message; it prints one line per check and fails on the first
+wrong value. It uses only REAPER's bundled plugins and works in evaluation mode. Run it before a
+release and after changing a handler; extend the scenario when a tool changes.
