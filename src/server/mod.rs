@@ -346,7 +346,9 @@ impl ReaperMcp {
         bridge_tool(&self.bridge, "set_fx_preset", to_args(&args)).await
     }
 
-    #[tool(description = "Read the current preset name and preset count of an FX.")]
+    #[tool(
+        description = "List the presets of an FX by name, with the count and the current preset (empty when the parameters no longer match it). REAPER only names the current preset, so each one is selected in turn and the plugin is put back as it was."
+    )]
     async fn list_fx_presets(&self, Parameters(args): Parameters<FxRef>) -> CallToolResult {
         bridge_tool(&self.bridge, "list_fx_presets", to_args(&args)).await
     }

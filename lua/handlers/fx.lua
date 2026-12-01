@@ -241,12 +241,44 @@ handlers.set_fx_preset = function(args)
   end)
 end
 
+-- The plugin state, so that it can be put back after presets were tried: the plugin's own chunk
+-- when it has one (VST, CLAP), otherwise every parameter value.
+local function save_fx_state(track, fx)
+  for _, key in ipairs({ "vst_chunk", "clap_chunk" }) do
+    local ok, chunk = reaper.TrackFX_GetNamedConfigParm(track, fx, key)
+    if ok and chunk ~= "" then
+      return function() reaper.TrackFX_SetNamedConfigParm(track, fx, key, chunk) end
+    end
+  end
+  local values = {}
+  for p = 0, reaper.TrackFX_GetNumParams(track, fx) - 1 do values[p] = reaper.TrackFX_GetParamNormalized(track, fx, p) end
+  return function()
+    for p, value in pairs(values) do reaper.TrackFX_SetParamNormalized(track, fx, p, value) end
+  end
+end
+
+-- REAPER only names the current preset, so each one is selected in turn to read its name; the
+-- plugin is then put back as it was (the same preset again when it was unmodified).
 handlers.list_fx_presets = function(args)
   local track = resolve_track(args.track)
   local fx = resolve_fx(track, args.fx)
-  local _, current = reaper.TrackFX_GetPreset(track, fx, "")
+  local unmodified, current = reaper.TrackFX_GetPreset(track, fx, "")
   local _, count = reaper.TrackFX_GetPresetIndex(track, fx)
-  return { fx = fx_name(track, fx), current = current, count = count }
+  local names = {}
+  if count > 0 then
+    local restore = save_fx_state(track, fx)
+    reaper.PreventUIRefresh(1)
+    for i = 0, count - 1 do
+      if reaper.TrackFX_SetPresetByIndex(track, fx, i) then
+        local _, name = reaper.TrackFX_GetPreset(track, fx, "")
+        names[#names + 1] = name
+      end
+    end
+    restore()
+    if unmodified and current ~= "" then reaper.TrackFX_SetPreset(track, fx, current) end
+    reaper.PreventUIRefresh(-1)
+  end
+  return { fx = fx_name(track, fx), current = unmodified and current or "", count = count, presets = names }
 end
 
 -- Moves an FX to another position in the same chain (to_index is its final index).

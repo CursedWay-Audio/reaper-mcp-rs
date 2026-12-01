@@ -36,10 +36,10 @@ coverage tables are updated.
 
 ## 0.3: every tool tested on a real REAPER
 
-92 of the 128 tools are exercised against a real REAPER today; this version closes the gap and the
-platforms that have never run end to end.
+Every tool now runs against a real REAPER except the three Windows-only ones; this version also closes
+the platforms that have never run end to end.
 
-- Every tool runs against a real REAPER, and CI fails when a tool is not covered ([#49](https://github.com/ansromanov/reaper-mcp-rs/issues/49)).
+- [x] Every tool runs against a real REAPER, and CI fails when a tool is not covered ([#49](https://github.com/ansromanov/reaper-mcp-rs/issues/49)).
 - The end-to-end scenarios on Windows, the main platform: the Windows-only tools and the PowerShell installers
   ([#48](https://github.com/ansromanov/reaper-mcp-rs/issues/48)).
 - Opening some projects blocks REAPER with a modal window ([#37](https://github.com/ansromanov/reaper-mcp-rs/issues/37)).

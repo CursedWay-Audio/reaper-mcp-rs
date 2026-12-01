@@ -76,6 +76,7 @@ FAKE_PLUGINS = {
     { name = "Threshold", default = 1.0, format = function(v) return string.format("%.1f dB", -60 + v * 60) end },
     { name = "Ratio", default = 0.0, format = function(v) return string.format("%.1f:1", 1 + v * 19) end },
     { name = "Mode", default = 0.0, format = function(v) return v < 0.5 and "Stereo" or "Mono" end },
+    presets = { { name = "Default", values = { 1.0, 0.0, 0.0 } }, { name = "Vocal", values = { 0.7, 0.2, 0.0 } } },
   },
   ReaEQ = {
     { name = "Gain", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
@@ -377,7 +378,8 @@ fake = {
     if not plugin then return -1 end
     local params = {}
     for _, spec in ipairs(plugin) do params[#params + 1] = { spec = spec, value = spec.default or 0 } end
-    table.insert(track.fx, { name = name, enabled = true, params = params, named = {} })
+    table.insert(track.fx, { name = name, enabled = true, params = params, named = {}, presets = plugin.presets or {},
+      preset = -1 })
     return #track.fx - 1
   end,
   TrackFX_GetCount = function(track) return #track.fx end,
@@ -402,9 +404,44 @@ fake = {
     if index > fx then index = index - 1 end
     table.insert(destination.fx, index + 1, moved)
   end,
+  -- Presets: the plugin's own list; applying one sets its parameter values.
+  TrackFX_GetPresetIndex = function(track, fx)
+    local f = fx_at(track, fx)
+    return f.preset or -1, #(f.presets or {})
+  end,
+  TrackFX_GetPreset = function(track, fx)
+    local f = fx_at(track, fx)
+    local preset = (f.presets or {})[(f.preset or -1) + 1]
+    if not preset then return false, "" end
+    for i, value in ipairs(preset.values) do
+      if math.abs(f.params[i].value - value) > 1e-9 then return false, preset.name end
+    end
+    return true, preset.name
+  end,
+  TrackFX_SetPresetByIndex = function(track, fx, index)
+    local f = fx_at(track, fx)
+    local preset = (f.presets or {})[index + 1]
+    if not preset then return false end
+    for i, value in ipairs(preset.values) do f.params[i].value = value end
+    f.preset = index
+    return true
+  end,
+  TrackFX_SetPreset = function(track, fx, name)
+    local f = fx_at(track, fx)
+    for i, preset in ipairs(f.presets or {}) do
+      if preset.name == name then return fake.TrackFX_SetPresetByIndex(track, fx, i - 1) end
+    end
+    return false
+  end,
   TrackFX_GetNamedConfigParm = function(track, fx, key)
     local f = fx_at(track, fx)
     if not f then return false, "" end
+    -- The plugin state as a chunk: every parameter value and the preset index.
+    if key == "vst_chunk" then
+      local values = {}
+      for _, p in ipairs(f.params) do values[#values + 1] = string.format("%.17g", p.value) end
+      return true, table.concat(values, ",") .. ";" .. tostring(f.preset or -1)
+    end
     if key == "container_count" then
       if not f.children then return false, "" end
       return true, tostring(#f.children)
@@ -426,6 +463,13 @@ fake = {
   TrackFX_SetNamedConfigParm = function(track, fx, key, value)
     local f = fx_at(track, fx)
     if not f then return false end
+    if key == "vst_chunk" then
+      local values, preset = value:match("^(.*);(%-?%d+)$")
+      local i = 0
+      for v in values:gmatch("[^,]+") do i = i + 1; f.params[i].value = tonumber(v) end
+      f.preset = tonumber(preset)
+      return true
+    end
     f.named[key] = value
     return true
   end,

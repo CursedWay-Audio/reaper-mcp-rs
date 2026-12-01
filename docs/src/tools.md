@@ -90,8 +90,8 @@ guitar amp sound"; a whole group with its tracks, routing and FX is a track temp
 
 ## FX and parameters
 
-`list_fx`, `add_fx`, `remove_fx`, `move_fx`, `set_fx_enabled`, presets with `list_fx_presets` and
-`set_fx_preset`, and pin mappings with `get_fx_pins` and `set_fx_pins`.
+`list_fx`, `add_fx`, `remove_fx`, `move_fx`, `set_fx_enabled`, presets with `list_fx_presets` (names
+every preset and leaves the plugin as it was) and `set_fx_preset`, and pin mappings with `get_fx_pins` and `set_fx_pins`.
 
 Parameters: `list_fx_params`, `set_fx_param` and `set_fx_params` (several in one undo step). A
 parameter is found by index, exact name or a case-insensitive part of the name, and set by

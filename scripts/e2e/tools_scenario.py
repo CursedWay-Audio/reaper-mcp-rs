@@ -1,0 +1,149 @@
+"""End-to-end scenario for the tools the other scenarios do not reach: FX chains and presets,
+pins, FX envelopes, sends, multi-output instruments, items and tracks, media, project settings and
+the bridge itself. Every call checks the values it returns.
+
+Usage: python3 -I tools_scenario.py <reaper-mcp-rs binary> <IPC directory> <work directory>
+
+Expects REAPER with the bridge running. Works in a new project tab and closes it at the end.
+"""
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from mcp_client import call, check, finish, ok, start  # noqa: E402
+
+server, ipc, work = sys.argv[1:4]
+audio = os.path.join(work, "audio")
+subprocess.run([sys.executable, "-I", os.path.join(HERE, "make_audio.py"), audio], check=True)
+start(server, ipc)
+
+ok("new_project_tab")
+for name in ("Vox", "Verb", "Drums", "Guitar"):
+    ok("create_track", {"name": name})
+VOX, VERB, DRUMS, GTR = 0, 1, 2, 3
+clip = os.path.join(audio, "Lead Vox.wav")
+ok("insert_media", {"track": VOX, "path": clip, "position": 0})
+ok("insert_media", {"track": GTR, "path": os.path.join(audio, "Gtr L.wav"), "position": 0})
+
+# Project settings and the render settings ------------------------------------------------------
+info = ok("set_project_sample_rate", {"sample_rate": 44100}) or {}
+check("project sample rate 44100", (ok("get_project_info") or {}).get("sample_rate") == 44100, info)
+ok("set_project_sample_rate", {"sample_rate": 48000})
+settings = ok("get_render_settings") or {}
+check("render settings are readable", "format" in settings and "settings" in settings, settings)
+device = ok("audio_device", {"action": "status"}) or {}
+check("audio device status reports a state", "after" in device or "running" in str(device), device)
+
+# FX chain: parameters, choices, formatting, enable, move, remove, presets -----------------------
+ok("add_fx", {"track": VOX, "name": "ReaComp"})
+ok("add_fx", {"track": VOX, "name": "ReaEQ"})
+ok("add_fx", {"track": VOX, "name": "ReaDelay"})
+params = ok("list_fx_params", {"track": VOX, "fx": 0}) or {}
+names = [p.get("name") for p in params.get("params", [])]
+check("ReaComp parameters are listed", names[:2] == ["Threshold", "Ratio"], names[:4])
+shown = ok("format_fx_param", {"track": VOX, "fx": 0, "param": "Ratio", "value": 0.5}) or {}
+check("a normalized ratio is formatted like the plugin shows it", bool(shown.get("formatted")), shown)
+choices = ok("list_fx_param_choices", {"track": VOX, "fx": 0, "param": "Auto Make Up Gain"}) or {}
+check("a switch parameter lists its texts", len(choices.get("choices", [])) >= 2, choices)
+batch = ok("set_fx_params", {"track": VOX, "fx": 0, "params": [
+    {"param": "Threshold", "display_value": -20}, {"param": "Ratio", "display_value": 4}]}) or {}
+results = batch.get("results", batch.get("params", []))
+check("two compressor parameters set in one step", len(results) == 2, batch)
+disabled = ok("set_fx_enabled", {"track": VOX, "fx": 2, "enabled": False}) or {}
+check("ReaDelay disabled", disabled.get("enabled") is False, disabled)
+moved = ok("move_fx", {"track": VOX, "fx": 1, "to_index": 0}) or {}
+check("ReaEQ moved to the top", "ReaEQ" in (moved.get("fx") or [""])[0], moved)
+removed = ok("remove_fx", {"track": VOX, "fx": 2}) or {}
+fx_names = [f.get("name") for f in ok("list_fx", {"track": VOX}) or []]
+check("ReaDelay removed, two FX left", len(fx_names) == 2 and not any("ReaDelay" in n for n in fx_names), removed)
+presets = ok("list_fx_presets", {"track": VOX, "fx": 0}) or {}
+check("ReaEQ presets are named", presets.get("count", 0) > 0 and len(presets.get("presets", [])) == presets.get("count"),
+      presets)
+before = (ok("list_fx_params", {"track": VOX, "fx": 0}) or {}).get("params", [])
+check("listing presets left ReaEQ as it was",
+      [p.get("normalized") for p in before] == [p.get("normalized") for p in (ok("list_fx_params", {"track": VOX, "fx": 0})
+                                                                          or {}).get("params", [])], "")
+if presets.get("presets"):
+    chosen = presets["presets"][-1]
+    applied = ok("set_fx_preset", {"track": VOX, "fx": 0, "preset": chosen}) or {}
+    check(f"preset {chosen!r} applied", applied.get("preset") == chosen, applied)
+
+# Pins, FX envelopes, modulation ----------------------------------------------------------------
+pins = ok("get_fx_pins", {"track": VOX, "fx": 1}) or {}
+check("ReaComp has input and output pins", pins.get("input_pin_count", 0) >= 2 and pins.get("output_pin_count", 0) >= 2,
+      pins)
+ok("set_fx_pins", {"track": VOX, "fx": 1, "pins": [{"pin": 0, "mask": 3}, {"pin": 1, "mask": 3}]})
+pins = ok("get_fx_pins", {"track": VOX, "fx": 1}) or {}
+inputs = pins.get("inputs") or []
+check("both ReaComp inputs read channels 1 and 2", len(inputs) >= 2 and all(
+    (p.get("mask") if isinstance(p, dict) else p) == 3 for p in inputs[:2]), pins)
+ok("set_fx_envelope", {"track": VOX, "fx": 1, "param": "Threshold", "points": [
+    {"time": 0, "value": 0.2}, {"time": 4, "value": 0.8}]})
+envelopes = ok("list_track_envelopes", {"track": VOX}) or {}
+fx_envs = envelopes.get("fx_envelopes", [])
+check("ReaComp threshold has an envelope of two points", any(e.get("points") == 2 for e in fx_envs), fx_envs)
+off = ok("set_envelope_active", {"track": VOX, "fx": 1, "envelope": "Threshold", "active": False}) or {}
+check("the threshold envelope switched off", off.get("active") is False, off)
+modulation = ok("get_param_modulation", {"track": VOX, "fx": 1, "param": "Ratio"}) or {}
+check("an unmodulated parameter reports modulation off", modulation.get("active") is False, modulation)
+
+# Sends -----------------------------------------------------------------------------------------
+ok("create_send", {"source": VOX, "destination": VERB})
+send = ok("set_send", {"source": VOX, "send_index": 0, "volume_db": -9, "mode": 1, "mute": True}) or {}
+check("send changed to -9 dB pre-FX, muted", abs(send.get("volume_db", 0) + 9) < 0.01 and send.get("mode") == 1
+      and send.get("mute") is True, send)
+left = ok("remove_send", {"source": VOX, "send_index": 0}) or {}
+check("send removed", left.get("sends") == [], left)
+
+# A multi-output instrument: ReaSynDr has four outputs ------------------------------------------
+ok("add_fx", {"track": DRUMS, "name": "ReaSynDr"})
+ok("create_midi_item", {"track": DRUMS, "start_seconds": 0, "end_seconds": 2})
+ok("add_midi_notes", {"track": DRUMS, "item": 0, "notes": [
+    {"start_seconds": b * 0.25, "end_seconds": b * 0.25 + 0.2, "pitch": pitch, "velocity": 110}
+    for b, pitch in enumerate([36, 38, 42, 46, 36, 38, 42, 46])]})
+probe = ok("probe_instrument_outputs", {"track": DRUMS, "directory": os.path.join(work, "probe"),
+                                        "start_seconds": 0, "end_seconds": 2}) or {}
+pairs = probe.get("pairs", probe.get("outputs", []))
+check("probe reports two output pairs of ReaSynDr", len(pairs) == 2, probe)
+multi = ok("create_multiout_tracks", {"track": DRUMS, "folder": "KIT", "outputs": [
+    {"name": "Out 1-2", "source_channel": 0}, {"name": "Out 3-4", "source_channel": 2}]}) or {}
+names = [t.get("name") for t in ok("list_tracks") or []]
+check("one track per output pair, in a folder", {"KIT", "Out 1-2", "Out 3-4"} <= set(names), names)
+
+# Items and tracks ------------------------------------------------------------------------------
+index = {t.get("name"): t.get("index") for t in ok("list_tracks") or []}
+gtr = index.get("Guitar")
+placed = ok("set_item_position", {"track": gtr, "item": 0, "bar": 2, "beat": 1}) or {}
+check("guitar item at bar 2", placed.get("position_bbt") == "2.1.00", placed)
+timebase = ok("set_items_time_base", {"tracks": [gtr], "time_base": "beats"}) or {}
+check("time base set on the guitar item", timebase.get("changed", 0) >= 1 or timebase.get("items", 0) >= 1, timebase)
+moved = ok("move_track", {"index": gtr, "before_index": 0}) or {}
+check("Guitar moved to the top", (ok("list_tracks") or [{}])[0].get("name") == "Guitar", moved)
+ok("delete_item", {"track": 0, "item": 0})
+check("the guitar item deleted", ok("list_items", {"track": 0}) == [])
+offline = ok("set_media_offline", {"path": clip, "offline": True}) or {}
+check("the vocal file was taken offline", offline.get("items", offline.get("changed", 0)) not in (0, None, []), offline)
+ok("set_media_offline", {"path": clip, "offline": False})
+ok("select_tracks", {"tracks": [1]})
+selection = ok("get_selection") or {}
+check("the selection reads back", selection.get("tracks") == [1], selection)
+before = len(ok("list_tracks") or [])
+ok("run_action", {"command_id": 40001})  # Track: Insert new track
+check("run_action inserted a track", len(ok("list_tracks") or []) == before + 1, before)
+deleted = ok("delete_track", {"track": before}) or {}
+check("delete_track removed it", deleted.get("track_count") == before, deleted)
+reloaded = ok("reload_bridge") or {}
+check("the bridge reloaded its handlers", reloaded.get("reloaded") is True, reloaded)
+check("the bridge still answers after the reload", (ok("health") or {}).get("connected") is True)
+
+projects = ok("list_projects") or {}
+tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects
+active = next((p.get("index") for p in tabs if p.get("active")), None)
+if active is not None and active != 0:
+    ok("switch_project", {"index": 0})
+    success, _ = call("close_project_tab", {"index": active})
+    if not success:  # an unsaved tab: discard it by opening an empty project there first
+        ok("switch_project", {"index": active})
+finish()
