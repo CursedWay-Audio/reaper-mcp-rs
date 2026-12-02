@@ -6,7 +6,7 @@
 local dir = ...
 local handlers = {}
 local support = dofile(dir .. "/handlers/support.lua")
-for _, area in ipairs({ "project", "tracks", "items", "fx", "envelopes", "render", "transport", "takes", "midi", "groups", "outputs", "containers", "analysis" }) do
+for _, area in ipairs({ "project", "tracks", "items", "fx", "envelopes", "render", "transport", "takes", "midi", "groups", "outputs", "containers", "analysis", "notes" }) do
   assert(loadfile(dir .. "/handlers/" .. area .. ".lua"))(support, handlers)
 end
 

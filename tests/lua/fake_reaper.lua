@@ -83,6 +83,9 @@ FAKE_PLUGINS = {
   },
 }
 
+-- Global ExtState, by "section/key".
+local fake_ext = {}
+
 local function fake_bpm() return project.tempos[1] and project.tempos[1].bpm or 120 end
 
 -- The files the current render settings write: one per region with "all project regions" bounds,
@@ -795,7 +798,49 @@ fake = {
   -- Project info, tempo map and time conversion.
   GetProjectName = function() return "fake-project.rpp" end,
   Master_GetPlayRate = function() return project.play_rate or 1 end,
-  EnumProjects = function() return {}, "/fake/project.rpp" end,
+  EnumProjects = function() return {}, project.path or "/fake/project.rpp" end,
+  -- Opening a project only remembers its path: the fake does not parse .rpp files.
+  Main_openProject = function(path) project.path = path:gsub("^noprompt:", "") end,
+
+  -- Project notes and ExtState. Like a reopened project in REAPER, notes come back with CR LF
+  -- line ends and project ExtState keys in upper case (found in any case); an empty value removes
+  -- a key.
+  GetSetProjectNotes = function(_, set, notes)
+    if set then project.notes = notes:gsub("\r?\n", "\r\n") end
+    return project.notes or ""
+  end,
+  SetProjExtState = function(_, section, key, value)
+    key = key:upper()
+    project.ext = project.ext or {}
+    local keys = project.ext[section] or {}
+    project.ext[section] = keys
+    for i, entry in ipairs(keys) do
+      if entry.key == key then
+        if value == "" then table.remove(keys, i) else entry.value = value end
+        return 1
+      end
+    end
+    if value ~= "" then table.insert(keys, { key = key, value = value }) end
+    return 1
+  end,
+  GetProjExtState = function(_, section, key)
+    key = key:upper()
+    for _, entry in ipairs((project.ext or {})[section] or {}) do
+      if entry.key == key then return #entry.value, entry.value end
+    end
+    return 0, ""
+  end,
+  EnumProjExtState = function(_, section, index)
+    local entry = ((project.ext or {})[section] or {})[index + 1]
+    if not entry then return false, "", "" end
+    return true, entry.key, entry.value
+  end,
+  SetExtState = function(section, key, value)
+    fake_ext[section .. "/" .. key] = value
+  end,
+  GetExtState = function(section, key) return fake_ext[section .. "/" .. key] or "" end,
+  HasExtState = function(section, key) return fake_ext[section .. "/" .. key] ~= nil end,
+  DeleteExtState = function(section, key) fake_ext[section .. "/" .. key] = nil end,
   Audio_IsRunning = function() return 1 end,
   Main_SaveProject = function() project.dirty = false end,
   -- Saving a copy writes the file like REAPER does, and leaves the project's own path alone.

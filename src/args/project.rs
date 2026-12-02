@@ -199,3 +199,47 @@ pub(crate) struct GetGridArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) beat: Option<f64>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SetProjectNotesArgs {
+    /// The project notes (Project Settings / Notes); replaces them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) notes: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) author: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct GetExtStateArgs {
+    /// "project" (default): saved in the project file. "global": saved in REAPER's settings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) scope: Option<String>,
+    pub(crate) section: String,
+    /// Key to read; without it every key of the section (project scope only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) key: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SetExtStateArgs {
+    /// "project" (default): saved in the project file. "global": saved in REAPER's settings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) scope: Option<String>,
+    pub(crate) section: String,
+    pub(crate) key: String,
+    pub(crate) value: String,
+    /// Global scope: true keeps the value after REAPER restarts (default false).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) persist: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct DeleteExtStateArgs {
+    /// "project" (default) or "global".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) scope: Option<String>,
+    pub(crate) section: String,
+    pub(crate) key: String,
+}
