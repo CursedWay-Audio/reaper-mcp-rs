@@ -1,6 +1,6 @@
 # Tool reference
 
-All 128 tools with their arguments, generated from the tool definitions. To change a
+All 130 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -65,6 +65,29 @@ Analyse a rendered WAV file: integrated loudness (LUFS), loudness range, sample 
 | `end_seconds` | number | Analyse only up to this time in seconds (default: end of the file). |
 | `path` (required) | string | Absolute path of a WAV file (16, 24 or 32-bit integer, or 32-bit float). |
 | `start_seconds` | number | Analyse only from this time in seconds (default: start of the file). |
+
+## `analyze_item`
+
+Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, not track FX): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end_seconds` | number | End in seconds from the item start; default: the item end. |
+| `item` (required) | integer | Item index on the track; its active take is read, with take FX, volume and pitch. |
+| `peak_windows` | integer | Number of windows in the peak overview (default 20). |
+| `start_seconds` | number | Start in seconds from the item start; default: the item start. |
+| `track` (required) | integer |  |
+
+## `analyze_track`
+
+Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end_seconds` | number | End in project seconds; default: the end of the track's last item. |
+| `peak_windows` | integer | Number of windows in the peak overview (default 20). |
+| `start_seconds` | number | Start in project seconds; default: the project start. |
+| `track` (required) | integer |  |
 
 ## `apply_track_fx_template`
 

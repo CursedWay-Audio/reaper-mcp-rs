@@ -1,0 +1,141 @@
+//! Analysis of an item or a track without rendering: the bridge reads the audio through REAPER's
+//! audio accessors into a file of 32-bit floats in the IPC directory, the server analyses it.
+
+use anyhow::{anyhow, Context, Result};
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::audio::{self, Audio};
+use crate::bridge::{BridgeClient, LONG_TIMEOUT};
+
+/// A window quieter than this counts as silent in the peak overview.
+pub const SILENT_DBFS: f64 = -60.0;
+
+/// The peak level of one stretch of the audio, in project time.
+#[derive(Debug, Serialize)]
+pub struct Peak {
+    pub start_seconds: f64,
+    pub end_seconds: f64,
+    pub peak_dbfs: f64,
+    pub silent: bool,
+}
+
+/// Audio from little-endian 32-bit floats with the channels interleaved.
+pub fn from_f32le(bytes: &[u8], rate: u32, channels: usize) -> Audio {
+    let channels = channels.max(1);
+    let mut split = vec![Vec::with_capacity(bytes.len() / 4 / channels); channels];
+    for (i, sample) in bytes.as_chunks::<4>().0.iter().enumerate() {
+        split[i % channels].push(f32::from_le_bytes(*sample));
+    }
+    let frames = split.iter().map(Vec::len).min().unwrap_or(0);
+    split.iter_mut().for_each(|c| c.truncate(frames));
+    Audio {
+        rate,
+        channels: split,
+        integer: false,
+    }
+}
+
+/// The peak of each of `windows` equal stretches of the audio, which starts at `start` seconds.
+pub fn peaks(audio: &Audio, windows: usize, start: f64) -> Vec<Peak> {
+    let frames = audio.frames();
+    let windows = windows.clamp(1, frames.max(1));
+    let rate = f64::from(audio.rate);
+    (0..windows)
+        .map(|w| {
+            let (from, to) = (w * frames / windows, (w + 1) * frames / windows);
+            let peak = audio
+                .channels
+                .iter()
+                .flat_map(|c| &c[from..to])
+                .fold(0.0f32, |m, v| m.max(v.abs()));
+            let peak_dbfs = 20.0 * f64::from(peak).max(1e-12).log10();
+            Peak {
+                start_seconds: start + from as f64 / rate,
+                end_seconds: start + to as f64 / rate,
+                peak_dbfs,
+                silent: peak_dbfs < SILENT_DBFS,
+            }
+        })
+        .collect()
+}
+
+/// Reads the audio the arguments name (`track`, optional `item`, `start_seconds`, `end_seconds`)
+/// through the bridge and returns where it came from, its analysis and a peak overview.
+pub fn analyze(bridge: &BridgeClient, mut args: Value, peak_windows: usize) -> Result<Value> {
+    let file = bridge
+        .dir()
+        .join(format!("audio-{}.f32", uuid::Uuid::new_v4()));
+    args["file"] = json!(file.to_string_lossy());
+    let read = bridge.call("read_audio", args, LONG_TIMEOUT);
+    let bytes = std::fs::read(&file);
+    let _ = std::fs::remove_file(&file);
+    let mut read = read?;
+    let bytes = bytes.with_context(|| format!("cannot read {}", file.display()))?;
+    let number = |key: &str| {
+        read.get(key)
+            .and_then(Value::as_f64)
+            .ok_or_else(|| anyhow!("the bridge did not report {key}"))
+    };
+    let rate = number("sample_rate")? as u32;
+    let channels = number("channels")? as usize;
+    let start = number("start_seconds")?;
+    let audio = from_f32le(&bytes, rate, channels);
+    let mut result = serde_json::to_value(audio::analyze(&audio))?;
+    let fields = result
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("analysis is not an object"))?;
+    if let Some(read) = read.as_object_mut() {
+        read.remove("file");
+        read.remove("frames");
+        fields.extend(std::mem::take(read));
+    }
+    fields.insert(
+        "peaks".into(),
+        serde_json::to_value(peaks(&audio, peak_windows, start))?,
+    );
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bytes(values: &[f32]) -> Vec<u8> {
+        values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+
+    #[test]
+    fn interleaved_floats_are_split_into_channels() {
+        let audio = from_f32le(&bytes(&[0.1, -0.1, 0.2, -0.2, 0.3]), 8000, 2);
+        assert_eq!(audio.channels, vec![vec![0.1, 0.2], vec![-0.1, -0.2]]);
+        assert!(!audio.integer);
+    }
+
+    #[test]
+    fn peaks_cover_the_audio_in_equal_windows_and_mark_silence() {
+        let mut left = vec![0.0f32; 400];
+        left[300] = 0.5;
+        let audio = Audio {
+            rate: 100,
+            channels: vec![left.clone(), left],
+            integer: false,
+        };
+        let peaks = peaks(&audio, 4, 10.0);
+        assert_eq!(peaks.len(), 4);
+        assert_eq!(peaks[0].start_seconds, 10.0);
+        assert_eq!(peaks[3].end_seconds, 14.0);
+        assert!(peaks[0].silent && peaks[1].silent && peaks[2].silent);
+        assert!((peaks[3].peak_dbfs + 6.02).abs() < 0.01 && !peaks[3].silent);
+    }
+
+    #[test]
+    fn peaks_of_short_audio_use_at_most_one_window_per_frame() {
+        let audio = Audio {
+            rate: 100,
+            channels: vec![vec![0.1, 0.2]],
+            integer: false,
+        };
+        assert_eq!(peaks(&audio, 10, 0.0).len(), 2);
+    }
+}

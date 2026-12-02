@@ -226,6 +226,14 @@ files (for example a render against a reference) with the second turned to the l
 first, so the band differences describe tone and not volume. Render analysis files as `float32`
 (`render_project` and `render_stems` take a `format`) so that levels above 0 dBFS are not cut off.
 
+`analyze_item` and `analyze_track` give the same numbers without a render: the bridge reads the
+audio through REAPER's audio accessors at the project sample rate and the server analyses it. An
+item is read from its active take, with take FX, take volume and pitch, in seconds from the item
+start; a track is read in project time as its items play, before track FX, sends and the fader
+(render to hear those). Both add `peaks`, an overview of `peak_windows` (default 20) stretches in
+project time with the peak of each and `silent` below -60 dBFS, to find where something is loud or
+quiet. One call reads at most 30 minutes.
+
 ## Batches and actions
 
 `batch` runs a list of `{tool, args}` in one call and stops at the first error

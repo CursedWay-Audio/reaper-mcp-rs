@@ -650,6 +650,62 @@ fake = {
   UpdateItemInProject = function() end,
   TakeIsMIDI = function(take) return take.midi ~= nil end,
 
+  -- Audio accessors: every audio take plays a 1 kHz sine at half scale. A take's accessor reads
+  -- from the item start, a track's reads project time (its items, silence between them).
+  CreateTakeAudioAccessor = function(take) return { take = take } end,
+  CreateTrackAudioAccessor = function(track) return { track = track } end,
+  DestroyAudioAccessor = function(accessor) accessor.destroyed = true end,
+  -- Like REAPER, a track's accessor starts at its first item.
+  GetAudioAccessorStartTime = function(accessor)
+    if accessor.take then return 0 end
+    local first
+    for _, item in ipairs(accessor.track.items) do
+      first = math.min(first or math.huge, item.info.D_POSITION)
+    end
+    return first or 0
+  end,
+  GetAudioAccessorEndTime = function(accessor)
+    if accessor.take then return accessor.take.item.info.D_LENGTH end
+    local last = 0
+    for _, item in ipairs(accessor.track.items) do
+      last = math.max(last, item.info.D_POSITION + item.info.D_LENGTH)
+    end
+    return last
+  end,
+  GetAudioAccessorSamples = function(accessor, rate, channels, start, count, buffer)
+    local function playing(time)
+      if accessor.take then return time >= 0 and time < accessor.take.item.info.D_LENGTH end
+      for _, item in ipairs(accessor.track.items) do
+        local take = item.active or item.takes[1]
+        if take and not take.midi and time >= item.info.D_POSITION
+          and time < item.info.D_POSITION + item.info.D_LENGTH then return true end
+      end
+      return false
+    end
+    for frame = 0, count - 1 do
+      local time = start + frame / rate
+      local value = playing(time) and 0.5 * math.sin(2 * math.pi * 1000 * time) or 0
+      for channel = 1, channels do buffer[frame * channels + channel] = value end
+    end
+    return 1
+  end,
+  -- reaper.array: a fixed-size buffer of numbers, indexed from 1.
+  new_array = function(size)
+    local values = {}
+    for i = 1, size do values[i] = 0 end
+    local array = setmetatable({}, {
+      __index = function(_, key) return values[key] end,
+      __newindex = function(_, key, value) values[key] = value end,
+      __len = function() return size end,
+    })
+    rawset(array, "clear", function(value) for i = 1, size do values[i] = value or 0 end end)
+    rawset(array, "table", function(offset, count)
+      offset, count = offset or 1, count or size - (offset or 1) + 1
+      return table.move(values, offset, offset + count - 1, 1, {})
+    end)
+    return array
+  end,
+
   -- MIDI: 960 ticks per quarter note at the constant project tempo.
   CreateNewMIDIItemInProj = function(track, start, stop)
     local item = fake.AddMediaItemToTrack(track)
