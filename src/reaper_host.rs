@@ -1,4 +1,5 @@
-//! Windows helpers that must remain available when REAPER's Lua main thread is stuck.
+//! Helpers that work outside REAPER, so they stay available when REAPER's Lua main thread is
+//! stuck: window inspection and closing (Windows), and closing REAPER's blocking windows.
 
 use anyhow::{anyhow, Result};
 use serde_json::Value;
@@ -89,14 +90,11 @@ ConvertTo-Json -InputObject ([pscustomobject]@{processes=$procs}) -Depth 8 -Comp
     powershell(SCRIPT)
 }
 
-/// Post WM_CLOSE only to owned REAPER dialogs whose title starts exactly with
-/// `title_prefix`. The result records posted messages, not closure.
+/// Posts WM_CLOSE to visible, owned REAPER dialogs (#32770) whose title starts with
+/// `REAPER_MCP_TITLE_PREFIX`, or equals one of the `|`-separated `REAPER_MCP_TITLES`.
+/// The result records posted messages, not closure.
 #[cfg(windows)]
-pub fn close_reaper_fx_windows(title_prefix: &str) -> Result<Value> {
-    if title_prefix.trim().is_empty() {
-        return Err(anyhow!("title_prefix must not be empty"));
-    }
-    const SCRIPT: &str = r#"
+const CLOSE_DIALOGS_SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type -TypeDefinition @'
@@ -117,6 +115,7 @@ public static class ReaperFxWindowCloser {
 }
 '@
 $prefix = $env:REAPER_MCP_TITLE_PREFIX
+$exact = @(($env:REAPER_MCP_TITLES -split '\|') | Where-Object { $_ -ne '' })
 $posted = [System.Collections.Generic.List[object]]::new()
 $reaperProcesses = @(Get-Process -Name reaper -ErrorAction SilentlyContinue)
 foreach ($process in $reaperProcesses) {
@@ -126,7 +125,7 @@ foreach ($process in $reaperProcesses) {
     $class = [ReaperFxWindowCloser]::Class($hwnd)
     $title = [ReaperFxWindowCloser]::Text($hwnd)
     $owner = [ReaperFxWindowCloser]::GetWindow($hwnd,4)
-    if ([ReaperFxWindowCloser]::IsWindowVisible($hwnd) -and $windowProcessId -eq $processId -and $owner -ne [IntPtr]::Zero -and $class -eq '#32770' -and $title.StartsWith($prefix,[StringComparison]::Ordinal)) {
+    if ([ReaperFxWindowCloser]::IsWindowVisible($hwnd) -and $windowProcessId -eq $processId -and $owner -ne [IntPtr]::Zero -and $class -eq '#32770' -and (($exact.Count -gt 0 -and $exact -contains $title) -or ($exact.Count -eq 0 -and $title.StartsWith($prefix,[StringComparison]::Ordinal)))) {
       $ok = [ReaperFxWindowCloser]::PostMessage($hwnd,0x0010,[IntPtr]::Zero,[IntPtr]::Zero)
       $posted.Add([pscustomobject]@{handle=('0x{0:X}' -f $hwnd.ToInt64());pid=$processId;title=$title;post_succeeded=$ok})
     }
@@ -136,7 +135,21 @@ foreach ($process in $reaperProcesses) {
 }
 ConvertTo-Json -InputObject ([pscustomobject]@{target_title_prefix=$prefix;target_window_class='#32770';post_message='WM_CLOSE';posted_count=$posted.Count;posted_windows=@($posted.ToArray());closed_verified=$false}) -Depth 5 -Compress
 "#;
-    powershell_with_env(SCRIPT, &[("REAPER_MCP_TITLE_PREFIX", title_prefix)])
+
+/// Post WM_CLOSE only to owned REAPER dialogs whose title starts exactly with
+/// `title_prefix`. The result records posted messages, not closure.
+#[cfg(windows)]
+pub fn close_reaper_fx_windows(title_prefix: &str) -> Result<Value> {
+    if title_prefix.trim().is_empty() {
+        return Err(anyhow!("title_prefix must not be empty"));
+    }
+    powershell_with_env(
+        CLOSE_DIALOGS_SCRIPT,
+        &[
+            ("REAPER_MCP_TITLE_PREFIX", title_prefix),
+            ("REAPER_MCP_TITLES", ""),
+        ],
+    )
 }
 
 #[cfg(not(windows))]
@@ -189,4 +202,91 @@ pub fn restart_bridge() -> Result<Value> {
     Err(anyhow!(
         "Launching the REAPER bridge is available only on Windows"
     ))
+}
+
+/// Modal windows REAPER opens while loading a project, which block it until someone clicks:
+/// unknown project tokens, and a project that shows its notes on load.
+#[cfg(any(windows, target_os = "linux"))]
+pub const BLOCKING_DIALOGS: [&str; 2] = ["Project Load Warning", "Project Settings"];
+
+/// Closes REAPER's blocking windows (OK on the load warning, Cancel on project settings) and returns
+/// the titles it closed. Used when `REAPER_MCP_CLOSE_DIALOGS` is on.
+#[cfg(windows)]
+pub fn close_blocking_dialogs() -> Vec<String> {
+    let titles = BLOCKING_DIALOGS.join("|");
+    let Ok(result) = powershell_with_env(
+        CLOSE_DIALOGS_SCRIPT,
+        &[
+            ("REAPER_MCP_TITLE_PREFIX", ""),
+            ("REAPER_MCP_TITLES", &titles),
+        ],
+    ) else {
+        return Vec::new();
+    };
+    result["posted_windows"]
+        .as_array()
+        .map(|windows| {
+            windows
+                .iter()
+                .filter(|w| w["post_succeeded"] == true)
+                .filter_map(|w| w["title"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// On Linux (X11) the windows are clicked with xdotool, when it is installed: there is no
+/// window message that answers these dialogs. The button positions are measured from the window's
+/// bottom right corner, as REAPER lays them out.
+#[cfg(target_os = "linux")]
+pub fn close_blocking_dialogs() -> Vec<String> {
+    use std::process::Command;
+    let xdotool = |args: &[&str]| {
+        Command::new("xdotool")
+            .args(args)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let mut closed = Vec::new();
+    for title in BLOCKING_DIALOGS {
+        // OK on the load warning, Cancel on project settings, from the bottom right corner.
+        let (from_right, from_bottom) = if title == "Project Load Warning" {
+            (52, 23)
+        } else {
+            (292, 20)
+        };
+        let pattern = format!("^{title}$");
+        let Some(windows) = xdotool(&["search", "--name", &pattern]) else {
+            continue;
+        };
+        for window in windows.split_whitespace() {
+            let Some(geometry) = xdotool(&["getwindowgeometry", "--shell", window]) else {
+                continue;
+            };
+            let value = |key: &str| {
+                geometry
+                    .lines()
+                    .find_map(|line| line.strip_prefix(key))
+                    .and_then(|v| v.trim().parse::<i64>().ok())
+            };
+            let (Some(width), Some(height)) = (value("WIDTH="), value("HEIGHT=")) else {
+                continue;
+            };
+            let (x, y) = (
+                (width - from_right).to_string(),
+                (height - from_bottom).to_string(),
+            );
+            if xdotool(&["mousemove", "--window", window, &x, &y, "click", "1"]).is_some() {
+                closed.push(title.to_string());
+            }
+        }
+    }
+    closed
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn close_blocking_dialogs() -> Vec<String> {
+    Vec::new()
 }

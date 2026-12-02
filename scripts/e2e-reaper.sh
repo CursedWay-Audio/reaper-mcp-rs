@@ -67,27 +67,6 @@ mkdir -p "$work/ipc" "$work/out"
   ./reaper -nosplash -new >"$work/reaper.log" 2>&1) &
 reaper_pid=$!
 
-# Some projects make REAPER open a modal window on load that blocks it (the server then reports a
-# stopped heartbeat): "Project Load Warning" for unknown project tokens, and "Project Settings"
-# when a project shows its notes on load. Click OK or Cancel so the scenarios can go on.
-close_dialog() {
-  local title="$1" dx="$2" dy="$3" window WIDTH HEIGHT
-  for window in $(DISPLAY=":$display" xdotool search --name "^$title\$" 2>/dev/null); do
-    eval "$(DISPLAY=":$display" xdotool getwindowgeometry --shell "$window")"
-    DISPLAY=":$display" xdotool mousemove --window "$window" $((WIDTH - dx)) $((HEIGHT - dy)) click 1
-    echo "closed a $title window" >&2
-  done
-}
-if command -v xdotool >/dev/null; then
-  (
-    while kill -0 "$reaper_pid" 2>/dev/null; do
-      close_dialog "Project Load Warning" 52 23
-      close_dialog "Project Settings" 292 20
-      sleep 2
-    done
-  ) &
-fi
-
 for _ in $(seq 60); do
   [[ -f "$work/ipc/heartbeat" ]] && break
   sleep 1
@@ -124,7 +103,9 @@ second_pid=""
 if [[ "$samples" == true ]]; then
   echo "== Cockos sample projects"
   mkdir -p "$work/samples"
-  python3 -I "$repo_root/scripts/e2e/samples_scenario.py" "$server" "$work/ipc" "$work/samples" \
+  # Some of these projects open a blocking window on load; the server closes it with xdotool on
+  # the display REAPER runs on.
+  DISPLAY=":$display" REAPER_MCP_CLOSE_DIALOGS=1 python3 -I "$repo_root/scripts/e2e/samples_scenario.py" "$server" "$work/ipc" "$work/samples" \
     "${XDG_CACHE_HOME:-$HOME/.cache}/reaper-mcp-e2e/samples" || status=1
 fi
 exit "$status"

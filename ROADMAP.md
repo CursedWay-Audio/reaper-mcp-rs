@@ -42,7 +42,7 @@ the platforms that have never run end to end.
 - [x] Every tool runs against a real REAPER, and CI fails when a tool is not covered ([#49](https://github.com/ansromanov/reaper-mcp-rs/issues/49)).
 - The end-to-end scenarios on Windows, the main platform: the Windows-only tools and the PowerShell installers
   ([#48](https://github.com/ansromanov/reaper-mcp-rs/issues/48)).
-- Opening some projects blocks REAPER with a modal window ([#37](https://github.com/ansromanov/reaper-mcp-rs/issues/37)).
+- [x] Opening some projects blocks REAPER with a modal window: the server can close it ([#37](https://github.com/ansromanov/reaper-mcp-rs/issues/37)).
 - A project built from real multitrack stems, downloaded by hand ([#50](https://github.com/ansromanov/reaper-mcp-rs/issues/50)).
 - [x] Several MCP clients per IPC directory and several REAPER instances ([#51](https://github.com/ansromanov/reaper-mcp-rs/issues/51)).
 

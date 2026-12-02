@@ -108,8 +108,9 @@ an empty project on its own virtual X display (Xvnc or Xvfb) and runs the scenar
   their authors and never stored in this repository.
 
 Some projects make REAPER open a modal window while loading ("Project Load Warning" for unknown
-project tokens, "Project Settings" for a project that shows its notes on load). It blocks REAPER, so
-the script closes such windows with `xdotool` when it is installed. Each check prints one line, and
+project tokens, "Project Settings" for a project that shows its notes on load). The samples scenario
+runs the server with `REAPER_MCP_CLOSE_DIALOGS=1` and checks that it closed them, so `--samples`
+needs `xdotool`. Each check prints one line, and
 the run fails when a value is wrong. It uses only REAPER's bundled plugins and works in evaluation
 mode. Run it before a release and after changing a handler; extend a scenario when a tool changes.
 

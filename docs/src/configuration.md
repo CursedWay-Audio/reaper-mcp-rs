@@ -5,6 +5,7 @@
 | Variable | Read by | Meaning |
 |---|---|---|
 | `REAPER_MCP_DIR` | server and bridge | IPC directory. Default: `<REAPER resource directory>/reaper-mcp-bridge`. Set the same value for both. |
+| `REAPER_MCP_CLOSE_DIALOGS` | server | `1` lets the server close REAPER's blocking windows while it waits (see below). Off by default. |
 
 The default REAPER resource directory is `~/.config/REAPER` on Linux, `%APPDATA%\REAPER` on
 Windows and `~/Library/Application Support/REAPER` on macOS. The installers also read the
@@ -53,3 +54,21 @@ REAPER_MCP_DIR=/tmp/reaper-b reaper -newinst &
 and in the MCP client configuration `"env": {"REAPER_MCP_DIR": "/tmp/reaper-a"}` for one server,
 `/tmp/reaper-b` for the other. Two instances must not share an IPC directory: the bridge started
 later takes over and the earlier one stops answering.
+
+## Blocking windows
+
+Some projects make REAPER open a modal window while loading: "Project Load Warning" for project
+elements this REAPER does not know (old projects, or projects from a newer REAPER), and "Project
+Settings" for a project that shows its notes on load. Until someone clicks it, REAPER and the bridge
+stop, and the command times out with "REAPER stopped responding".
+
+With `REAPER_MCP_CLOSE_DIALOGS=1` in the server's environment, the server closes these two windows
+itself when a command finds the bridge stopped for more than 5 seconds: OK on the load warning,
+Cancel on project settings. No other window is touched, and the result of the command lists what was
+closed in `closed_dialogs`.
+
+| Platform | How |
+|---|---|
+| Windows | posts `WM_CLOSE` to REAPER's owned dialogs with exactly these titles |
+| Linux (X11) | clicks the button with `xdotool`, which must be installed; the server must see REAPER's display (`DISPLAY`) |
+| macOS | not supported: close the window in REAPER |
