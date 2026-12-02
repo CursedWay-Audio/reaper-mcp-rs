@@ -215,6 +215,33 @@ if len(children) == 2:
     check("EQ gain linked to the compressor", link.get("link", {}).get("active") is True
           and link.get("link", {}).get("source_param") == 0, link)
 
+# Nested containers (#55): Inner inside Parallel, ReaComp moved into it, used there and moved out.
+def short(node):
+    return node.get("name", "").split(":")[-1].strip()
+
+
+inner = ok("create_fx_container", {"track": 1, "name": "Inner", "container": 0}) or {}
+check("a container created inside Parallel", inner.get("is_container") is True and short(inner) == "Inner", inner)
+parallel = ((ok("list_fx_tree", {"track": 1}) or {}).get("fx") or [{}])[0]
+level = parallel.get("children", [])
+check("Parallel holds ReaEQ, ReaComp and Inner", [short(c) for c in level] == ["ReaEQ (Cockos)", "ReaComp (Cockos)",
+                                                                                "Inner"], parallel)
+if len(level) == 3:
+    tree = ok("move_fx_to_container", {"track": 1, "fx": level[1]["address"], "container": level[2]["address"]}) or {}
+    level = ((tree.get("fx") or [{}])[0]).get("children", [])
+    deep = level[1].get("children", []) if len(level) == 2 else []
+    check("ReaComp moved two levels down, into Inner", [short(c) for c in level] == ["ReaEQ (Cockos)", "Inner"]
+          and [short(c) for c in deep] == ["ReaComp (Cockos)"], tree)
+    if deep:
+        threshold = ok("set_fx_param", {"track": 1, "fx": deep[0]["address"], "param": "Threshold",
+                                        "display_value": -20}) or {}
+        check("a parameter two levels down set by display value", "-20" in str(threshold.get("formatted")), threshold)
+        tree = ok("move_fx_out_of_container", {"track": 1, "fx": deep[0]["address"], "position": 0}) or {}
+        top = tree.get("fx", [])
+        check("ReaComp moved out to the top of the chain", [short(c) for c in top] == ["ReaComp (Cockos)", "Parallel"]
+              and [short(c) for c in top[1].get("children", [])] == ["ReaEQ (Cockos)", "Inner"]
+              and top[1]["children"][1].get("children") == [], tree)
+
 # Transport, cursor, ranges and undo (#16).
 state = ok("get_transport") or {}
 check("transport is stopped", state.get("state") == "stopped", state.get("state"))

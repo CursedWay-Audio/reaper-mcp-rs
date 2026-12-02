@@ -1,6 +1,6 @@
 # Tool reference
 
-All 135 tools with their arguments, generated from the tool definitions. To change a
+All 136 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -148,10 +148,11 @@ Frequency and level comparison of two WAV files, for example your render against
 
 ## `create_fx_container`
 
-Add an empty FX container at the end of a track's FX chain (REAPER 7+). Returns it with its address.
+Add an empty FX container (REAPER 7+) at the end of a track's FX chain, or with `container` at the end of another container at any depth. Returns it with its address.
 
 | Argument | Type | Description |
 |---|---|---|
+| `container` | integer | Container to create it in (top-level index or address from list_fx_tree); default: the top level of the chain. |
 | `name` | string | Name shown for the container. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
@@ -685,14 +686,24 @@ Move an FX to another position in the same chain; to_index is its final index.
 | `to_index` (required) | integer | Final zero-based FX index in the chain. |
 | `track` (required) | integer |  |
 
-## `move_fx_to_container`
+## `move_fx_out_of_container`
 
-Move a top-level FX into a top-level container, at a position inside it (default: the end). Returns the FX tree.
+Move an FX from inside a container (its address from list_fx_tree) to the top level of the track's chain, at a position (default: the end). Returns the FX tree.
 
 | Argument | Type | Description |
 |---|---|---|
-| `container` (required) | integer | Top-level index of the container. |
-| `fx` (required) | integer | Top-level index of the FX to move. |
+| `fx` (required) | integer | Address of the FX inside a container, from list_fx_tree. |
+| `position` | integer | Top-level position to put it at, from 0 (default: the end of the chain). |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `move_fx_to_container`
+
+Move an FX (top-level index or address from list_fx_tree) into a container at any depth, at a position inside it (default: the end). Moving a container into itself or into a container inside it is refused. Addresses inside containers change after a move: use the returned FX tree.
+
+| Argument | Type | Description |
+|---|---|---|
+| `container` (required) | integer | Container: top-level index or address from list_fx_tree, at any depth. |
+| `fx` (required) | integer | FX to move: top-level index or address from list_fx_tree. |
 | `position` | integer | Position inside the container, from 0 (default: the end). |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 

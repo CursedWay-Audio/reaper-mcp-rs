@@ -15,7 +15,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Add an empty FX container at the end of a track's FX chain (REAPER 7+). Returns it with its address."
+        description = "Add an empty FX container (REAPER 7+) at the end of a track's FX chain, or with `container` at the end of another container at any depth. Returns it with its address."
     )]
     async fn create_fx_container(
         &self,
@@ -25,13 +25,23 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Move a top-level FX into a top-level container, at a position inside it (default: the end). Returns the FX tree."
+        description = "Move an FX (top-level index or address from list_fx_tree) into a container at any depth, at a position inside it (default: the end). Moving a container into itself or into a container inside it is refused. Addresses inside containers change after a move: use the returned FX tree."
     )]
     async fn move_fx_to_container(
         &self,
         Parameters(args): Parameters<MoveFxToContainerArgs>,
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "move_fx_to_container", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Move an FX from inside a container (its address from list_fx_tree) to the top level of the track's chain, at a position (default: the end). Returns the FX tree."
+    )]
+    async fn move_fx_out_of_container(
+        &self,
+        Parameters(args): Parameters<MoveFxOutOfContainerArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "move_fx_out_of_container", to_args(&args)).await
     }
 
     #[tool(

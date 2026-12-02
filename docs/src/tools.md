@@ -110,9 +110,12 @@ normalized value, by the number the plugin displays (`display_value`, solved by 
 its displayed text (`display_text`, for switches and choices). `list_fx_param_choices` lists the
 texts a switch can show, and `format_fx_param` shows how the plugin would display a value.
 
-FX containers (REAPER 7): `create_fx_container` adds one, `move_fx_to_container` moves a top-level
-FX into a top-level container at a position, and `list_fx_tree` shows the chain as a tree with an
-address for every FX. An address inside a container works as `fx` in the other FX tools.
+FX containers (REAPER 7): `create_fx_container` adds one at the end of the chain, or with
+`container` inside another container. `move_fx_to_container` moves an FX into a container at any
+depth at a position, and `move_fx_out_of_container` moves one back to the top level. `list_fx_tree`
+shows the chain as a tree with an address for every FX. An address inside a container works as `fx`
+in the other FX tools. Addresses inside containers depend on the FX counts of the chains above, so
+they change when FX are added, removed or moved: take them from the tree the move tools return.
 
 Modulation: `set_param_modulation` drives a parameter from an LFO (shape, speed, strength, phase,
 tempo sync) and/or an audio control signal (an envelope follower with attack, release and a dB

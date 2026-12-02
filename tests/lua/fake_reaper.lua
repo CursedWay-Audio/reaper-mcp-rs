@@ -56,12 +56,46 @@ local function track_envelopes(track)
   return all
 end
 
--- An FX by REAPER address: a top-level index, or 0x2000000 + (1-based item) * (count + 1) + (1-based container).
+-- REAPER's FX addresses: a top-level index, or inside containers 0x2000000 + i1 + (n1 + 1) * (i2 +
+-- (n2 + 1) * (i3 + ...)), with 1-based positions i1, i2, ... from the top level down and n1, n2, ...
+-- the FX counts of the chains they are in. The path is the list of 1-based positions. The deepest
+-- position may be one past the end (a place to insert at).
+local function fx_path(track, address)
+  if address < 0x2000000 then return { address + 1 } end
+  local rest, list, path = address - 0x2000000, track.fx, {}
+  while rest > 0 do
+    local size = #list + 1
+    local i = rest % size
+    rest = rest // size
+    if i == 0 then i, rest = size, rest - 1 end
+    path[#path + 1] = i
+    local node = list[i]
+    list = node and node.children or {}
+  end
+  return path
+end
+
+local function fx_address(track, path)
+  if #path == 1 then return path[1] - 1 end
+  local address, scale, list = 0, 1, track.fx
+  for _, i in ipairs(path) do
+    address = address + i * scale
+    scale = scale * (#list + 1)
+    list = list[i] and list[i].children or {}
+  end
+  return 0x2000000 + address
+end
+
+-- The chain holding the FX at a path, and its position there.
+local function fx_parent(track, path)
+  local list = track.fx
+  for depth = 1, #path - 1 do list = list[path[depth]] and list[path[depth]].children or {} end
+  return list, path[#path]
+end
+
 local function fx_at(track, address)
-  if address < 0x2000000 then return track.fx[address + 1] end
-  local rest, size = address - 0x2000000, #track.fx + 1
-  local container = track.fx[rest % size]
-  return container and container.children and container.children[rest // size]
+  local list, i = fx_parent(track, fx_path(track, address))
+  return list[i]
 end
 
 local function index_of(track)
@@ -394,18 +428,14 @@ fake = {
   TrackFX_GetEnabled = function(track, fx) return fx_at(track, fx).enabled end,
   TrackFX_SetEnabled = function(track, fx, enabled) fx_at(track, fx).enabled = enabled end,
   TrackFX_Delete = function(track, fx) return table.remove(track.fx, fx + 1) ~= nil end,
-  -- Moves a top-level FX; a container address as the destination puts it inside that container.
+  -- Moves an FX to an address, both read before the move: a top-level index, or a place inside a
+  -- container.
   TrackFX_CopyToTrack = function(source, fx, destination, index)
-    if index >= 0x2000000 then
-      local rest, size = index - 0x2000000, #destination.fx + 1
-      local container = destination.fx[rest % size]
-      local moved = table.remove(source.fx, fx + 1)
-      table.insert(container.children, math.min(rest // size, #container.children + 1), moved)
-      return
-    end
-    local moved = table.remove(source.fx, fx + 1)
-    if index > fx then index = index - 1 end
-    table.insert(destination.fx, index + 1, moved)
+    local to_list, to = fx_parent(destination, fx_path(destination, index))
+    local from_list, from = fx_parent(source, fx_path(source, fx))
+    local moved = table.remove(from_list, from)
+    if from_list == to_list and from < to then to = to - 1 end
+    table.insert(to_list, math.min(to, #to_list + 1), moved)
   end,
   -- Presets: the plugin's own list; applying one sets its parameter values.
   TrackFX_GetPresetIndex = function(track, fx)
@@ -451,10 +481,10 @@ fake = {
     end
     local item = key:match("^container_item%.(%d+)$")
     if item then
-      local container
-      for i, candidate in ipairs(track.fx) do if candidate == f then container = i end end
       if not f.children or not f.children[tonumber(item) + 1] then return false, "" end
-      return true, tostring(0x2000000 + (tonumber(item) + 1) * (#track.fx + 1) + container)
+      local path = fx_path(track, fx)
+      path[#path + 1] = tonumber(item) + 1
+      return true, tostring(fx_address(track, path))
     end
     local value = f.named[key]
     if value == nil then
