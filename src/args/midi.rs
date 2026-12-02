@@ -184,3 +184,33 @@ pub(crate) struct QuantizeMidiArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) pitch: Option<i32>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct HumanizeMidiArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// Largest shift of a note start, earlier or later, in milliseconds (0-1000).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) timing_ms: Option<f64>,
+    /// Largest change of a note length, shorter or longer, in percent (0-99).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) length_percent: Option<f64>,
+    /// Largest change of a velocity, lower or higher (0-127); results stay within 1-127.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) velocity: Option<f64>,
+    /// Seed of the random numbers: the same seed on the same notes gives the same result. Default:
+    /// a new seed, returned in the result.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) seed: Option<u32>,
+    /// Only notes of this pitch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pitch: Option<i32>,
+    /// Only notes starting at or after this project time in seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    /// Only notes starting before this project time in seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+}

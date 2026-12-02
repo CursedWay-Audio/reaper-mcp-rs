@@ -91,6 +91,25 @@ deleted = ok("delete_midi_notes", {"track": 0, "item": 0, "pitch": 90}) or {}
 check("extra note deleted", deleted.get("deleted") == 1 and deleted.get("note_count") == 8, deleted)
 deleted = ok("delete_midi_events", {"track": 0, "item": 0, "all": True}) or {}
 check("all events deleted", deleted.get("deleted") == 5, deleted)
+# Humanize (#56): within the ranges, the same seed gives the same notes, and undo restores them.
+straight = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
+HUMANIZE = {"track": 0, "item": 0, "timing_ms": 15, "length_percent": 10, "velocity": 12, "seed": 5}
+done = ok("humanize_midi", HUMANIZE) or {}
+loose = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
+check("humanize_midi changed eight notes with seed 5", done.get("humanized") == 8 and done.get("seed") == 5, done)
+pairs = list(zip(sorted(straight, key=lambda n: n["pitch"] * 100 + n["start_seconds"]),
+                 sorted(loose, key=lambda n: n["pitch"] * 100 + n["start_seconds"])))
+check("starts moved by at most 15 ms and velocities by at most 12, some of them",
+      len(pairs) == 8 and all(abs(b["start_seconds"] - a["start_seconds"]) <= 0.0155
+                              and abs(b["velocity"] - a["velocity"]) <= 12 for a, b in pairs)
+      and any(abs(b["start_seconds"] - a["start_seconds"]) > 0.001 for a, b in pairs), pairs)
+ok("undo")
+check("undo restored the straight notes",
+      (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", []) == straight)
+ok("humanize_midi", HUMANIZE)
+check("the same seed humanized the notes the same way",
+      (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", []) == loose)
+ok("undo")
 
 ok("set_envelope_points", {"track": 1, "envelope": "Volume", "points": [
     {"time": 0, "value_db": -12}, {"time": 4, "value_db": 0},

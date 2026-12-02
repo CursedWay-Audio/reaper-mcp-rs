@@ -66,4 +66,14 @@ impl ReaperMcp {
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "quantize_midi", to_args(&args)).await
     }
+
+    #[tool(
+        description = "Humanize MIDI notes: move starts by up to timing_ms earlier or later, change lengths by up to length_percent and velocities by up to velocity, at random but seeded (the same seed on the same notes gives the same result; the seed is returned). Optionally only one pitch or notes starting in a time range. Notes never start before the item."
+    )]
+    async fn humanize_midi(
+        &self,
+        Parameters(args): Parameters<HumanizeMidiArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "humanize_midi", to_args(&args)).await
+    }
 }

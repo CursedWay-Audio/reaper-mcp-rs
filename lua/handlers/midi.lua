@@ -301,3 +301,53 @@ handlers.quantize_midi = function(args)
     return { quantized = count, grid = grid, strength = strength * 100 }
   end)
 end
+
+-- A seeded random number generator (64-bit LCG), the same in every Lua 5.4 so that a seed always
+-- gives the same result. Returns a function giving numbers from -1 to 1.
+local function random_from(seed)
+  local state = math.floor(seed)
+  return function()
+    state = state * 6364136223846793005 + 1442695040888963407
+    return ((state >> 11) / (1 << 53)) * 2 - 1
+  end
+end
+
+-- Moves note starts by up to ±timing_ms, scales lengths by up to ±length_percent and changes
+-- velocities by up to ±velocity, for notes of `pitch` starting from start_seconds to end_seconds.
+handlers.humanize_midi = function(args)
+  local take, item = midi_take(args)
+  local timing = (args.timing_ms or 0) / 1000
+  local length = (args.length_percent or 0) / 100
+  local velocity = args.velocity or 0
+  if timing == 0 and length == 0 and velocity == 0 then error("give timing_ms, length_percent or velocity", 0) end
+  if timing < 0 or timing > 1 then error("timing_ms must be from 0 to 1000", 0) end
+  if length < 0 or length >= 1 then error("length_percent must be from 0 to 99", 0) end
+  if velocity < 0 or velocity > 127 then error("velocity must be from 0 to 127", 0) end
+  local seed = args.seed and require_int(args.seed, "seed", 0) or (os.time() % 1000000)
+  local random = random_from(seed)
+  local item_start = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+  return undo("humanize MIDI", function()
+    local changed = 0
+    for i = 0, note_count(take) - 1 do
+      local _, _, _, start_ppq, end_ppq, _, pitch, vel = reaper.MIDI_GetNote(take, i)
+      local start = reaper.MIDI_GetProjTimeFromPPQPos(take, start_ppq)
+      local stop = reaper.MIDI_GetProjTimeFromPPQPos(take, end_ppq)
+      if (args.pitch == nil or args.pitch == pitch)
+        and (args.start_seconds == nil or start >= args.start_seconds)
+        and (args.end_seconds == nil or start < args.end_seconds) then
+        -- Three draws per note whatever is asked, so the same seed moves a note the same way.
+        local dt, dl, dv = random() * timing, random() * length, random() * velocity
+        local new_start = math.max(item_start, start + dt)
+        local new_stop = new_start + (stop - start) * (1 + dl)
+        local start_out = reaper.MIDI_GetPPQPosFromProjTime(take, new_start)
+        local end_out = math.max(start_out + 1, reaper.MIDI_GetPPQPosFromProjTime(take, new_stop))
+        local vel_out = math.max(1, math.min(127, math.floor(vel + dv + 0.5)))
+        reaper.MIDI_SetNote(take, i, nil, nil, start_out, end_out, nil, nil, vel_out, true)
+        changed = changed + 1
+      end
+    end
+    reaper.MIDI_Sort(take)
+    return { humanized = changed, seed = seed, timing_ms = timing * 1000, length_percent = length * 100,
+      velocity = velocity }
+  end)
+end
