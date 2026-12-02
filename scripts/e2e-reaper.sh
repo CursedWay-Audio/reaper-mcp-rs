@@ -39,8 +39,10 @@ cargo build --release --quiet --manifest-path "$repo_root/Cargo.toml"
 work="$(mktemp -d)"
 x_pid=""
 reaper_pid=""
+second_pid=""
 # shellcheck disable=SC2329 # called by the EXIT trap below
 cleanup() {
+  if [[ -n "$second_pid" ]]; then kill "$second_pid" 2>/dev/null || true; fi
   if [[ -n "$reaper_pid" ]]; then kill "$reaper_pid" 2>/dev/null || true; fi
   if [[ -n "$x_pid" ]]; then kill "$x_pid" 2>/dev/null || true; fi
   rm -rf "$work"
@@ -102,6 +104,23 @@ python3 -I "$repo_root/scripts/e2e/project_scenario.py" "$server" "$work/ipc" "$
 echo "== remaining tools scenario"
 mkdir -p "$work/tools"
 python3 -I "$repo_root/scripts/e2e/tools_scenario.py" "$server" "$work/ipc" "$work/tools" || status=1
+echo "== several instances and clients scenario"
+mkdir -p "$work/ipc-b"
+(cd "$reaper_dir" && exec env -u WAYLAND_DISPLAY DISPLAY=":$display" REAPER_MCP_DIR="$work/ipc-b" \
+  ./reaper -newinst -nosplash -new >"$work/reaper-b.log" 2>&1) &
+second_pid=$!
+for _ in $(seq 60); do
+  [[ -f "$work/ipc-b/heartbeat" ]] && break
+  sleep 1
+done
+if [[ -f "$work/ipc-b/heartbeat" ]]; then
+  python3 -I "$repo_root/scripts/e2e/multi_scenario.py" "$server" "$work/ipc" "$work/ipc-b" || status=1
+else
+  echo "FAIL the second REAPER instance did not start its bridge"
+  status=1
+fi
+kill "$second_pid" 2>/dev/null || true
+second_pid=""
 if [[ "$samples" == true ]]; then
   echo "== Cockos sample projects"
   mkdir -p "$work/samples"

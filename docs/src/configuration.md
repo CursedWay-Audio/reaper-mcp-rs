@@ -33,10 +33,23 @@ server serializes requests and removes a request that timed out.
 | Rendering | 30 to 60 minutes depending on the tool; `timeout_seconds` changes it |
 | Heartbeat | A heartbeat older than 5 seconds counts as stale. Before giving up the server waits another 5 seconds, because a long REAPER operation stalls the heartbeat. |
 
-## Limits
+## Several agents and several REAPER instances
 
-- One MCP server process per IPC directory: two clients at the same time share one request file
-  and disturb each other.
-- One REAPER instance per IPC directory.
+**Several MCP clients on one REAPER.** Each client starts its own server process; they take turns
+through a lock file (`client.lock`) in the IPC directory, so every request gets its own answer. A
+long command (a render, opening a big project) makes the others wait; waiting for the turn counts
+against a command's timeout, and a command that never gets its turn fails with "another MCP client
+is using this REAPER". The operating system releases the lock when a server process ends, also
+when it crashes.
 
-Both are on the [roadmap](roadmap.md).
+**Several REAPER instances on one machine.** Give each instance its own IPC directory and point
+each MCP server at the matching one:
+
+```sh
+REAPER_MCP_DIR=/tmp/reaper-a reaper -newinst &   # -newinst: do not hand over to the running REAPER
+REAPER_MCP_DIR=/tmp/reaper-b reaper -newinst &
+```
+
+and in the MCP client configuration `"env": {"REAPER_MCP_DIR": "/tmp/reaper-a"}` for one server,
+`/tmp/reaper-b` for the other. Two instances must not share an IPC directory: the bridge started
+later takes over and the earlier one stops answering.

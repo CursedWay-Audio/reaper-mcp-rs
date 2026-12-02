@@ -44,7 +44,7 @@ the platforms that have never run end to end.
   ([#48](https://github.com/ansromanov/reaper-mcp-rs/issues/48)).
 - Opening some projects blocks REAPER with a modal window ([#37](https://github.com/ansromanov/reaper-mcp-rs/issues/37)).
 - A project built from real multitrack stems, downloaded by hand ([#50](https://github.com/ansromanov/reaper-mcp-rs/issues/50)).
-- Several MCP clients per IPC directory and several REAPER instances ([#51](https://github.com/ansromanov/reaper-mcp-rs/issues/51)).
+- [x] Several MCP clients per IPC directory and several REAPER instances ([#51](https://github.com/ansromanov/reaper-mcp-rs/issues/51)).
 
 ## 0.4: take FX and deeper editing
 

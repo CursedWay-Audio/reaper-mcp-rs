@@ -39,10 +39,11 @@ with `overwrite: false`, or when an old file is locked, REAPER adds a number. Us
 REAPER keeps the old plugin library loaded until it restarts. `list_plugins` shows the version on
 disk.
 
-## Two agents disturb each other
+## "another MCP client is using this REAPER"
 
-One server process per IPC directory is supported. Close the other client, or give each REAPER
-instance its own `REAPER_MCP_DIR`.
+Several clients take turns on one REAPER, and another one held it for longer than this command's
+timeout, usually during a render. Retry when it is done, or give each REAPER instance its own
+`REAPER_MCP_DIR` ([Configuration](configuration.md#several-agents-and-several-reaper-instances)).
 
 ## Reporting a bug
 
