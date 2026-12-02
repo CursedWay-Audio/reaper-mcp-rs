@@ -80,7 +80,7 @@ project properties through a few generic `Get*Info_Value` / `GetSet*Info_String`
 
 | Area | Functions used | Covered | Not covered yet |
 |---|---|---|---|
-| Track FX (`TrackFX_*`) | 24 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain`, FX containers (top level), parameter modulation (LFO, audio control signal) and parameter links | nested containers, offline state, record-input FX, MIDI learn |
+| Track FX (`TrackFX_*`) | 24 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain`, FX containers at any depth, parameter modulation (LFO, audio control signal) and parameter links | offline state, record-input FX, MIDI learn |
 | Take FX (`TakeFX_*`) | 24 / 43 | the FX tools with `item`: list, add, remove, move, enable, parameters by value, display value or text, presets, pins, FX envelopes, modulation and links | FX chain files and containers on takes, take FX for a take other than the active one |
 | Tracks | 22 / 64 | list, create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, master send, channels, templates, color, record arm, record input, monitoring and record mode, automation mode, track groups, selection of tracks and items, project play rate | track visibility, layouts, track UI state |
 | Sends and receives | 5 / 15 | list, create, edit (level, pan, channels, mode, mute, phase), remove; hardware outputs the same way | the send UI functions (the `*UI*` variants for control surfaces) |

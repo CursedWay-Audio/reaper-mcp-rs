@@ -39,34 +39,109 @@ handlers.list_fx_tree = function(args)
   return { track = index, fx = fx }
 end
 
+-- The path to an FX: the 0-based position at each level from the top, with the address and FX
+-- count of every container on the way. nil when the address is not on the track.
+local function path_of(track, address)
+  local function search(nodes, count, trail)
+    for i, child in ipairs(nodes) do
+      local step = { position = i - 1, address = child, count = count }
+      trail[#trail + 1] = step
+      if child == address then return trail end
+      local inside = container_count(track, child)
+      if inside then
+        local children = {}
+        for j = 0, inside - 1 do children[#children + 1] = tonumber(named(track, child, "container_item." .. j) or "") end
+        if search(children, inside, trail) then return trail end
+      end
+      trail[#trail] = nil
+    end
+  end
+  local top, count = {}, reaper.TrackFX_GetCount(track)
+  for i = 0, count - 1 do top[#top + 1] = i end
+  return search(top, count, {})
+end
+
+-- The address of `position` inside a container, a place REAPER can move an FX to:
+-- 0x2000000 + i1 + (n1 + 1) * (i2 + (n2 + 1) * (...)) with 1-based positions i and the FX counts n
+-- of the chains they are in.
+local function address_in(track, container, position)
+  local path = path_of(track, container)
+  local address, scale = 0, 1
+  for _, step in ipairs(path) do
+    address = address + (step.position + 1) * scale
+    scale = scale * (step.count + 1)
+  end
+  return 0x2000000 + address + (position + 1) * scale
+end
+
+-- Moves an FX (a top-level index or an address) into a container at any depth, at `position`
+-- inside it (default: the end). Returns the tree.
+local function move_into(track, fx, container, position)
+  local inside = container_count(track, container)
+  if not inside then error("fx " .. container .. " is not a container", 0) end
+  if fx == container then error("an FX cannot be moved into itself", 0) end
+  for _, step in ipairs(path_of(track, container)) do
+    if step.address == fx then error("a container cannot be moved inside itself", 0) end
+  end
+  position = position and math.min(require_int(position, "position", 0), inside) or inside
+  reaper.TrackFX_CopyToTrack(track, fx, track, address_in(track, container, position), true)
+end
+
+-- The address of the FX at the given 0-based positions, from the top level down.
+local function address_at(track, positions)
+  local address = positions[1]
+  for depth = 2, #positions do
+    address = tonumber(named(track, address, "container_item." .. positions[depth]))
+  end
+  return address
+end
+
 handlers.create_fx_container = function(args)
   local track = resolve_track(args.track)
+  -- Addresses inside containers change with the top-level count, so the parent is kept by its
+  -- positions; the new container is added last at the top level, which leaves them as they are.
+  local positions
+  if args.container ~= nil then
+    local parent = resolve_fx(track, args.container, "container")
+    if not container_count(track, parent) then error("fx " .. parent .. " is not a container", 0) end
+    positions = {}
+    for _, step in ipairs(path_of(track, parent)) do positions[#positions + 1] = step.position end
+  end
   return undo("create FX container", function()
     local index = reaper.TrackFX_AddByName(track, "Container", false, -1)
     if index < 0 then error("REAPER could not create a container (REAPER 7 or later is needed)", 0) end
     if type(args.name) == "string" and args.name ~= "" then
       reaper.TrackFX_SetNamedConfigParm(track, index, "renamed_name", args.name)
     end
-    return describe_node(track, index)
+    if not positions then return describe_node(track, index) end
+    local parent = address_at(track, positions)
+    move_into(track, index, parent, container_count(track, parent))
+    parent = address_at(track, positions)
+    local count = container_count(track, parent)
+    return describe_node(track, tonumber(named(track, parent, "container_item." .. (count - 1))))
   end)
 end
 
--- Moves a top-level FX into a top-level container, at `position` inside it (default: the end).
 handlers.move_fx_to_container = function(args)
   local track = resolve_track(args.track)
-  local fx = require_int(args.fx, "fx", 0)
-  local container = require_int(args.container, "container", 0)
-  local count = reaper.TrackFX_GetCount(track)
-  if fx >= count then error("fx index is out of range", 0) end
-  if container >= count then error("container index is out of range", 0) end
-  if fx == container then error("an FX cannot be moved into itself", 0) end
-  local inside = container_count(track, container)
-  if not inside then error("fx " .. container .. " is not a container", 0) end
-  local position = args.position and require_int(args.position, "position", 0) or inside
-  if position > inside then position = inside end
+  local fx = resolve_fx(track, args.fx)
+  local container = resolve_fx(track, args.container, "container")
   return undo("move FX to container", function()
-    local destination = 0x2000000 + (position + 1) * (count + 1) + (container + 1)
-    reaper.TrackFX_CopyToTrack(track, fx, track, destination, true)
+    move_into(track, fx, container, args.position)
+    return handlers.list_fx_tree({ track = args.track })
+  end)
+end
+
+-- Moves an FX from inside a container to the top level of the chain, at `position` (default: the
+-- end). Returns the tree.
+handlers.move_fx_out_of_container = function(args)
+  local track = resolve_track(args.track)
+  local fx = resolve_fx(track, args.fx)
+  if fx < 0x2000000 then error("fx " .. fx .. " is not inside a container", 0) end
+  local count = reaper.TrackFX_GetCount(track)
+  local position = args.position and math.min(require_int(args.position, "position", 0), count) or count
+  return undo("move FX out of container", function()
+    reaper.TrackFX_CopyToTrack(track, fx, track, position, true)
     return handlers.list_fx_tree({ track = args.track })
   end)
 end

@@ -9,19 +9,34 @@ pub(crate) struct CreateFxContainerArgs {
     /// Name shown for the container.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) name: Option<String>,
+    /// Container to create it in (top-level index or address from list_fx_tree); default: the top
+    /// level of the chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) container: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct MoveFxToContainerArgs {
     /// Zero-based track index; -1 is the master track.
     pub(crate) track: i32,
-    /// Top-level index of the FX to move.
-    pub(crate) fx: i32,
-    /// Top-level index of the container.
-    pub(crate) container: i32,
+    /// FX to move: top-level index or address from list_fx_tree.
+    pub(crate) fx: u32,
+    /// Container: top-level index or address from list_fx_tree, at any depth.
+    pub(crate) container: u32,
     /// Position inside the container, from 0 (default: the end).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) position: Option<i32>,
+    pub(crate) position: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct MoveFxOutOfContainerArgs {
+    /// Zero-based track index; -1 is the master track.
+    pub(crate) track: i32,
+    /// Address of the FX inside a container, from list_fx_tree.
+    pub(crate) fx: u32,
+    /// Top-level position to put it at, from 0 (default: the end of the chain).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) position: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
