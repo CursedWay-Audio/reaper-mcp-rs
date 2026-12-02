@@ -45,7 +45,17 @@ def counts():
     used = set()
     for path in glob.glob(os.path.join(ROOT, "lua", "**", "*.lua"), recursive=True):
         with open(path) as f:
-            used |= set(re.findall(r"reaper\.([A-Za-z_0-9]+)", f.read()))
+            text = f.read()
+        used |= set(re.findall(r"reaper\.([A-Za-z_0-9]+)", text))
+        # fx_call(chain, "Name") calls TrackFX_Name or TakeFX_Name, whichever chain it gets.
+        for call in re.finditer(r"fx_call\(\w+,([^)]*)", text):
+            for name in re.findall(r'"([A-Za-z]+)"', call.group(1)):
+                if name == "CopyToTrack":  # moving within a track's chain
+                    used.add("TrackFX_CopyToTrack")
+                elif name == "CopyToTake":  # moving within a take's chain
+                    used.add("TakeFX_CopyToTake")
+                else:
+                    used |= {"TrackFX_" + name, "TakeFX_" + name}
     table = {name: [0, 0] for name, _ in AREAS}
     table[OTHER] = [0, 0]
     for function in api:

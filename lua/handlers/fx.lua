@@ -3,16 +3,16 @@
 
 local S, handlers = ...
 
-local file_exists, find_param, fx_name, require_int, resolve_fx, resolve_track, undo = S.file_exists, S.find_param, S.fx_name, S.require_int, S.resolve_fx, S.resolve_track, S.undo
+local file_exists, find_param, fx_call, fx_envelope, fx_name, require_int, resolve_chain, resolve_fx, resolve_track, undo = S.file_exists, S.find_param, S.fx_call, S.fx_envelope, S.fx_name, S.require_int, S.resolve_chain, S.resolve_fx, S.resolve_track, S.undo
 
-local function describe_param(track, fx, i)
-  local _, name = reaper.TrackFX_GetParamName(track, fx, i, "")
-  local _, formatted = reaper.TrackFX_GetFormattedParamValue(track, fx, i, "")
-  local _, minimum, maximum = reaper.TrackFX_GetParam(track, fx, i)
+local function describe_param(chain, fx, i)
+  local _, name = fx_call(chain, "GetParamName", fx, i, "")
+  local _, formatted = fx_call(chain, "GetFormattedParamValue", fx, i, "")
+  local _, minimum, maximum = fx_call(chain, "GetParam", fx, i)
   return {
     index = i,
     name = name,
-    normalized = reaper.TrackFX_GetParamNormalized(track, fx, i),
+    normalized = fx_call(chain, "GetParamNormalized", fx, i),
     formatted = formatted,
     min = minimum,
     max = maximum,
@@ -20,57 +20,63 @@ local function describe_param(track, fx, i)
 end
 
 handlers.list_fx = function(args)
-  local track = resolve_track(args.track)
+  local chain = resolve_chain(args)
   local fx = {}
-  for i = 0, reaper.TrackFX_GetCount(track) - 1 do
+  for i = 0, fx_call(chain, "GetCount") - 1 do
     fx[#fx + 1] = {
       index = i,
-      name = fx_name(track, i),
-      enabled = reaper.TrackFX_GetEnabled(track, i),
-      param_count = reaper.TrackFX_GetNumParams(track, i),
+      name = fx_name(chain, i),
+      enabled = fx_call(chain, "GetEnabled", i),
+      param_count = fx_call(chain, "GetNumParams", i),
     }
   end
   return fx
 end
 
 handlers.add_fx = function(args)
-  local track = resolve_track(args.track)
+  local chain = resolve_chain(args)
   if type(args.name) ~= "string" or args.name == "" then error("name must be a non-empty string") end
   return undo("add FX", function()
-    local index = reaper.TrackFX_AddByName(track, args.name, false, -1)
+    -- TakeFX_AddByName has no record-input-FX flag: (take, name, instantiate).
+    local index
+    if chain.take then
+      index = fx_call(chain, "AddByName", args.name, -1)
+    else
+      index = fx_call(chain, "AddByName", args.name, false, -1)
+    end
     if index < 0 then error("FX not found or could not be loaded: " .. args.name) end
-    return { index = index, name = fx_name(track, index), param_count = reaper.TrackFX_GetNumParams(track, index) }
+    return { index = index, name = fx_name(chain, index), param_count = fx_call(chain, "GetNumParams", index) }
   end)
 end
 
 handlers.remove_fx = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
   return undo("remove FX", function()
-    local name = fx_name(track, fx)
-    if not reaper.TrackFX_Delete(track, fx) then error("REAPER refused to delete the FX") end
+    local name = fx_name(chain, fx)
+    if not fx_call(chain, "Delete", fx) then error("REAPER refused to delete the FX") end
     return { removed = name }
   end)
 end
 
 handlers.set_fx_enabled = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
   if type(args.enabled) ~= "boolean" then error("enabled must be a boolean") end
   return undo("enable FX", function()
-    reaper.TrackFX_SetEnabled(track, fx, args.enabled)
-    return { index = fx, name = fx_name(track, fx), enabled = reaper.TrackFX_GetEnabled(track, fx) }
+    fx_call(chain, "SetEnabled", fx, args.enabled)
+    return { index = fx, name = fx_name(chain, fx), enabled = fx_call(chain, "GetEnabled", fx) }
   end)
 end
 
 handlers.list_fx_params = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
   local params = {}
-  for i = 0, reaper.TrackFX_GetNumParams(track, fx) - 1 do
-    params[#params + 1] = describe_param(track, fx, i)
+  for i = 0, fx_call(chain, "GetNumParams", fx) - 1 do
+    params[#params + 1] = describe_param(chain, fx, i)
   end
-  return { fx = fx_name(track, fx), params = params }
+  return { fx = fx_name(chain, fx), params = params }
 end
 
 -- Number shown by a plugin for a parameter, for example "-18.0 dB" -> -18,
@@ -101,17 +107,17 @@ local function parse_display_number(text)
   return value
 end
 
-local function format_normalized(track, fx, param, normalized)
-  local ok, text = reaper.TrackFX_FormatParamValueNormalized(track, fx, param, normalized, "")
+local function format_normalized(chain, fx, param, normalized)
+  local ok, text = fx_call(chain, "FormatParamValueNormalized", fx, param, normalized, "")
   if not ok then return nil end
   return text
 end
 
 -- Finds the normalized value whose displayed number matches `target` by
 -- bisection (assumes the display is monotonic in the normalized value).
-local function solve_display_number(track, fx, param, target)
+local function solve_display_number(chain, fx, param, target)
   local function shown(normalized)
-    local text = format_normalized(track, fx, param, normalized)
+    local text = format_normalized(chain, fx, param, normalized)
     return text and parse_display_number(text)
   end
   -- Some parameters show text at an end of the range (for example an infinite
@@ -132,8 +138,8 @@ local function solve_display_number(track, fx, param, target)
   end
   if low == nil or high == nil or low == high then
     error(string.format("parameter does not show a numeric value at its ends (low %s, high %s, texts '%s' / '%s'); use display_text or value",
-      tostring(low), tostring(high), tostring(format_normalized(track, fx, param, 0)),
-      tostring(format_normalized(track, fx, param, 1))))
+      tostring(low), tostring(high), tostring(format_normalized(chain, fx, param, 0)),
+      tostring(format_normalized(chain, fx, param, 1))))
   end
   local ascending = high > low
   local lo, hi = lo_bound, hi_bound
@@ -153,27 +159,27 @@ local function solve_display_number(track, fx, param, target)
   if achieved == nil or math.abs(achieved - target) > tolerance then
     error(string.format("display value %s is outside the parameter range (%s to %s; end texts '%s' / '%s')",
       tostring(target), tostring(low), tostring(high),
-      tostring(format_normalized(track, fx, param, lo_bound)), tostring(format_normalized(track, fx, param, hi_bound))))
+      tostring(format_normalized(chain, fx, param, lo_bound)), tostring(format_normalized(chain, fx, param, hi_bound))))
   end
   return best
 end
 
 -- Finds a normalized value whose displayed text equals `wanted`
 -- (case-insensitive), for choice and switch parameters.
-local function solve_display_text(track, fx, param, wanted)
+local function solve_display_text(chain, fx, param, wanted)
   local steps = 1000
   local matches = {}
   local wanted_lower = wanted:lower()
   for i = 0, steps do
     local normalized = i / steps
-    local text = format_normalized(track, fx, param, normalized)
+    local text = format_normalized(chain, fx, param, normalized)
     if text and text:lower() == wanted_lower then matches[#matches + 1] = normalized end
   end
   if #matches == 0 then error("no value of the parameter displays '" .. wanted .. "'") end
   return matches[math.ceil(#matches / 2)]
 end
 
-local function solve_target(track, fx, param, spec)
+local function solve_target(chain, fx, param, spec)
   local given = (spec.value ~= nil and 1 or 0) + (spec.display_value ~= nil and 1 or 0)
     + (spec.display_text ~= nil and 1 or 0)
   if given ~= 1 then error("pass exactly one of value, display_value or display_text") end
@@ -182,41 +188,41 @@ local function solve_target(track, fx, param, spec)
     return spec.value
   elseif spec.display_value ~= nil then
     if type(spec.display_value) ~= "number" then error("display_value must be a number") end
-    return solve_display_number(track, fx, param, spec.display_value)
+    return solve_display_number(chain, fx, param, spec.display_value)
   end
   if type(spec.display_text) ~= "string" then error("display_text must be a string") end
-  return solve_display_text(track, fx, param, spec.display_text)
+  return solve_display_text(chain, fx, param, spec.display_text)
 end
 
 handlers.set_fx_param = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
-  local param = find_param(track, fx, args.param)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  local param = find_param(chain, fx, args.param)
   return undo("set FX parameter", function()
-    local normalized = solve_target(track, fx, param, args)
-    if not reaper.TrackFX_SetParamNormalized(track, fx, param, normalized) then
+    local normalized = solve_target(chain, fx, param, args)
+    if not fx_call(chain, "SetParamNormalized", fx, param, normalized) then
       error("FX rejected the parameter value")
     end
-    return describe_param(track, fx, param)
+    return describe_param(chain, fx, param)
   end)
 end
 
 -- Applies many parameters of one FX in a single undo block. Failures are
 -- reported per entry and do not stop the rest.
 handlers.set_fx_params = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
   if type(args.params) ~= "table" then error("params must be a list") end
   return undo("set FX parameters", function()
     local results = {}
     for _, entry in ipairs(args.params) do
       local ok, result = pcall(function()
-        local param = find_param(track, fx, entry.param)
-        local normalized = solve_target(track, fx, param, entry)
-        if not reaper.TrackFX_SetParamNormalized(track, fx, param, normalized) then
+        local param = find_param(chain, fx, entry.param)
+        local normalized = solve_target(chain, fx, param, entry)
+        if not fx_call(chain, "SetParamNormalized", fx, param, normalized) then
           error("FX rejected the parameter value")
         end
-        return describe_param(track, fx, param)
+        return describe_param(chain, fx, param)
       end)
       if ok then
         results[#results + 1] = { ok = true, name = result.name, formatted = result.formatted }
@@ -224,78 +230,78 @@ handlers.set_fx_params = function(args)
         results[#results + 1] = { ok = false, param = entry.param, error = tostring(result) }
       end
     end
-    return { fx = fx_name(track, fx), results = results }
+    return { fx = fx_name(chain, fx), results = results }
   end)
 end
 
 handlers.set_fx_preset = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
   if type(args.preset) ~= "string" or args.preset == "" then error("preset must be a non-empty string") end
   return undo("set FX preset", function()
-    if not reaper.TrackFX_SetPreset(track, fx, args.preset) then
+    if not fx_call(chain, "SetPreset", fx, args.preset) then
       error("preset not found: " .. args.preset)
     end
-    local _, name = reaper.TrackFX_GetPreset(track, fx, "")
-    return { fx = fx_name(track, fx), preset = name }
+    local _, name = fx_call(chain, "GetPreset", fx, "")
+    return { fx = fx_name(chain, fx), preset = name }
   end)
 end
 
 -- The plugin state, so that it can be put back after presets were tried: the plugin's own chunk
 -- when it has one (VST, CLAP), otherwise every parameter value.
-local function save_fx_state(track, fx)
+local function save_fx_state(chain, fx)
   for _, key in ipairs({ "vst_chunk", "clap_chunk" }) do
-    local ok, chunk = reaper.TrackFX_GetNamedConfigParm(track, fx, key)
+    local ok, chunk = fx_call(chain, "GetNamedConfigParm", fx, key)
     if ok and chunk ~= "" then
-      return function() reaper.TrackFX_SetNamedConfigParm(track, fx, key, chunk) end
+      return function() fx_call(chain, "SetNamedConfigParm", fx, key, chunk) end
     end
   end
   local values = {}
-  for p = 0, reaper.TrackFX_GetNumParams(track, fx) - 1 do values[p] = reaper.TrackFX_GetParamNormalized(track, fx, p) end
+  for p = 0, fx_call(chain, "GetNumParams", fx) - 1 do values[p] = fx_call(chain, "GetParamNormalized", fx, p) end
   return function()
-    for p, value in pairs(values) do reaper.TrackFX_SetParamNormalized(track, fx, p, value) end
+    for p, value in pairs(values) do fx_call(chain, "SetParamNormalized", fx, p, value) end
   end
 end
 
 -- REAPER only names the current preset, so each one is selected in turn to read its name; the
 -- plugin is then put back as it was (the same preset again when it was unmodified).
 handlers.list_fx_presets = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
-  local unmodified, current = reaper.TrackFX_GetPreset(track, fx, "")
-  local _, count = reaper.TrackFX_GetPresetIndex(track, fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  local unmodified, current = fx_call(chain, "GetPreset", fx, "")
+  local _, count = fx_call(chain, "GetPresetIndex", fx)
   local names = {}
   if count > 0 then
-    local restore = save_fx_state(track, fx)
+    local restore = save_fx_state(chain, fx)
     reaper.PreventUIRefresh(1)
     for i = 0, count - 1 do
-      if reaper.TrackFX_SetPresetByIndex(track, fx, i) then
-        local _, name = reaper.TrackFX_GetPreset(track, fx, "")
+      if fx_call(chain, "SetPresetByIndex", fx, i) then
+        local _, name = fx_call(chain, "GetPreset", fx, "")
         names[#names + 1] = name
       end
     end
     restore()
-    if unmodified and current ~= "" then reaper.TrackFX_SetPreset(track, fx, current) end
+    if unmodified and current ~= "" then fx_call(chain, "SetPreset", fx, current) end
     reaper.PreventUIRefresh(-1)
   end
-  return { fx = fx_name(track, fx), current = unmodified and current or "", count = count, presets = names }
+  return { fx = fx_name(chain, fx), current = unmodified and current or "", count = count, presets = names }
 end
 
 -- Moves an FX to another position in the same chain (to_index is its final index).
 handlers.move_fx = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
   local target = require_int(args.to_index, "to_index", 0)
-  local count = reaper.TrackFX_GetCount(track)
+  local count = fx_call(chain, "GetCount")
   if target >= count then error("to_index is out of range") end
   return undo("move FX", function()
     if target ~= fx then
       -- CopyToTrack with is_move=true inserts before the destination index.
       local destination = target > fx and target + 1 or target
-      reaper.TrackFX_CopyToTrack(track, fx, track, destination, true)
+      fx_call(chain, chain.take and "CopyToTake" or "CopyToTrack", fx, chain.owner, destination, true)
     end
     local fx_list = {}
-    for i = 0, reaper.TrackFX_GetCount(track) - 1 do fx_list[#fx_list + 1] = fx_name(track, i) end
+    for i = 0, fx_call(chain, "GetCount") - 1 do fx_list[#fx_list + 1] = fx_name(chain, i) end
     return { fx = fx_list }
   end)
 end
@@ -304,43 +310,43 @@ end
 -- parameters (shapes, modes, styles). Returns each text with the first
 -- normalized value that shows it.
 handlers.list_fx_param_choices = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
-  local param = find_param(track, fx, args.param)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  local param = find_param(chain, fx, args.param)
   local steps = args.steps or 400
   local choices, seen = {}, {}
   for i = 0, steps do
     local normalized = i / steps
-    local text = format_normalized(track, fx, param, normalized)
+    local text = format_normalized(chain, fx, param, normalized)
     if text and not seen[text] then
       seen[text] = true
       choices[#choices + 1] = { text = text, normalized = normalized }
       if #choices > 64 then break end
     end
   end
-  local _, name = reaper.TrackFX_GetParamName(track, fx, param, "")
+  local _, name = fx_call(chain, "GetParamName", fx, param, "")
   return { param = name, index = param, choices = choices }
 end
 
 -- Text a plugin shows for a normalized parameter value, without changing it.
 handlers.format_fx_param = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
-  local param = find_param(track, fx, args.param)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  local param = find_param(chain, fx, args.param)
   if type(args.value) ~= "number" then error("value must be a number") end
-  return { param = param, value = args.value, formatted = format_normalized(track, fx, param, args.value) }
+  return { param = param, value = args.value, formatted = format_normalized(chain, fx, param, args.value) }
 end
 
 -- Replaces the automation envelope of an FX parameter. Point values are
 -- normalized 0..1 plugin values; shape follows REAPER (0 linear, 1 square,
 -- 2 slow start/end, 3 fast start, 4 fast end, 5 bezier).
 handlers.set_fx_envelope = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
-  local param = find_param(track, fx, args.param)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  local param = find_param(chain, fx, args.param)
   if type(args.points) ~= "table" then error("points must be a list") end
   return undo("set FX envelope", function()
-    local envelope = reaper.GetFXEnvelope(track, fx, param, true)
+    local envelope = fx_envelope(chain, fx, param, true)
     if not envelope then error("could not create the FX envelope") end
     reaper.DeleteEnvelopePointRange(envelope, -1e9, 1e9)
     for _, point in ipairs(args.points) do
@@ -357,19 +363,19 @@ end
 -- Pin mappings route track channels to FX pins. Each pin has a bitmask of
 -- track channels (bit 0 = channel 1, bit 1 = channel 2, ...), low 32 bits only.
 handlers.get_fx_pins = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
-  local _, input_pins, output_pins = reaper.TrackFX_GetIOSize(track, fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  local _, input_pins, output_pins = fx_call(chain, "GetIOSize", fx)
   local function read(is_output, count)
     local pins = {}
     for pin = 0, count - 1 do
-      local low = reaper.TrackFX_GetPinMappings(track, fx, is_output, pin)
+      local low = fx_call(chain, "GetPinMappings", fx, is_output, pin)
       pins[#pins + 1] = low
     end
     return pins
   end
   return {
-    fx = fx_name(track, fx),
+    fx = fx_name(chain, fx),
     input_pin_count = input_pins,
     output_pin_count = output_pins,
     inputs = read(0, input_pins),
@@ -378,18 +384,18 @@ handlers.get_fx_pins = function(args)
 end
 
 handlers.set_fx_pins = function(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
   return undo("set FX pins", function()
     for _, entry in ipairs(args.pins) do
       local pin = require_int(entry.pin, "pin", 0)
       local mask = require_int(entry.mask, "mask", 0)
       local is_output = entry.output and 1 or 0
-      if not reaper.TrackFX_SetPinMappings(track, fx, is_output, pin, mask, 0) then
+      if not fx_call(chain, "SetPinMappings", fx, is_output, pin, mask, 0) then
         error("REAPER rejected the pin mapping")
       end
     end
-    return handlers.get_fx_pins({ track = args.track, fx = args.fx })
+    return handlers.get_fx_pins({ track = args.track, item = args.item, fx = args.fx })
   end)
 end
 

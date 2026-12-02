@@ -62,7 +62,7 @@ agent to call `health`, or to describe the open project.
 |---|---|
 | Project | open, save, project tabs, sample rate, tempo map with time signatures, markers and regions (add, edit, delete), whole-project snapshot, transport, edit cursor, time selection and loop, undo and redo |
 | Tracks | create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, color, record arm, input and monitoring, automation mode, groups, selection, multi-output instruments |
-| FX | add, remove, move, enable, parameters by name and displayed value, presets, pins, FX chains and track templates, containers, LFO and sidechain modulation, parameter links |
+| FX | add, remove, move, enable, parameters by name and displayed value, presets, pins, FX chains and track templates, containers, LFO and sidechain modulation, parameter links; the same on take FX |
 | Routing | sends with channels, mode, level and phase; hardware outputs |
 | Items | insert media, move by bars and beats or grid, split, fades, play rate and pitch, takes, stretch and take markers, slip, gain, take pan, channel mode, normalization |
 | MIDI | create items; add, list, change and delete notes; CC, pitch bend, program, aftertouch, text and sysex events; quantize |
@@ -73,7 +73,7 @@ agent to call `health`, or to describe the open project.
 ## REAPER API coverage
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
-(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 196 of them, about 27%.
+(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 220 of them, about 30%.
 The count understates what the tools can do, because REAPER exposes most track, item, take, send and
 project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. `scripts/check-api-coverage.py` keeps the numbers current.
@@ -81,12 +81,12 @@ project properties through a few generic `Get*Info_Value` / `GetSet*Info_String`
 | Area | Functions used | Covered | Not covered yet |
 |---|---|---|---|
 | Track FX (`TrackFX_*`) | 24 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain`, FX containers (top level), parameter modulation (LFO, audio control signal) and parameter links | nested containers, offline state, record-input FX, MIDI learn |
-| Take FX (`TakeFX_*`) | 0 / 43 | — | everything |
+| Take FX (`TakeFX_*`) | 24 / 43 | the FX tools with `item`: list, add, remove, move, enable, parameters by value, display value or text, presets, pins, FX envelopes, modulation and links | FX chain files and containers on takes, take FX for a take other than the active one |
 | Tracks | 21 / 64 | list, create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, master send, channels, templates, color, record arm, record input, monitoring and record mode, automation mode, track groups, selection of tracks and items, project play rate | track visibility, layouts, track UI state |
 | Sends and receives | 5 / 15 | list, create, edit (level, pan, channels, mode, mute, phase), remove; hardware outputs the same way | the send UI functions (the `*UI*` variants for control surfaces) |
-| Media items and takes | 28 / 57 | list, insert media, move by musical time, position, length, offset, gain, take pan, channel mode, source, delete, normalize, split, fades, play rate and pitch, takes and the active take | take FX |
+| Media items and takes | 28 / 57 | list, insert media, move by musical time, position, length, offset, gain, take pan, channel mode, source, delete, normalize, split, fades, play rate and pitch, takes and the active take, take FX (see Take FX) | item lanes, item locks |
 | MIDI | 22 / 75 | create MIDI items; list, add, change and delete notes; CC with shapes, pitch bend, program change, channel pressure, poly aftertouch, text, lyric and sysex events; quantize; list MIDI inputs | humanize, MIDI editor actions, note names and lyrics tracks |
-| Envelopes | 19 / 40 | volume, pan and FX parameter envelopes on tracks: list, write points, activate, delete; take envelopes (Volume, Pan, Mute, Pitch); automation items | take FX parameter envelopes, envelope point editing by index |
+| Envelopes | 19 / 40 | volume, pan and FX parameter envelopes on tracks: list, write points, activate, delete; take envelopes (Volume, Pan, Mute, Pitch); take FX parameter envelopes; automation items | envelope point editing by index |
 | Markers, regions, tempo | 25 / 69 | markers and regions with colors, edit and delete single markers, tempo map with time signature changes, grid, bar and beat conversion, take markers, stretch markers, region render matrix | marker navigation (go to marker, last marker and current region) |
 | Project, transport, undo | 27 / 72 | open, save, project tabs, sample rate, length, undo blocks around edits, transport (play, stop, pause, record, repeat), edit cursor, time selection and loop, undo and redo | project notes |
 | Render and audio | 4 / 28 | render settings, project, stems, variants and regions (master mix or the region render matrix), loudness normalization; analysis of WAV files in Rust | peaks, audio accessors |

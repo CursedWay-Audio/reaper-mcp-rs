@@ -109,6 +109,11 @@ range, for example from a sidechain on channels 3/4) around a baseline; `set_par
 parameter follow another FX parameter with a scale and offset; `get_param_modulation` reads all of
 it.
 
+Take FX: every tool in this section, the FX envelope and the modulation tools also take `item`;
+with it they work on the FX chain of that item's active take instead of the track's
+(`add_fx {"track": 2, "item": 0, "name": "ReaEQ"}`). FX chain files and containers are for tracks
+only.
+
 ## Sends and routing
 
 `list_sends`, `create_send`, `set_send`, `remove_send`. A send takes `source_channel` and

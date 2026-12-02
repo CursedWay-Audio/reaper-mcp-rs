@@ -294,14 +294,14 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "List the FX chain of a track with indexes, names, bypass state and parameter counts."
+        description = "List the FX chain of a track, or with item of that item's active take (take FX), with indexes, names, bypass state and parameter counts. The other FX tools take the same item argument."
     )]
-    async fn list_fx(&self, Parameters(args): Parameters<TrackRef>) -> CallToolResult {
+    async fn list_fx(&self, Parameters(args): Parameters<FxChainRef>) -> CallToolResult {
         bridge_tool(&self.bridge, "list_fx", to_args(&args)).await
     }
 
     #[tool(
-        description = "Append an FX to a track by name. Returns the new FX index and parameter count."
+        description = "Append an FX to a track by name, or with item to that item's active take (take FX). Returns the new FX index and parameter count."
     )]
     async fn add_fx(&self, Parameters(args): Parameters<AddFxArgs>) -> CallToolResult {
         bridge_tool_timeout(&self.bridge, "add_fx", to_args(&args), LONG_TIMEOUT).await

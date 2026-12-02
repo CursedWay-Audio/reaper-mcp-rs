@@ -8,10 +8,11 @@ Track indexes start at 0; `-1` is the master track.
 
 ## `add_fx`
 
-Append an FX to a track by name. Returns the new FX index and parameter count.
+Append an FX to a track by name, or with item to that item's active take (take FX). Returns the new FX index and parameter count.
 
 | Argument | Type | Description |
 |---|---|---|
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `name` (required) | string | FX name as REAPER shows it, for example `VST: ReaEQ (Cockos)` or just `ReaEQ`. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
@@ -303,6 +304,7 @@ Show the text a plugin displays for a normalized parameter value, without changi
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer |  |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `param` (required) | ParamRef | Parameter index or name. |
 | `track` (required) | integer |  |
 | `value` (required) | number | Normalized value 0..1 to format. |
@@ -314,6 +316,7 @@ Read an FX's pin mappings: which track channels (bitmask) feed each input pin an
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `get_grid`
@@ -333,6 +336,7 @@ Read the modulation of an FX parameter: on/off and baseline, the LFO (shape, spe
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer | FX index, or an address inside a container from `list_fx_tree`. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `param` (required) | ParamRef | Parameter index or name. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
@@ -445,11 +449,12 @@ List the automation items on a track or FX parameter envelope: pool, position, l
 
 ## `list_fx`
 
-List the FX chain of a track with indexes, names, bypass state and parameter counts.
+List the FX chain of a track, or with item of that item's active take (take FX), with indexes, names, bypass state and parameter counts. The other FX tools take the same item argument.
 
 | Argument | Type | Description |
 |---|---|---|
-| `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+| `item` | integer | Item index on the track: list the FX of its active take instead of the track's. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `list_fx_param_choices`
 
@@ -458,6 +463,7 @@ List the distinct texts a choice parameter can show (shapes, modes, styles) with
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer |  |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `param` (required) | ParamRef | Parameter index or name. |
 | `steps` | integer | Sampling resolution across 0..1 (default 400). |
 | `track` (required) | integer |  |
@@ -469,6 +475,7 @@ List all parameters of an FX with names, normalized values and formatted values 
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `list_fx_presets`
@@ -478,6 +485,7 @@ List the presets of an FX by name, with the count and the current preset (empty 
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `list_fx_tree`
@@ -624,6 +632,7 @@ Move an FX to another position in the same chain; to_index is its final index.
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer | Current zero-based FX index. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `to_index` (required) | integer | Final zero-based FX index in the chain. |
 | `track` (required) | integer |  |
 
@@ -741,6 +750,7 @@ Delete an FX from a track by index.
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `remove_hardware_output`
@@ -943,6 +953,7 @@ Enable or bypass an FX.
 |---|---|---|
 | `enabled` (required) | boolean |  |
 | `fx` (required) | integer |  |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `track` (required) | integer |  |
 
 ## `set_fx_envelope`
@@ -952,6 +963,7 @@ Replace the automation envelope of an FX parameter with the given points (normal
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer |  |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `param` (required) | ParamRef | Parameter index or name. |
 | `points` (required) | array | Replaces all existing points of the parameter's automation envelope. |
 | `track` (required) | integer |  |
@@ -965,6 +977,7 @@ Set one FX parameter by index or name, with value (0..1), display_value (plugin 
 | `display_text` | string | Text the plugin shows, for choice and switch parameters (for example "Clean" or "On"). |
 | `display_value` | number | Number as the plugin shows it, in the plugin's own unit (for example -18 for "-18.0 dB", 1200 for "1.2 kHz"). Solved by bisection; the result shows the achieved formatted value. |
 | `fx` (required) | integer |  |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `param` (required) | ParamRef | Parameter index or name. |
 | `track` (required) | integer |  |
 | `value` | number | Normalized value from 0 to 1. |
@@ -976,6 +989,7 @@ Set many parameters of one FX at once. Each entry uses value (0..1), display_val
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer |  |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `params` (required) | array | Parameters to set; a failed entry is reported and the rest still apply. |
 | `track` (required) | integer |  |
 
@@ -986,6 +1000,7 @@ Set FX pin mappings (track-channel bitmask per input or output pin), for example
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer |  |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `pins` (required) | array |  |
 | `track` (required) | integer |  |
 
@@ -996,6 +1011,7 @@ Load a named FX preset (as REAPER lists it for the plugin).
 | Argument | Type | Description |
 |---|---|---|
 | `fx` (required) | integer |  |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `preset` (required) | string | Preset name as REAPER lists it for the plugin. |
 | `track` (required) | integer |  |
 
@@ -1110,6 +1126,7 @@ Link an FX parameter to another FX parameter on the same track (it follows with 
 |---|---|---|
 | `active` | boolean | false removes the link. |
 | `fx` (required) | integer | FX whose parameter follows. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `offset` | number | Offset added to the follower, -1 to 1. |
 | `param` (required) | ParamRef | Parameter that follows, index or name. |
 | `scale` | number | How far the follower moves per unit of the leader (negative inverts). |
@@ -1127,6 +1144,7 @@ Modulate an FX parameter with an LFO and/or an audio control signal (an envelope
 | `active` | boolean | Turn the parameter's modulation on or off (turning on an LFO or ACS turns it on). |
 | `baseline` | number | Base value the modulation moves around, 0 to 1. |
 | `fx` (required) | integer | FX index, or an address inside a container from `list_fx_tree`. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
 | `lfo` | LfoSettings | LFO settings; fields that are not given keep their value. |
 | `param` (required) | ParamRef | Parameter index or name. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |

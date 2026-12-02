@@ -29,15 +29,46 @@ local function resolve_track(index, field)
   return track, i
 end
 
+-- An FX chain: a track's (the TrackFX_* functions) or the active take's of an item (TakeFX_*).
+-- The FX helpers and handlers take a chain, or a plain track for the track's chain.
+local function as_chain(owner)
+  if type(owner) == "table" and owner.prefix then return owner end
+  return { owner = owner, prefix = "TrackFX_", track = owner }
+end
+
+-- fx_call(chain, "GetCount") calls TrackFX_GetCount(track) or TakeFX_GetCount(take).
+local function fx_call(chain, name, ...)
+  chain = as_chain(chain)
+  return reaper[chain.prefix .. name](chain.owner, ...)
+end
+
+-- The chain the arguments name: the track's, or with `item` the active take's of that item.
+local function resolve_chain(args)
+  local track, index = resolve_track(args.track)
+  if args.item == nil then return as_chain(track), index end
+  local item = reaper.GetTrackMediaItem(track, require_int(args.item, "item", 0))
+  if not item then error("item index is out of range", 0) end
+  local take = reaper.GetActiveTake(item)
+  if not take then error("the item has no active take", 0) end
+  return { owner = take, prefix = "TakeFX_", track = track, take = take, item = item }, index
+end
+
+-- An FX parameter's automation envelope on a track or a take.
+local function fx_envelope(chain, fx, param, create)
+  chain = as_chain(chain)
+  if chain.take then return reaper.TakeFX_GetEnvelope(chain.take, fx, param, create) end
+  return reaper.GetFXEnvelope(chain.owner, fx, param, create)
+end
+
 -- A top-level FX index, or an address inside a container (0x2000000 and up, from list_fx_tree).
-local function resolve_fx(track, fx, field)
+local function resolve_fx(chain, fx, field)
   field = field or "fx"
   local i = require_int(fx, field, 0)
   if i >= 0x2000000 then
-    if not reaper.TrackFX_GetFXName(track, i, "") then error(field .. " address is not an FX on this track") end
+    if not fx_call(chain, "GetFXName", i, "") then error(field .. " address is not an FX on this track") end
     return i
   end
-  if i >= reaper.TrackFX_GetCount(track) then error(field .. " index is out of range") end
+  if i >= fx_call(chain, "GetCount") then error(field .. " index is out of range") end
   return i
 end
 
@@ -114,23 +145,23 @@ local function describe_track(track, index)
   }
 end
 
-local function fx_name(track, fx)
-  local _, name = reaper.TrackFX_GetFXName(track, fx, "")
+local function fx_name(chain, fx)
+  local _, name = fx_call(chain, "GetFXName", fx, "")
   return name
 end
 
 -- Matches an FX parameter by index, exact name, or case-insensitive substring.
-local function find_param(track, fx, param)
+local function find_param(chain, fx, param)
   if type(param) == "number" then
     local i = require_int(param, "param", 0)
-    if i >= reaper.TrackFX_GetNumParams(track, fx) then error("param index is out of range") end
+    if i >= fx_call(chain, "GetNumParams", fx) then error("param index is out of range") end
     return i
   end
   if type(param) ~= "string" or param == "" then error("param must be an index or a name") end
   local wanted = param:lower()
   local partial
-  for i = 0, reaper.TrackFX_GetNumParams(track, fx) - 1 do
-    local _, name = reaper.TrackFX_GetParamName(track, fx, i, "")
+  for i = 0, fx_call(chain, "GetNumParams", fx) - 1 do
+    local _, name = fx_call(chain, "GetParamName", fx, i, "")
     local lowered = name:lower()
     if lowered == wanted then return i end
     if not partial and lowered:find(wanted, 1, true) then partial = i end
@@ -226,6 +257,10 @@ end
 
 return {
   AUTOMATION_MODES = AUTOMATION_MODES,
+  as_chain = as_chain,
+  fx_call = fx_call,
+  fx_envelope = fx_envelope,
+  resolve_chain = resolve_chain,
   MONITOR_NAMES = MONITOR_NAMES,
   midi_take = midi_take,
   RECORD_MODES = RECORD_MODES,

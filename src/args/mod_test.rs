@@ -65,6 +65,18 @@ fn midi_events_pass_their_kind_and_values_to_the_bridge_unchanged() {
 }
 
 #[test]
+fn fx_tools_pass_item_only_when_a_take_is_meant() {
+    let track: SetFxParamArgs =
+        parse(json!({"track": 1, "fx": 0, "param": "Gain", "value": 0.5})).unwrap();
+    assert!(to_args(&track).get("item").is_none());
+    let take: SetFxParamArgs =
+        parse(json!({"track": 1, "item": 2, "fx": 0, "param": "Gain", "value": 0.5})).unwrap();
+    assert_eq!(to_args(&take)["item"], 2);
+    let chain: FxChainRef = parse(json!({"track": 0, "item": 0})).unwrap();
+    assert_eq!(to_args(&chain), json!({"track": 0, "item": 0}));
+}
+
+#[test]
 fn a_track_index_accepts_minus_one_for_the_master() {
     let args: TrackRef = parse(json!({"track": -1})).unwrap();
     assert_eq!(args.track, -1);
