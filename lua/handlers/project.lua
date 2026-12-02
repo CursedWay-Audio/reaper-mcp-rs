@@ -3,6 +3,8 @@
 
 local S, handlers = ...
 
+local list_markers_raw = S.list_markers_raw
+
 local bbt, describe_send, describe_track, file_exists, fx_name, get_track_name, project_path, render_state, require_int, set_project_string, undo = S.bbt, S.describe_send, S.describe_track, S.file_exists, S.fx_name, S.get_track_name, S.project_path, S.render_state, S.require_int, S.set_project_string, S.undo
 
 handlers.audio_device = function(args)
@@ -108,21 +110,6 @@ end
 
 handlers.get_tempo_map = function()
   return tempo_map()
-end
-
-local function list_markers_raw()
-  local markers = {}
-  local i = 0
-  while true do
-    local retval, is_region, position, region_end, name, number, color = reaper.EnumProjectMarkers3(0, i)
-    if retval == 0 then break end
-    markers[#markers + 1] = {
-      index = i, number = number, name = name, position = position,
-      is_region = is_region, region_end = is_region and region_end or nil, color = color,
-    }
-    i = i + 1
-  end
-  return markers
 end
 
 handlers.list_markers = function()

@@ -10,6 +10,7 @@ use rmcp::{
 };
 use serde_json::json;
 
+mod actions;
 mod analysis;
 mod automation;
 mod containers;
@@ -57,6 +58,7 @@ impl ReaperMcp {
             + Self::containers_router()
             + Self::analysis_router()
             + Self::notes_router()
+            + Self::actions_router()
     }
 }
 

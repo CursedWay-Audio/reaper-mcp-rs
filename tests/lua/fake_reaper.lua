@@ -120,6 +120,19 @@ FAKE_PLUGINS = {
 -- Global ExtState, by "section/key".
 local fake_ext = {}
 
+-- The main section's action list: a few built-in actions, one toggle, and a script with a named
+-- command (REAPER returns named commands without the leading underscore).
+local fake_actions = {
+  { id = 1007, name = "Transport: Play" },
+  { id = 1016, name = "Transport: Stop" },
+  { id = 40001, name = "Track: Insert new track" },
+  { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
+  { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
+}
+local function fake_action(id)
+  for _, action in ipairs(fake_actions) do if action.id == id then return action end end
+end
+
 local function fake_bpm() return project.tempos[1] and project.tempos[1].bpm or 120 end
 
 -- The files the current render settings write: one per region with "all project regions" bounds,
@@ -279,6 +292,8 @@ fake = {
     return true
   end,
   Main_OnCommand = function(command)
+    local action = fake_action(command)
+    if action and action.toggle then action.toggle = 1 - action.toggle end
     if command == 42230 then
       -- Render with the most recent settings; like REAPER, an existing file gets a -001 sibling.
       for _, path in ipairs(fake_render_targets()) do
@@ -999,6 +1014,39 @@ fake = {
       end
     end
     return false
+  end,
+  -- Enumeration indices of the last marker at or before a time and of the region around it.
+  GetLastMarkerAndCurRegion = function(_, time)
+    local marker, region = -1, -1
+    for i, m in ipairs(project.markers) do
+      if not m.is_region and m.position <= time then marker = i - 1 end
+      if m.is_region and m.position <= time and time < m.region_end then region = i - 1 end
+    end
+    return marker, region
+  end,
+  SectionFromUniqueID = function(id) return { id = id } end,
+  kbd_enumerateActions = function(_, index)
+    local action = fake_actions[index + 1]
+    if not action then return 0, "" end
+    return action.id, action.name
+  end,
+  kbd_getTextFromCmd = function(id)
+    local action = fake_action(id)
+    return action and action.name or ""
+  end,
+  GetToggleCommandStateEx = function(_, id)
+    local action = fake_action(id)
+    return action and action.toggle or -1
+  end,
+  NamedCommandLookup = function(name)
+    for _, action in ipairs(fake_actions) do
+      if action.named and "_" .. action.named == name then return action.id end
+    end
+    return 0
+  end,
+  ReverseNamedCommandLookup = function(id)
+    local action = fake_action(id)
+    return action and action.named or nil
   end,
   EnumProjectMarkers3 = function(_, index)
     local m = project.markers[index + 1]

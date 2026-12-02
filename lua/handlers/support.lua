@@ -244,6 +244,23 @@ local function bbt(time)
   return string.format("%d.%d.%02d", measures + 1, beat + 1, math.floor((beats - beat) * 100 + 0.5))
 end
 
+-- Every marker and region: enumeration index, the number REAPER shows, name, position, region end
+-- and color.
+local function list_markers_raw()
+  local markers = {}
+  local i = 0
+  while true do
+    local retval, is_region, position, region_end, name, number, color = reaper.EnumProjectMarkers3(0, i)
+    if retval == 0 then break end
+    markers[#markers + 1] = {
+      index = i, number = number, name = name, position = position,
+      is_region = is_region, region_end = is_region and region_end or nil, color = color,
+    }
+    i = i + 1
+  end
+  return markers
+end
+
 -- The active MIDI take of an item given by track and item index.
 local function midi_take(args)
   local track = resolve_track(args.track)
@@ -256,6 +273,7 @@ local function midi_take(args)
 end
 
 return {
+  list_markers_raw = list_markers_raw,
   AUTOMATION_MODES = AUTOMATION_MODES,
   as_chain = as_chain,
   fx_call = fx_call,

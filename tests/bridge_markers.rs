@@ -141,3 +141,49 @@ fn get_grid_reports_the_time_signature_at_a_position() {
         json!({"numerator": 4, "denominator": 4})
     );
 }
+
+#[test]
+fn go_to_marker_moves_the_edit_cursor_by_name_or_number() {
+    let reaper = reaper!();
+    with_markers(&reaper);
+    let went = reaper.ok("go_to_marker", json!({"name": "Verse"}));
+    approx(&went["cursor_seconds"], 8.0);
+    assert_eq!(went["marker"]["name"], "Verse");
+    approx(&reaper.ok("get_transport", json!({}))["edit_cursor"], 8.0);
+    let markers = reaper.ok("list_markers", json!({}));
+    let chorus = find(&markers, "Chorus");
+    let went = reaper.ok(
+        "go_to_marker",
+        json!({"number": chorus["number"], "is_region": true}),
+    );
+    approx(&went["cursor_seconds"], 16.0);
+    assert_eq!(went["marker"]["is_region"], true);
+}
+
+#[test]
+fn go_to_marker_needs_a_known_marker() {
+    let reaper = reaper!();
+    with_markers(&reaper);
+    let error = reaper.call_err("go_to_marker", json!({"name": "Bridge"}));
+    assert!(error.contains("no marker named Bridge"), "{error}");
+    let error = reaper.call_err("go_to_marker", json!({}));
+    assert!(error.contains("number or name"), "{error}");
+}
+
+#[test]
+fn get_markers_at_names_the_last_marker_and_the_current_region() {
+    let reaper = reaper!();
+    with_markers(&reaper);
+    let at = reaper.ok("get_markers_at", json!({"seconds": 20.0}));
+    approx(&at["seconds"], 20.0);
+    assert_eq!(at["last_marker"]["name"], "Verse");
+    assert_eq!(at["region"]["name"], "Chorus");
+    let at = reaper.ok("get_markers_at", json!({"seconds": 4.0}));
+    assert_eq!(at["last_marker"]["name"], "Intro");
+    assert!(at["region"].is_null(), "{at}");
+    // Without seconds: at the edit cursor.
+    reaper.ok("go_to_marker", json!({"name": "Chorus"}));
+    let at = reaper.ok("get_markers_at", json!({}));
+    approx(&at["seconds"], 16.0);
+    assert_eq!(at["region"]["name"], "Chorus");
+}
