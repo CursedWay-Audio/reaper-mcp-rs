@@ -165,3 +165,33 @@ pub(crate) struct RenderRegionsArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) timeout_seconds: Option<u64>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct AnalyzeItemArgs {
+    pub(crate) track: i32,
+    /// Item index on the track; its active take is read, with take FX, volume and pitch.
+    pub(crate) item: i32,
+    /// Start in seconds from the item start; default: the item start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    /// End in seconds from the item start; default: the item end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+    /// Number of windows in the peak overview (default 20).
+    #[serde(skip_serializing)]
+    pub(crate) peak_windows: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct AnalyzeTrackArgs {
+    pub(crate) track: i32,
+    /// Start in project seconds; default: the project start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    /// End in project seconds; default: the end of the track's last item.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+    /// Number of windows in the peak overview (default 20).
+    #[serde(skip_serializing)]
+    pub(crate) peak_windows: Option<usize>,
+}

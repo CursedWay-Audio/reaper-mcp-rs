@@ -88,6 +88,11 @@ impl BridgeClient {
         self
     }
 
+    /// The IPC directory, shared with the bridge.
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
+    }
+
     /// Uses the given IPC directory, creating it when missing.
     pub fn with_dir(dir: impl Into<PathBuf>) -> Result<Self> {
         let dir = dir.into();

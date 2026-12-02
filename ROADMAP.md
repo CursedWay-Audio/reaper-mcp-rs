@@ -49,7 +49,7 @@ the platforms that have never run end to end.
 ## 0.4: take FX and deeper editing
 
 - [x] Take FX through the same tools as track FX: one code path with a target of track or take ([#52](https://github.com/ansromanov/reaper-mcp-rs/issues/52)).
-- Analyze an item or a track without rendering, through audio accessors and peaks ([#53](https://github.com/ansromanov/reaper-mcp-rs/issues/53)).
+- [x] Analyze an item or a track without rendering, through audio accessors and peaks ([#53](https://github.com/ansromanov/reaper-mcp-rs/issues/53)).
 - Project notes and ExtState, so that an agent can leave notes in the project ([#54](https://github.com/ansromanov/reaper-mcp-rs/issues/54)).
 - Nested FX containers ([#55](https://github.com/ansromanov/reaper-mcp-rs/issues/55)).
 - Humanize MIDI ([#56](https://github.com/ansromanov/reaper-mcp-rs/issues/56)).

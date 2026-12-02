@@ -4,6 +4,7 @@
 mod args;
 pub mod audio;
 pub mod bridge;
+pub mod reaper_audio;
 mod reaper_host;
 pub mod server;
 pub mod track_templates;

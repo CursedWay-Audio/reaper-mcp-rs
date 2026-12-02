@@ -27,6 +27,22 @@ clip = os.path.join(audio, "Lead Vox.wav")
 ok("insert_media", {"track": VOX, "path": clip, "position": 0})
 ok("insert_media", {"track": GTR, "path": os.path.join(audio, "Gtr L.wav"), "position": 0})
 
+# Analysis without rendering: the item reads like its file, the track in project time -------------
+ok("insert_media", {"track": VERB, "path": clip, "position": 2})
+on_disk = ok("analyze_audio", {"path": clip}) or {}
+item = ok("analyze_item", {"track": VOX, "item": 0}) or {}
+check("analyze_item matches the file's loudness and peak",
+      abs((item.get("integrated_lufs") or 0) - (on_disk.get("integrated_lufs") or 99)) < 0.5
+      and abs((item.get("peak_dbfs") or 0) - (on_disk.get("peak_dbfs") or 99)) < 0.5, (item, on_disk))
+check("analyze_item reports an item from the project start", item.get("source") == "item"
+      and abs(item.get("start_seconds", -1)) < 0.01 and len(item.get("peaks", [])) == 20, item.get("peaks"))
+# The vocal starts singing 4 s into its file, so 6 s into the project with the item at 2 s.
+track = ok("analyze_track", {"track": VERB, "start_seconds": 0, "end_seconds": 8, "peak_windows": 4}) or {}
+peaks = track.get("peaks", [])
+check("analyze_track reads from the project start: silent until the vocal sings at 6 s",
+      [p.get("silent") for p in peaks] == [True, True, True, False] and peaks[0].get("start_seconds") == 0, peaks)
+ok("delete_item", {"track": VERB, "item": 0})
+
 # Project settings and the render settings ------------------------------------------------------
 info = ok("set_project_sample_rate", {"sample_rate": 44100}) or {}
 check("project sample rate 44100", (ok("get_project_info") or {}).get("sample_rate") == 44100, info)
