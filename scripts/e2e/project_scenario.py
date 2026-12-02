@@ -174,6 +174,20 @@ ok("import_fx_chain", {"track": double + 1, "path": chain})
 fx = [f.get("name") for f in ok("list_fx", {"track": double + 1}) or []]
 check("the FX chain file recreated the bass chain", len(fx) == 2, fx)
 
+# Notes and ExtState: what an agent leaves for the next session --------------------------------
+NOTES = "Mix v3\nvocal too loud in the chorus"
+ok("set_project_notes", {"notes": NOTES, "title": "Realistic", "author": "reaper-mcp-rs e2e"})
+ok("set_ext_state", {"section": "reaper-mcp-e2e", "key": "todo", "value": "fix the snare"})
+ok("set_ext_state", {"section": "reaper-mcp-e2e", "key": "mix", "value": "v3"})
+ok("set_ext_state", {"section": "reaper-mcp-e2e", "key": "gone", "value": "x"})
+ok("delete_ext_state", {"section": "reaper-mcp-e2e", "key": "gone"})
+ok("set_ext_state", {"scope": "global", "section": "reaper-mcp-e2e", "key": "last", "value": rpp})
+check("global ExtState reads back", (ok("get_ext_state", {"scope": "global", "section": "reaper-mcp-e2e",
+                                                          "key": "last"}) or {}).get("value") == rpp)
+ok("delete_ext_state", {"scope": "global", "section": "reaper-mcp-e2e", "key": "last"})
+check("global ExtState deleted", (ok("get_ext_state", {"scope": "global", "section": "reaper-mcp-e2e",
+                                                       "key": "last"}) or {}).get("value") is None)
+
 # Round trip ----------------------------------------------------------------------------------
 before = ok("project_snapshot") or {}
 ok("save_project")
@@ -181,6 +195,15 @@ ok("open_project", {"path": rpp, "discard_unsaved": True})
 after = ok("project_snapshot") or {}
 check("the reopened project matches the saved one", before.get("tracks") == after.get("tracks"),
       [t.get("name") for t in after.get("tracks", [])])
+notes = ok("get_project_notes") or {}
+check("notes, title and author were saved with the project", notes.get("notes") == NOTES
+      and notes.get("title") == "Realistic" and notes.get("author") == "reaper-mcp-rs e2e", notes)
+check("the saved project does not show its notes on load", notes.get("show_on_load") is False, notes)
+state = ok("get_ext_state", {"section": "reaper-mcp-e2e"}) or {}
+check("project ExtState was saved with the project (keys in upper case), without the deleted key",
+      state.get("values") == {"TODO": "fix the snare", "MIX": "v3"}, state)
+todo = ok("get_ext_state", {"section": "reaper-mcp-e2e", "key": "todo"}) or {}
+check("one project ExtState key reads back", todo.get("value") == "fix the snare", todo)
 
 projects = ok("list_projects") or {}
 tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects

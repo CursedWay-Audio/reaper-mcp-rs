@@ -1,6 +1,6 @@
 # Tool reference
 
-All 130 tools with their arguments, generated from the tool definitions. To change a
+All 135 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -237,6 +237,16 @@ Delete a track envelope (Volume, Pan …) or an FX parameter envelope with all i
 | `fx` | integer | FX index when the envelope belongs to an FX parameter. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
+## `delete_ext_state`
+
+Delete an ExtState key, in the project (default) or global scope.
+
+| Argument | Type | Description |
+|---|---|---|
+| `key` (required) | string |  |
+| `scope` | string | "project" (default) or "global". |
+| `section` (required) | string |  |
+
 ## `delete_item`
 
 Delete one media item from a track (indexes from list_items).
@@ -332,6 +342,16 @@ Show the text a plugin displays for a normalized parameter value, without changi
 | `track` (required) | integer |  |
 | `value` (required) | number | Normalized value 0..1 to format. |
 
+## `get_ext_state`
+
+Read ExtState: named values scripts keep by section and key. Scope project (default) is saved in the project file; without a key it lists every key of the section. REAPER keeps project keys in upper case and finds them in any case. Scope global is kept by REAPER for every project and needs a key. A missing key reads as value null.
+
+| Argument | Type | Description |
+|---|---|---|
+| `key` | string | Key to read; without it every key of the section (project scope only). |
+| `scope` | string | "project" (default): saved in the project file. "global": saved in REAPER's settings. |
+| `section` (required) | string |  |
+
 ## `get_fx_pins`
 
 Read an FX's pin mappings: which track channels (bitmask) feed each input pin and receive each output pin.
@@ -366,6 +386,12 @@ Read the modulation of an FX parameter: on/off and baseline, the LFO (shape, spe
 ## `get_project_info`
 
 Read the current REAPER project: name, path, tempo, time signature, length, play rate (a render lasts length / play rate), sample rate and track count.
+
+No arguments.
+
+## `get_project_notes`
+
+Read the project notes, title and author (Project Settings / Notes), and show_on_load: whether the saved project file opens the notes window on load, which blocks REAPER until it is closed (null for a project never saved). REAPER's API cannot change show_on_load.
 
 No arguments.
 
@@ -968,6 +994,18 @@ Write automation points to a track envelope (Volume with value_db, Pan, or an FX
 | `points` (required) | array |  |
 | `track` (required) | integer |  |
 
+## `set_ext_state`
+
+Set an ExtState value, for state an agent keeps for the next session: scope project (default) is saved with the project, scope global is kept by REAPER for every project (until REAPER quits, or for good with persist).
+
+| Argument | Type | Description |
+|---|---|---|
+| `key` (required) | string |  |
+| `persist` | boolean | Global scope: true keeps the value after REAPER restarts (default false). |
+| `scope` | string | "project" (default): saved in the project file. "global": saved in REAPER's settings. |
+| `section` (required) | string |  |
+| `value` (required) | string |  |
+
 ## `set_fx_enabled`
 
 Enable or bypass an FX.
@@ -1171,6 +1209,16 @@ Modulate an FX parameter with an LFO and/or an audio control signal (an envelope
 | `lfo` | LfoSettings | LFO settings; fields that are not given keep their value. |
 | `param` (required) | ParamRef | Parameter index or name. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `set_project_notes`
+
+Set the project notes, title or author; only the given fields change. The notes are saved with the project, a place to leave notes for the next session. Returns them.
+
+| Argument | Type | Description |
+|---|---|---|
+| `author` | string |  |
+| `notes` | string | The project notes (Project Settings / Notes); replaces them. |
+| `title` | string |  |
 
 ## `set_project_sample_rate`
 

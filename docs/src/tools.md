@@ -24,6 +24,17 @@ rate: a render lasts length / play rate), `open_project`,
 `new_project_tab` and `close_project_tab`. Closing **requires `index`**, keeps the active tab
 active and refuses a tab with unsaved changes or the last tab.
 
+`get_project_notes` and `set_project_notes` read and write the project notes, title and author
+(Project Settings / Notes), saved with the project: a place to leave notes for the next session.
+`show_on_load` says whether the saved file opens the notes window on load, which blocks REAPER
+(see [Configuration](configuration.md#blocking-windows)); REAPER's API cannot change it, so it is
+read from the saved file and is null for a project never saved.
+
+`get_ext_state`, `set_ext_state` and `delete_ext_state` keep named values by section and key.
+Scope `project` (the default) is saved in the project file, and `get_ext_state` without a key lists
+a section; REAPER keeps project keys in upper case and finds them in any case. Scope `global` is
+kept by REAPER for every project, until it quits or, with `persist`, for good; it cannot be listed.
+
 `project_snapshot` returns the whole project in one call: tracks, folders, faders, FX, sends, item
 counts and master FX. Compare two snapshots to see what changed. `list_plugins` lists the plugins
 in use with their instance count and the VST3 version on disk. REAPER keeps an old DLL loaded

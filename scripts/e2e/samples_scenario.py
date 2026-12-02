@@ -58,6 +58,8 @@ for name in SAMPLES:
     if name in BLOCKING:
         check(f"{name}: the server closed REAPER's {BLOCKING[name]} window",
               BLOCKING[name] in opened.get("closed_dialogs", []), opened.get("closed_dialogs"))
+    notes = ok("get_project_notes") or {}
+    check(f"{name}: show_on_load matches the file", notes.get("show_on_load") is (name == "prutypils"), notes)
     info = ok("get_project_info") or {}
     check(f"{name}: {track_count} tracks as in the file", info.get("track_count") == track_count, info.get("track_count"))
     snapshot = ok("project_snapshot") or {}

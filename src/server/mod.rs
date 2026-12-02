@@ -17,6 +17,7 @@ mod groups;
 mod handlers;
 mod markers;
 mod midi;
+mod notes;
 mod outputs;
 mod regions;
 mod support;
@@ -55,6 +56,7 @@ impl ReaperMcp {
             + Self::regions_router()
             + Self::containers_router()
             + Self::analysis_router()
+            + Self::notes_router()
     }
 }
 
