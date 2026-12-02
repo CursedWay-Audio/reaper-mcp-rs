@@ -199,6 +199,12 @@ lyric, marker, cue and sysex events (bytes in hex without F0 and F7). `quantize_
 starts toward the project grid or a note value (triplets too) with a strength in percent, keeping
 lengths unless `ends` is true.
 
+`humanize_midi` loosens notes at random within limits: starts move by up to `timing_ms` either way,
+lengths change by up to `length_percent` and velocities by up to `velocity` (kept within 1-127), and
+no note moves before the item start. The random numbers come from `seed`: the same seed on the same
+notes gives the same result, and the result reports the seed used. `pitch` and a range of note
+starts (`start_seconds`, `end_seconds`) limit which notes change.
+
 ## Automation
 
 `set_envelope_points` writes the points of a track envelope: `Volume` with `value_db`, `Pan`, or an

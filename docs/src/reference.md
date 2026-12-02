@@ -1,6 +1,6 @@
 # Tool reference
 
-All 136 tools with their arguments, generated from the tool definitions. To change a
+All 137 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -447,6 +447,22 @@ No arguments.
 Check whether the REAPER Lua bridge is running.
 
 No arguments.
+
+## `humanize_midi`
+
+Humanize MIDI notes: move starts by up to timing_ms earlier or later, change lengths by up to length_percent and velocities by up to velocity, at random but seeded (the same seed on the same notes gives the same result; the seed is returned). Optionally only one pitch or notes starting in a time range. Notes never start before the item.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end_seconds` | number | Only notes starting before this project time in seconds. |
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `length_percent` | number | Largest change of a note length, shorter or longer, in percent (0-99). |
+| `pitch` | integer | Only notes of this pitch. |
+| `seed` | integer | Seed of the random numbers: the same seed on the same notes gives the same result. Default: a new seed, returned in the result. |
+| `start_seconds` | number | Only notes starting at or after this project time in seconds. |
+| `timing_ms` | number | Largest shift of a note start, earlier or later, in milliseconds (0-1000). |
+| `track` (required) | integer | Zero-based track index. |
+| `velocity` | number | Largest change of a velocity, lower or higher (0-127); results stay within 1-127. |
 
 ## `import_fx_chain`
 

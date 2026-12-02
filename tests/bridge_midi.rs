@@ -247,3 +247,106 @@ fn quantize_midi_moves_note_starts_to_the_grid_with_strength() {
     approx(&notes[0]["start_seconds"], 0.25);
     approx(&notes[1]["start_seconds"], 0.75);
 }
+
+fn f(value: &Value) -> f64 {
+    value.as_f64().unwrap()
+}
+
+#[test]
+fn humanize_midi_moves_notes_within_the_ranges() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    let before = list_notes(&reaper);
+    let result = reaper.ok(
+        "humanize_midi",
+        json!({"track": 0, "item": 0, "timing_ms": 20, "length_percent": 10, "velocity": 15,
+               "seed": 7}),
+    );
+    assert_eq!(result["humanized"], 4);
+    assert_eq!(result["seed"], 7);
+    let after = list_notes(&reaper);
+    let mut moved = 0;
+    for (old, new) in before.iter().zip(&after) {
+        let shift = f(&new["start_seconds"]) - f(&old["start_seconds"]);
+        assert!(shift.abs() <= 0.020 + 1e-6, "start moved {shift}");
+        let (old_len, new_len) = (
+            f(&old["end_seconds"]) - f(&old["start_seconds"]),
+            f(&new["end_seconds"]) - f(&new["start_seconds"]),
+        );
+        assert!(
+            (new_len / old_len - 1.0).abs() <= 0.10 + 1e-3,
+            "length {old_len} -> {new_len}"
+        );
+        let velocity = new["velocity"].as_i64().unwrap() - old["velocity"].as_i64().unwrap();
+        assert!(velocity.abs() <= 15, "velocity moved {velocity}");
+        assert_eq!(new["pitch"], old["pitch"]);
+        if shift.abs() > 1e-6 {
+            moved += 1;
+        }
+    }
+    assert!(moved >= 3, "only {moved} notes moved");
+}
+
+#[test]
+fn humanize_midi_with_the_same_seed_gives_the_same_result() {
+    let run = |seed: u64| {
+        let reaper = FakeReaper::start().unwrap();
+        with_notes(&reaper);
+        reaper.ok(
+            "humanize_midi",
+            json!({"track": 0, "item": 0, "timing_ms": 30, "velocity": 20, "seed": seed}),
+        );
+        list_notes(&reaper)
+    };
+    if FakeReaper::start().is_none() {
+        return;
+    }
+    assert_eq!(run(42), run(42));
+    assert_ne!(run(42), run(43));
+}
+
+#[test]
+fn humanize_midi_only_touches_the_chosen_pitch_and_time_range() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    let before = list_notes(&reaper);
+    // Pitch 60 is at 0 s and 1.5 s; the range keeps only the second.
+    let result = reaper.ok(
+        "humanize_midi",
+        json!({"track": 0, "item": 0, "velocity": 20, "pitch": 60, "start_seconds": 1.0,
+               "end_seconds": 2.0, "seed": 3}),
+    );
+    assert_eq!(result["humanized"], 1);
+    let after = list_notes(&reaper);
+    assert_eq!(&after[..3], &before[..3]);
+    assert_eq!(after[3]["start_seconds"], before[3]["start_seconds"]);
+    assert_ne!(after[3]["velocity"], before[3]["velocity"]);
+}
+
+#[test]
+fn humanize_midi_keeps_values_valid_and_checks_its_arguments() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    // A first note at the item start cannot move before it; velocities stay in 1-127.
+    reaper.ok(
+        "humanize_midi",
+        json!({"track": 0, "item": 0, "timing_ms": 100, "velocity": 127, "seed": 11}),
+    );
+    let notes = list_notes(&reaper);
+    assert!(f(&notes[0]["start_seconds"]) >= 0.0);
+    for note in &notes {
+        let velocity = note["velocity"].as_i64().unwrap();
+        assert!((1..=127).contains(&velocity), "{velocity}");
+        assert!(f(&note["end_seconds"]) > f(&note["start_seconds"]));
+    }
+    let error = reaper.call_err("humanize_midi", json!({"track": 0, "item": 0}));
+    assert!(
+        error.contains("timing_ms, length_percent or velocity"),
+        "{error}"
+    );
+    let error = reaper.call_err(
+        "humanize_midi",
+        json!({"track": 0, "item": 0, "length_percent": 150}),
+    );
+    assert!(error.contains("length_percent"), "{error}");
+}
