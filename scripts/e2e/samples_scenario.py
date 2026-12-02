@@ -19,6 +19,8 @@ from mcp_client import call, check, finish, ok, start  # noqa: E402
 SAMPLES = ["JF-sample_project", "JF-Project5", "MalcolmJacobson-4x4", "BradSucks-lookandfeel",
            "JoshTeitelbaum_JF-Right_Here", "prutypils", "Fluffy_GroovySample", "78fun"]
 URL = "https://www.cockos.com/reaper/samples/{}.zip"
+# Projects that make REAPER open a blocking window on load (#37).
+BLOCKING = {"JF-Project5": "Project Load Warning", "prutypils": "Project Settings"}
 
 server, ipc, work, cache = sys.argv[1:5]
 
@@ -49,8 +51,13 @@ for name in SAMPLES:
     print(f"-- {name}")
     rpp = fetch(name)
     track_count, item_count = expected(rpp)
-    if not ok("open_project", {"path": rpp, "discard_unsaved": True}):
+    opened = ok("open_project", {"path": rpp, "discard_unsaved": True})
+    if not opened:
         continue
+    # With REAPER_MCP_CLOSE_DIALOGS on, the server closed the window these projects open on load.
+    if name in BLOCKING:
+        check(f"{name}: the server closed REAPER's {BLOCKING[name]} window",
+              BLOCKING[name] in opened.get("closed_dialogs", []), opened.get("closed_dialogs"))
     info = ok("get_project_info") or {}
     check(f"{name}: {track_count} tracks as in the file", info.get("track_count") == track_count, info.get("track_count"))
     snapshot = ok("project_snapshot") or {}

@@ -30,6 +30,20 @@ pub(crate) const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(5);
 pub struct BridgeClient {
     dir: PathBuf,
     serial: Arc<Mutex<()>>,
+    closer: Option<DialogCloser>,
+}
+
+/// Closes the modal windows that block REAPER and returns their titles.
+pub type DialogCloser = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
+
+/// `REAPER_MCP_CLOSE_DIALOGS=1` (or `true`, `yes`) lets the server close REAPER's blocking windows.
+fn close_dialogs_enabled(value: Option<std::ffi::OsString>) -> bool {
+    value.is_some_and(|v| {
+        matches!(
+            v.to_string_lossy().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes"
+        )
+    })
 }
 
 #[derive(Serialize)]
@@ -59,7 +73,19 @@ impl BridgeClient {
                 base.config_dir().join("REAPER").join("reaper-mcp-bridge")
             }
         };
-        Self::with_dir(dir)
+        let client = Self::with_dir(dir)?;
+        if close_dialogs_enabled(env::var_os("REAPER_MCP_CLOSE_DIALOGS")) {
+            return Ok(
+                client.with_dialog_closer(Arc::new(crate::reaper_host::close_blocking_dialogs))
+            );
+        }
+        Ok(client)
+    }
+
+    /// Closes the given windows when a command finds REAPER blocked (see `call`).
+    pub fn with_dialog_closer(mut self, closer: DialogCloser) -> Self {
+        self.closer = Some(closer);
+        self
     }
 
     /// Uses the given IPC directory, creating it when missing.
@@ -70,6 +96,7 @@ impl BridgeClient {
         Ok(Self {
             dir,
             serial: Arc::new(Mutex::new(())),
+            closer: None,
         })
     }
 
@@ -159,7 +186,23 @@ impl BridgeClient {
         fs::rename(&request_tmp, &request_path).context("cannot publish IPC request atomically")?;
 
         let deadline = std::time::Instant::now() + timeout;
+        let mut closed: Vec<String> = Vec::new();
+        let mut next_dialog_check = std::time::Instant::now() + HEARTBEAT_TIMEOUT;
         while std::time::Instant::now() < deadline {
+            // A modal window stops REAPER and its heartbeat; with dialog closing on, close the
+            // known blocking windows (once a second while the heartbeat is stale).
+            if let Some(closer) = &self.closer {
+                if std::time::Instant::now() >= next_dialog_check {
+                    next_dialog_check = std::time::Instant::now() + Duration::from_secs(1);
+                    if matches!(self.heartbeat_age(), Ok(age) if age > HEARTBEAT_TIMEOUT) {
+                        for title in closer() {
+                            if !closed.contains(&title) {
+                                closed.push(title);
+                            }
+                        }
+                    }
+                }
+            }
             match fs::read(&response_path) {
                 Ok(bytes) => {
                     let response: Response = serde_json::from_slice(&bytes)
@@ -167,7 +210,11 @@ impl BridgeClient {
                     if response.id == id {
                         let _ = fs::remove_file(&response_path);
                         if response.ok {
-                            return Ok(response.result);
+                            let mut result = response.result;
+                            if let (Value::Object(map), false) = (&mut result, closed.is_empty()) {
+                                map.insert("closed_dialogs".into(), json!(closed));
+                            }
+                            return Ok(result);
                         }
                         return Err(anyhow!(
                             "REAPER command {command} failed: {}",
@@ -190,7 +237,8 @@ impl BridgeClient {
             return Err(anyhow!(
                 "REAPER stopped responding during {command} and the command timed out after {timeout:?}: \
                  a modal dialog in REAPER (for example a project load warning) may be waiting for a click. \
-                 On Windows, inspect_reaper_windows shows it and close_reaper_fx_windows with its title closes it"
+                 Set REAPER_MCP_CLOSE_DIALOGS=1 for the server to close REAPER's known blocking windows; \
+                 on Windows, inspect_reaper_windows shows the window and close_reaper_fx_windows with its title closes it"
             ));
         }
         Err(anyhow!(
@@ -236,4 +284,20 @@ pub(crate) async fn bridge_tool_timeout(
         .context("REAPER IPC worker stopped unexpectedly")
         .and_then(|result| result);
     tool_result(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::close_dialogs_enabled;
+
+    #[test]
+    fn dialog_closing_is_on_only_when_the_variable_says_so() {
+        for on in ["1", "true", "YES"] {
+            assert!(close_dialogs_enabled(Some(on.into())), "{on}");
+        }
+        for off in ["0", "false", "", "no"] {
+            assert!(!close_dialogs_enabled(Some(off.into())), "{off}");
+        }
+        assert!(!close_dialogs_enabled(None));
+    }
 }

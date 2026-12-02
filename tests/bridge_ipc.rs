@@ -267,3 +267,41 @@ fn a_client_that_never_gets_its_turn_says_why() {
     drop(other);
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// With dialog closing on, a command whose heartbeat stops (a modal window in REAPER) calls the
+/// closer, which here stands in for REAPER: it "closes the window" and the bridge answers (#37).
+#[test]
+fn a_blocked_command_closes_the_dialog_when_closing_is_on() {
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+    let dir = std::env::temp_dir().join(format!("reaper-mcp-test-{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&dir).unwrap();
+    write_heartbeat(&dir, 0);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let (counter, answer_dir) = (calls.clone(), dir.clone());
+    let client = BridgeClient::with_dir(&dir)
+        .unwrap()
+        .with_dialog_closer(Arc::new(move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+            let request: serde_json::Value =
+                serde_json::from_slice(&fs::read(answer_dir.join("request.json")).unwrap())
+                    .unwrap();
+            let response =
+                json!({"id": request["id"], "ok": true, "result": {"path": "/song.rpp"}});
+            fs::write(answer_dir.join("response.json"), response.to_string()).unwrap();
+            vec!["Project Load Warning".to_string()]
+        }));
+    let result = client
+        .call(
+            "open_project",
+            json!({"path": "/song.rpp"}),
+            std::time::Duration::from_secs(20),
+        )
+        .unwrap();
+    assert_eq!(result["path"], "/song.rpp");
+    assert_eq!(result["closed_dialogs"], json!(["Project Load Warning"]));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let _ = fs::remove_dir_all(&dir);
+}

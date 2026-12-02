@@ -19,8 +19,10 @@ dialogs are open and whether the main window responds, and `restart_bridge` load
 
 A modal window in REAPER is waiting for a click, and REAPER does nothing else until it gets one.
 Opening an old project, or one from a newer REAPER, can show a "Project Load Warning"; a project
-that shows its notes on load opens "Project Settings". Close the window in REAPER. On Windows,
-`inspect_reaper_windows` lists it and `close_reaper_fx_windows` with its title closes it.
+that shows its notes on load opens "Project Settings". Close the window in REAPER, or set
+`REAPER_MCP_CLOSE_DIALOGS=1` so that the server closes these windows itself
+([Configuration](configuration.md#blocking-windows)). On Windows, `inspect_reaper_windows` lists any
+window and `close_reaper_fx_windows` with its title closes it.
 
 ## "REAPER command … timed out"
 

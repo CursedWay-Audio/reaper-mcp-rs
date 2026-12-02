@@ -57,4 +57,8 @@ path for both REAPER and the server:
 }
 ```
 
+To let the server close REAPER's blocking windows on load (an old project's load warning, a
+project's notes), add `"REAPER_MCP_CLOSE_DIALOGS": "1"` to the same `env`
+([Configuration](configuration.md#blocking-windows)).
+
 See [Configuration and IPC](configuration.md).
