@@ -208,3 +208,62 @@ fn a_timeout_with_a_live_heartbeat_reports_only_the_time() {
     assert!(!error.contains("dialog"), "{error}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Two server processes on one REAPER (two agents): each gets the answer to its own request (#51).
+/// Two BridgeClient values behave like two processes: each has its own in-process queue.
+#[test]
+fn two_clients_in_parallel_each_get_their_own_answers() {
+    let reaper = reaper!();
+    let workers: Vec<_> = (0..2)
+        .map(|client_number| {
+            let dir = reaper.dir.clone();
+            std::thread::spawn(move || {
+                let client = BridgeClient::with_dir(&dir).unwrap();
+                for i in 0..15 {
+                    let name = format!("client {client_number} track {i}");
+                    let created = client
+                        .call(
+                            "create_track",
+                            json!({ "name": name }),
+                            std::time::Duration::from_secs(20),
+                        )
+                        .unwrap_or_else(|error| panic!("{name}: {error}"));
+                    assert_eq!(created["name"], name);
+                }
+            })
+        })
+        .collect();
+    for worker in workers {
+        worker.join().unwrap();
+    }
+    let tracks = reaper.ok("list_tracks", json!({}));
+    assert_eq!(tracks.as_array().unwrap().len(), 30);
+}
+
+#[test]
+fn a_client_that_never_gets_its_turn_says_why() {
+    let dir = std::env::temp_dir().join(format!("reaper-mcp-test-{}", uuid::Uuid::new_v4()));
+    let client = BridgeClient::with_dir(&dir).unwrap();
+    // Another server process holds the turn (for example during a long render).
+    let other = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("client.lock"))
+        .unwrap();
+    other.lock().unwrap();
+    let error = client
+        .call(
+            "list_tracks",
+            json!({}),
+            std::time::Duration::from_millis(500),
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("another MCP client is using this REAPER"),
+        "{error}"
+    );
+    drop(other);
+    let _ = fs::remove_dir_all(&dir);
+}

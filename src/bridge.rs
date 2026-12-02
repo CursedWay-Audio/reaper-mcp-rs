@@ -85,12 +85,43 @@ impl BridgeClient {
         Ok(Duration::from_secs(now.saturating_sub(timestamp)))
     }
 
+    /// Takes the IPC directory's lock file, so that requests from several server processes do not
+    /// overwrite each other. The operating system releases it when the file is closed, also when a
+    /// process dies. Waiting for the turn counts against the command's timeout.
+    fn wait_for_turn(&self, command: &str, timeout: Duration) -> Result<File> {
+        let path = self.dir.join("client.lock");
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)
+            .with_context(|| format!("cannot open {}", path.display()))?;
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            match file.try_lock() {
+                Ok(()) => return Ok(file),
+                Err(fs::TryLockError::WouldBlock) => {}
+                Err(fs::TryLockError::Error(error)) => {
+                    return Err(error).with_context(|| format!("cannot lock {}", path.display()))
+                }
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(anyhow!(
+                    "another MCP client is using this REAPER: {command} waited {timeout:?} for its turn"
+                ));
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     /// Sends one command and waits up to `timeout` for its response.
     pub fn call(&self, command: &str, args: Value, timeout: Duration) -> Result<Value> {
         let _guard = self
             .serial
             .lock()
             .map_err(|_| anyhow!("IPC request lock was poisoned"))?;
+        // Other server processes (other agents) may use the same REAPER: one request at a time.
+        let _turn = self.wait_for_turn(command, timeout)?;
         // A long REAPER operation (project load, render) stalls the heartbeat;
         // give the bridge a moment to resume before declaring it stopped.
         let grace_deadline = std::time::Instant::now() + HEARTBEAT_GRACE;
