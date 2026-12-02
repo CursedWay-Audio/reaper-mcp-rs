@@ -1,4 +1,4 @@
-//! Tools for single markers and the tempo map.
+//! Tools for single markers, marker navigation and the tempo map.
 
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 use serde_json::json;
@@ -30,5 +30,19 @@ impl ReaperMcp {
     )]
     async fn get_tempo_map(&self) -> CallToolResult {
         bridge_tool(&self.bridge, "get_tempo_map", json!({})).await
+    }
+
+    #[tool(
+        description = "Move the edit cursor (and the play position while playing) to a marker or region, given by number or name. Returns the cursor position and the marker."
+    )]
+    async fn go_to_marker(&self, Parameters(args): Parameters<GoToMarkerArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "go_to_marker", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "The last marker at or before a time and the region around it (null when there is none), at the edit cursor by default: where in the song a position is."
+    )]
+    async fn get_markers_at(&self, Parameters(args): Parameters<MarkersAtArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "get_markers_at", to_args(&args)).await
     }
 }

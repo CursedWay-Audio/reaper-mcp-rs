@@ -58,6 +58,29 @@ ok("add_markers", {"markers": [
 ]})
 markers = ok("list_markers") or []
 check("two markers, one region", len(markers) == 2 and any(m.get("is_region") for m in markers), markers)
+# Marker navigation and action discovery (#57).
+went = ok("go_to_marker", {"name": "Hook", "is_region": True}) or {}
+check("go_to_marker moved the edit cursor to the Hook region", abs(went.get("cursor_seconds", -1) - 2) < 1e-6, went)
+at = ok("get_markers_at", {"seconds": 3}) or {}
+check("at 3 s the last marker is Intro, inside the Hook region",
+      (at.get("last_marker") or {}).get("name") == "Intro" and (at.get("region") or {}).get("name") == "Hook", at)
+check("at the edit cursor (2 s) the region is Hook", ((ok("get_markers_at") or {}).get("region") or {}).get("name")
+      == "Hook")
+ok("set_edit_cursor", {"seconds": 0})
+found = (ok("search_actions", {"query": "toggle metronome"}) or {}).get("actions", [])
+metronome = next((a for a in found if a.get("command_id") == 40364), {})
+check("search_actions finds the metronome toggle with its state", metronome.get("state") in ("on", "off"), found[:3])
+start_state = metronome.get("state")
+flipped = ok("set_action_state", {"command_id": 40364, "on": start_state != "on"}) or {}
+check("set_action_state switched the metronome", flipped.get("changed") is True
+      and flipped.get("state") == ("off" if start_state == "on" else "on"), flipped)
+again = ok("set_action_state", {"command_id": 40364, "on": start_state != "on"}) or {}
+check("asking for the same state again does not run the action", again.get("changed") is False, again)
+ok("set_action_state", {"command_id": 40364, "on": start_state == "on"})
+check("get_action_state reads the restored state",
+      (ok("get_action_state", {"command_id": 40364}) or {}).get("state") == start_state)
+plain = call("set_action_state", {"command_id": 40001, "on": True})
+check("an action without an on/off state is refused", plain[0] is False and "no on/off state" in str(plain[1]), plain)
 ok("create_midi_item", {"track": 0, "start_seconds": 0, "end_seconds": 4})
 ok("add_midi_notes", {"track": 0, "item": 0, "notes": [
     {"start_seconds": i * 0.5, "end_seconds": i * 0.5 + 0.4, "pitch": 48 + (i % 4) * 4, "velocity": 100}

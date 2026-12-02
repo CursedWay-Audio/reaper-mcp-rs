@@ -184,6 +184,9 @@ and regions by project seconds with an optional `#rrggbb` color; `list_markers` 
 lists the markers with their bar.beat position and the signature in effect, and `get_grid` with
 `seconds` or `bar` reports the tempo and signature at that point. `set_marker` changes one marker
 or region by its number (name, position, end, color) and `delete_marker` removes one.
+`go_to_marker` moves the edit cursor (and the play position while playing) to a marker or region
+by number or name, and `get_markers_at` names the last marker at or before a time and the region
+around it, at the edit cursor by default.
 
 ## MIDI
 
@@ -260,3 +263,8 @@ quiet. One call reads at most 30 minutes.
 (`continue_on_error` goes on). It runs the Lua handlers directly, so the arguments are the tools'
 own. `run_action` runs a REAPER action by numeric ID or named command: a stop-gap until a feature
 gets its own tool.
+
+To find an action and use it safely, `search_actions` looks up REAPER's action list (main section)
+by words in the name and reports each action's ID, named command and on/off state.
+`get_action_state` reads one action's state, and `set_action_state` switches a toggle action on or
+off, running it only when its state differs, so calling it twice does not flip it back.

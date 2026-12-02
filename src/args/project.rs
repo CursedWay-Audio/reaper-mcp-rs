@@ -243,3 +243,40 @@ pub(crate) struct DeleteExtStateArgs {
     pub(crate) section: String,
     pub(crate) key: String,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct GoToMarkerArgs {
+    /// Marker or region number, as REAPER shows it (list_markers).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) number: Option<i32>,
+    /// Marker or region name; with number, both must match.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    /// true for a region, false for a marker; without it a marker is preferred.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) is_region: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct MarkersAtArgs {
+    /// Project time in seconds; default: the edit cursor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) seconds: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SearchActionsArgs {
+    /// Words that must all be in the action's name, in any order and case.
+    pub(crate) query: String,
+    /// Most actions to return (default 50).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) limit: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SetActionStateArgs {
+    /// Numeric action ID or a named command such as `_SWS_SAVEALLSELTRK`.
+    pub(crate) command_id: ActionId,
+    /// The state wanted: the action runs only when its state differs.
+    pub(crate) on: bool,
+}

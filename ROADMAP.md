@@ -53,7 +53,7 @@ the platforms that have never run end to end.
 - [x] Project notes and ExtState, so that an agent can leave notes in the project ([#54](https://github.com/ansromanov/reaper-mcp-rs/issues/54)).
 - [x] Nested FX containers ([#55](https://github.com/ansromanov/reaper-mcp-rs/issues/55)).
 - [x] Humanize MIDI ([#56](https://github.com/ansromanov/reaper-mcp-rs/issues/56)).
-- Marker navigation and action discovery (search actions, toggle state) ([#57](https://github.com/ansromanov/reaper-mcp-rs/issues/57)).
+- [x] Marker navigation and action discovery (search actions, toggle state) ([#57](https://github.com/ansromanov/reaper-mcp-rs/issues/57)).
 
 ## Later
 

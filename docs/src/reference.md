@@ -1,6 +1,6 @@
 # Tool reference
 
-All 137 tools with their arguments, generated from the tool definitions. To change a
+All 142 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -343,6 +343,14 @@ Show the text a plugin displays for a normalized parameter value, without changi
 | `track` (required) | integer |  |
 | `value` (required) | number | Normalized value 0..1 to format. |
 
+## `get_action_state`
+
+Read an action's name and on/off state (on, off, or null for an action without one), by numeric ID or named command.
+
+| Argument | Type | Description |
+|---|---|---|
+| `command_id` (required) | ActionId | Numeric action ID or a named command such as `_SWS_SAVEALLSELTRK`. |
+
 ## `get_ext_state`
 
 Read ExtState: named values scripts keep by section and key. Scope project (default) is saved in the project file; without a key it lists every key of the section. REAPER keeps project keys in upper case and finds them in any case. Scope global is kept by REAPER for every project and needs a key. A missing key reads as value null.
@@ -372,6 +380,14 @@ Project tempo, time signature, grid size and the length of a bar in seconds: wha
 | `bar` | integer | Alternative to seconds: bar number, starting at 1. |
 | `beat` | number | Beat within the bar, starting at 1. Default 1. |
 | `seconds` | number | Report the tempo and time signature in effect at this time in seconds (default: the project start). |
+
+## `get_markers_at`
+
+The last marker at or before a time and the region around it (null when there is none), at the edit cursor by default: where in the song a position is.
+
+| Argument | Type | Description |
+|---|---|---|
+| `seconds` | number | Project time in seconds; default: the edit cursor. |
 
 ## `get_param_modulation`
 
@@ -441,6 +457,16 @@ List the track groups a track belongs to, with the parameters it leads and follo
 Read the transport: state (stopped, playing, paused, recording), play position, edit cursor (seconds and bar.beat), time selection and loop range (null when empty) and whether repeat is on.
 
 No arguments.
+
+## `go_to_marker`
+
+Move the edit cursor (and the play position while playing) to a marker or region, given by number or name. Returns the cursor position and the marker.
+
+| Argument | Type | Description |
+|---|---|---|
+| `is_region` | boolean | true for a region, false for a marker; without it a marker is preferred. |
+| `name` | string | Marker or region name; with number, both must match. |
+| `number` | integer | Marker or region number, as REAPER shows it (list_markers). |
 
 ## `health`
 
@@ -940,6 +966,15 @@ Save the current project in place, or save a copy to `path` (the project keeps i
 |---|---|---|
 | `path` | string | Save a copy to this path instead of saving in place. |
 
+## `search_actions`
+
+Search REAPER's action list (main section) for actions whose name holds every word of the query, in any order and case. Returns command_id, name, named_command for scripts and extensions, and state (on, off, or null for an action without an on/off state). truncated is true when more actions matched than the limit.
+
+| Argument | Type | Description |
+|---|---|---|
+| `limit` | integer | Most actions to return (default 50). |
+| `query` (required) | string | Words that must all be in the action's name, in any order and case. |
+
 ## `select_items`
 
 Select items by track and item index (replacing the selection, or adding with add=true); an empty list clears it. Returns the selection.
@@ -957,6 +992,15 @@ Select tracks (replacing the selection, or adding with add=true); an empty list 
 |---|---|---|
 | `add` | boolean | Add to the current selection instead of replacing it. |
 | `tracks` (required) | array | Zero-based track indexes to select; an empty list clears the selection. |
+
+## `set_action_state`
+
+Switch a toggle action on or off: it runs only when its state differs from the one asked for, so calling twice is safe. Refuses an action without an on/off state (use run_action). Returns the state and whether it changed.
+
+| Argument | Type | Description |
+|---|---|---|
+| `command_id` (required) | ActionId | Numeric action ID or a named command such as `_SWS_SAVEALLSELTRK`. |
+| `on` (required) | boolean | The state wanted: the action runs only when its state differs. |
 
 ## `set_active_take`
 
