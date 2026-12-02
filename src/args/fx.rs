@@ -15,6 +15,9 @@ pub(crate) enum ParamRef {
 pub(crate) struct FxRef {
     /// Zero-based track index; -1 is the master track.
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     /// Zero-based FX index from `list_fx`.
     pub(crate) fx: u32,
 }
@@ -23,6 +26,9 @@ pub(crate) struct FxRef {
 pub(crate) struct AddFxArgs {
     /// Zero-based track index; -1 is the master track.
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     /// FX name as REAPER shows it, for example `VST: ReaEQ (Cockos)` or just `ReaEQ`.
     pub(crate) name: String,
 }
@@ -30,6 +36,9 @@ pub(crate) struct AddFxArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetFxEnabledArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     pub(crate) fx: u32,
     pub(crate) enabled: bool,
 }
@@ -37,6 +46,9 @@ pub(crate) struct SetFxEnabledArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetFxParamArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     pub(crate) fx: u32,
     /// Parameter index or name.
     pub(crate) param: ParamRef,
@@ -70,6 +82,9 @@ pub(crate) struct ParamEntry {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetFxParamsArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     pub(crate) fx: u32,
     /// Parameters to set; a failed entry is reported and the rest still apply.
     pub(crate) params: Vec<ParamEntry>,
@@ -78,6 +93,9 @@ pub(crate) struct SetFxParamsArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetFxPresetArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     pub(crate) fx: u32,
     /// Preset name as REAPER lists it for the plugin.
     pub(crate) preset: String,
@@ -86,6 +104,9 @@ pub(crate) struct SetFxPresetArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct MoveFxArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     /// Current zero-based FX index.
     pub(crate) fx: u32,
     /// Final zero-based FX index in the chain.
@@ -95,6 +116,9 @@ pub(crate) struct MoveFxArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct ParamChoicesArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     pub(crate) fx: u32,
     /// Parameter index or name.
     pub(crate) param: ParamRef,
@@ -106,6 +130,9 @@ pub(crate) struct ParamChoicesArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct FormatFxParamArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     pub(crate) fx: u32,
     /// Parameter index or name.
     pub(crate) param: ParamRef,
@@ -129,6 +156,9 @@ pub(crate) struct EnvelopePoint {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetFxEnvelopeArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     pub(crate) fx: u32,
     /// Parameter index or name.
     pub(crate) param: ParamRef,
@@ -150,6 +180,9 @@ pub(crate) struct PinMapping {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetFxPinsArgs {
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     pub(crate) fx: u32,
     pub(crate) pins: Vec<PinMapping>,
 }
@@ -226,4 +259,13 @@ pub(crate) struct SetEnvelopeActiveArgs {
     pub(crate) fx: Option<u32>,
     /// true switches the envelope on, false off (the points are kept).
     pub(crate) active: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct FxChainRef {
+    /// Zero-based track index; -1 is the master track.
+    pub(crate) track: i32,
+    /// Item index on the track: list the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
 }

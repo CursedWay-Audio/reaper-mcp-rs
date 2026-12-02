@@ -70,6 +70,29 @@ if presets.get("presets"):
     applied = ok("set_fx_preset", {"track": VOX, "fx": 0, "preset": chosen}) or {}
     check(f"preset {chosen!r} applied", applied.get("preset") == chosen, applied)
 
+# Take FX: the same tools with `item` work on the vocal item's active take (#52) ------------------
+take = {"track": VOX, "item": 0}
+ok("add_fx", {**take, "name": "ReaEQ"})
+ok("add_fx", {**take, "name": "ReaComp"})
+take_fx = [f.get("name", "") for f in ok("list_fx", take) or []]
+check("the take has ReaEQ and ReaComp", len(take_fx) == 2 and "ReaEQ" in take_fx[0] and "ReaComp" in take_fx[1], take_fx)
+track_fx = [f.get("name", "") for f in ok("list_fx", {"track": VOX}) or []]
+check("the track chain is unchanged by take FX", len(track_fx) == 2, track_fx)
+gain = ok("set_fx_param", {**take, "fx": 0, "param": "Gain-Low Shelf", "display_value": -4}) or {}
+check("a take FX parameter set by display value", gain.get("formatted") == "-4.0", gain)
+moved = ok("move_fx", {**take, "fx": 1, "to_index": 0}) or {}
+check("take FX reordered", "ReaComp" in (moved.get("fx") or [""])[0], moved)
+take_presets = ok("list_fx_presets", {**take, "fx": 1}) or {}
+check("take FX presets are named", len(take_presets.get("presets", [])) == take_presets.get("count", -1) > 0,
+      take_presets)
+env = ok("set_fx_envelope", {**take, "fx": 0, "param": "Threshold", "points": [
+    {"time": 0, "value": 0.3}, {"time": 1, "value": 0.6}]}) or {}
+check("a take FX envelope with two points", env.get("points") == 2, env)
+mod = ok("set_param_modulation", {**take, "fx": 0, "param": "Ratio", "lfo": {"active": True, "shape": "square"}}) or {}
+check("an LFO on a take FX parameter", mod.get("lfo", {}).get("shape") == "square", mod)
+ok("remove_fx", {**take, "fx": 1})
+check("one take FX left", len(ok("list_fx", take) or []) == 1)
+
 # Pins, FX envelopes, modulation ----------------------------------------------------------------
 pins = ok("get_fx_pins", {"track": VOX, "fx": 1}) or {}
 check("ReaComp has input and output pins", pins.get("input_pin_count", 0) >= 2 and pins.get("output_pin_count", 0) >= 2,

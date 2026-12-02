@@ -28,6 +28,9 @@ pub(crate) struct MoveFxToContainerArgs {
 pub(crate) struct ParamTargetArgs {
     /// Zero-based track index; -1 is the master track.
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     /// FX index, or an address inside a container from `list_fx_tree`.
     pub(crate) fx: i32,
     /// Parameter index or name.
@@ -102,6 +105,9 @@ pub(crate) struct AcsSettings {
 pub(crate) struct SetParamModulationArgs {
     /// Zero-based track index; -1 is the master track.
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     /// FX index, or an address inside a container from `list_fx_tree`.
     pub(crate) fx: i32,
     /// Parameter index or name.
@@ -124,6 +130,9 @@ pub(crate) struct SetParamModulationArgs {
 pub(crate) struct SetParamLinkArgs {
     /// Zero-based track index; -1 is the master track.
     pub(crate) track: i32,
+    /// Item index on the track: work on the FX of its active take instead of the track's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     /// FX whose parameter follows.
     pub(crate) fx: i32,
     /// Parameter that follows, index or name.

@@ -4,10 +4,10 @@
 
 local S, handlers = ...
 
-local find_param, fx_name, require_int, resolve_fx, resolve_track, undo = S.find_param, S.fx_name, S.require_int, S.resolve_fx, S.resolve_track, S.undo
+local find_param, fx_call, fx_name, require_int, resolve_chain, resolve_fx, resolve_track, undo = S.find_param, S.fx_call, S.fx_name, S.require_int, S.resolve_chain, S.resolve_fx, S.resolve_track, S.undo
 
 local function named(track, fx, key)
-  local ok, value = reaper.TrackFX_GetNamedConfigParm(track, fx, key)
+  local ok, value = fx_call(track, "GetNamedConfigParm", fx, key)
   if not ok then return nil end
   return value
 end
@@ -98,10 +98,11 @@ local function describe_modulation(track, fx, param)
     baseline = number_of(track, fx, base .. "mod.baseline"), lfo = lfo, acs = acs, link = link }
 end
 
+-- The FX parameter the arguments name, on a track's chain or (with `item`) a take's.
 local function target(args)
-  local track = resolve_track(args.track)
-  local fx = resolve_fx(track, args.fx)
-  return track, fx, find_param(track, fx, args.param)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  return chain, fx, find_param(chain, fx, args.param)
 end
 
 handlers.get_param_modulation = function(args)
@@ -110,7 +111,7 @@ end
 
 local function set_named(track, fx, key, value)
   if type(value) == "boolean" then value = value and 1 or 0 end
-  if not reaper.TrackFX_SetNamedConfigParm(track, fx, key, tostring(value)) then
+  if not fx_call(track, "SetNamedConfigParm", fx, key, tostring(value)) then
     error("REAPER refused " .. key .. " (parameter modulation needs REAPER 6.37 or later)", 0)
   end
 end

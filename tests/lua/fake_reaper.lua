@@ -474,7 +474,19 @@ fake = {
     return true
   end,
   TrackFX_GetIOSize = function() return 2, 2, 2 end,
-  TrackFX_GetPinMappings = function(_, _, _, pin) return 1 << pin, 0 end,
+  -- Pin mappings: each FX pin reads a bitmask of channels; by default pin N reads channel N + 1.
+  TrackFX_GetPinMappings = function(track, fx, is_output, pin)
+    local f = fx_at(track, fx)
+    local stored = f and f.pins and f.pins[is_output .. ":" .. pin]
+    return stored or (1 << pin), 0
+  end,
+  TrackFX_SetPinMappings = function(track, fx, is_output, pin, low)
+    local f = fx_at(track, fx)
+    if not f then return false end
+    f.pins = f.pins or {}
+    f.pins[is_output .. ":" .. pin] = low
+    return true
+  end,
   TrackFX_GetNumParams = function(track, fx) return #fx_at(track, fx).params end,
   TrackFX_GetParamName = function(track, fx, param) return true, fx_at(track, fx).params[param + 1].spec.name end,
   TrackFX_GetParam = function(track, fx, param)
@@ -559,7 +571,7 @@ fake = {
     return item
   end,
   AddTakeToMediaItem = function(item)
-    local take = { name = "", item = item, stretch = {}, markers = {},
+    local take = { name = "", item = item, stretch = {}, markers = {}, fx = {},
       info = { D_STARTOFFS = 0, D_PAN = 0, I_CHANMODE = 0, D_VOL = 1, D_PLAYRATE = 1 } }
     table.insert(item.takes, take)
     item.active = take
@@ -863,6 +875,16 @@ fake = {
     return index + 1, m.is_region, m.position, m.region_end, m.name, m.number, m.color
   end,
 }
+
+-- Take FX work like track FX on the take's own chain (the fake keeps it in take.fx).
+local take_fx = {}
+for name, fn in pairs(fake) do
+  local suffix = name:match("^TrackFX_(.+)$")
+  if suffix then take_fx["TakeFX_" .. suffix] = fn end
+end
+for name, fn in pairs(take_fx) do fake[name] = fake[name] or fn end
+fake.TakeFX_CopyToTake = fake.TrackFX_CopyToTrack
+fake.TakeFX_GetEnvelope = fake.GetFXEnvelope
 
 reaper = setmetatable(fake, {
   __index = function(_, name)
