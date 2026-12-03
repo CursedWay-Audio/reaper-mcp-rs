@@ -13,12 +13,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Tools that cannot run in the Linux end-to-end run yet, with the reason.
-NOT_COVERED = {
-    "inspect_reaper_windows": "Windows only; the Windows end-to-end run is #48",
-    "close_reaper_fx_windows": "Windows only; the Windows end-to-end run is #48",
-    "restart_bridge": "Windows only; the Windows end-to-end run is #48",
-}
+# Tools that cannot run in the end-to-end run, with the reason. None at the moment.
+NOT_COVERED = {}
 
 
 def main():

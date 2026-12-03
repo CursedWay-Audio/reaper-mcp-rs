@@ -17,6 +17,7 @@ class Client:
     def __init__(self, server, ipc, quiet=False):
         self._proc = subprocess.Popen(
             [server], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            encoding="utf-8",  # the server speaks UTF-8; the default is the ANSI code page on Windows
             env={**os.environ, "REAPER_MCP_DIR": ipc},
         )
         self._request_id = 0

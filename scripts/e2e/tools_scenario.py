@@ -6,6 +6,7 @@ Usage: python3 -I tools_scenario.py <reaper-mcp-rs binary> <IPC directory> <work
 
 Expects REAPER with the bridge running. Works in a new project tab and closes it at the end.
 """
+import glob
 import os
 import subprocess
 import sys
@@ -38,6 +39,8 @@ check("analyze_item reports an item from the project start", item.get("source") 
       and abs(item.get("start_seconds", -1)) < 0.01 and len(item.get("peaks", [])) == 20, item.get("peaks"))
 # The vocal starts singing 4 s into its file, so 6 s into the project with the item at 2 s.
 track = ok("analyze_track", {"track": VERB, "start_seconds": 0, "end_seconds": 8, "peak_windows": 4}) or {}
+check("the analysis left no temporary audio file in the IPC directory",
+      not glob.glob(os.path.join(ipc, "audio-*.f32")), glob.glob(os.path.join(ipc, "audio-*")))
 peaks = track.get("peaks", [])
 check("analyze_track reads from the project start: silent until the vocal sings at 6 s",
       [p.get("silent") for p in peaks] == [True, True, True, False] and peaks[0].get("start_seconds") == 0, peaks)
@@ -176,6 +179,51 @@ check("delete_track removed it", deleted.get("track_count") == before, deleted)
 reloaded = ok("reload_bridge") or {}
 check("the bridge reloaded its handlers", reloaded.get("reloaded") is True, reloaded)
 check("the bridge still answers after the reload", (ok("health") or {}).get("connected") is True)
+
+# Windows-only tools (#71): they look at every REAPER process, so the window below is only closed when
+# this scenario opened it (its title was not there before); a window of someone else is never touched.
+if sys.platform == "win32":
+    import time
+
+    def window_titles():
+        found = call("inspect_reaper_windows")[1]  # polled, so not one check per call
+        found = found if isinstance(found, dict) else {}
+        return [w.get("title") for p in found.get("processes", []) for w in p.get("windows", [])]
+
+    # An empty chain opens the "Add FX" browser instead, so the master track gets an effect first.
+    master_fx = ok("add_fx", {"track": -1, "name": "ReaEQ"}) or {}
+    seen = set(window_titles())
+    ok("run_action", {"command_id": 40846})  # Track: View FX chain for master track
+    opened = []
+    for _ in range(20):
+        opened = [t for t in window_titles() if t not in seen and (t or "").startswith("FX: Master")]
+        if opened:
+            break
+        time.sleep(0.25)
+    check("inspect_reaper_windows lists the FX window that was opened", len(opened) == 1,
+          (opened, [t for t in window_titles() if t not in seen]))
+    if opened:
+        closed = ok("close_reaper_fx_windows", {"title_prefix": opened[0]}) or {}
+        check("close_reaper_fx_windows posted WM_CLOSE to it", closed.get("posted_count") == 1, closed)
+        for _ in range(20):
+            if opened[0] not in window_titles():
+                break
+            time.sleep(0.25)
+        check("the FX window is gone", opened[0] not in window_titles(), window_titles())
+    ok("remove_fx", {"track": -1, "fx": master_fx.get("index", 0)})
+    success, refused = call("close_reaper_fx_windows", {"title_prefix": ""})
+    check("an empty title_prefix is refused", not success, refused)
+
+    # restart_bridge starts the bridge in "the" REAPER with a main window; with other REAPER instances
+    # open it could reach the wrong one, so it only runs when this is the only REAPER.
+    reaper_processes = (ok("inspect_reaper_windows") or {}).get("processes", [])
+    if len(reaper_processes) == 1:
+        restarted = ok("restart_bridge") or {}
+        check("restart_bridge requested the launch", restarted.get("launch_requested") is True, restarted)
+        time.sleep(3)
+        check("the bridge answers after restart_bridge", (ok("health") or {}).get("connected") is True)
+    else:
+        print(f"SKIP restart_bridge: {len(reaper_processes)} REAPER processes are running")
 
 projects = ok("list_projects") or {}
 tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects
