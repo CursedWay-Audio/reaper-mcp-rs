@@ -99,6 +99,10 @@ an empty project on its own virtual X display (Xvnc or Xvfb) and runs the scenar
 - `scripts/e2e/tools_scenario.py` covers the tools the others do not reach: FX parameters, choices,
   presets, pins and envelopes, sends, a multi-output instrument (ReaSynDr), item and track moves, media
   offline, project settings, actions and reloading the bridge.
+- `scripts/e2e/dialogs_scenario.py` writes two small projects that make REAPER open "Project Settings"
+  (notes shown on load) and "Project Load Warning" (unknown token), opens each with and without
+  `REAPER_MCP_CLOSE_DIALOGS=1`, and checks `closed_dialogs`, the timeout hint, `show_on_load` and the
+  notes' line ends. No download needed. Windows needs it too: the dialog handling differs per platform.
 - `scripts/e2e/multi_scenario.py` starts a second REAPER (`-newinst`) on its own IPC directory, checks
   that each server reaches only its own instance, and runs two server processes on one REAPER at once.
 - With `--samples`, `scripts/e2e/samples_scenario.py` opens eight of the old sample projects
