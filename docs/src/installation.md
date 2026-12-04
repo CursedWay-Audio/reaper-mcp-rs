@@ -68,8 +68,8 @@ On Windows the installer scripts work in Windows PowerShell 5 and PowerShell 7, 
 with spaces or non-ASCII characters in the paths (checked on Windows 11). `-Startup` writes the
 `__startup.lua` line once, however often you run the script. For a portable REAPER, start it with
 `-cfgfile <dir>\reaper.ini`: otherwise REAPER takes `%APPDATA%\REAPER` as its resource directory and
-never loads the bridge installed in the portable folder. Claude Desktop reads its servers from
-`%APPDATA%\Claude\claude_desktop_config.json` (see [Clients](clients.md)).
+never loads the bridge installed in the portable folder. For the MCP client config see
+[Clients](clients.md).
 
 ## From source
 

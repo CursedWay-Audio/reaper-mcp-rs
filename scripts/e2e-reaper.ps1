@@ -7,8 +7,8 @@
 # -Samples also runs the old sample projects Cockos publishes (downloaded once into
 # %LOCALAPPDATA%\reaper-mcp-e2e\samples; they are not part of this repository).
 #
-# The directory is the one with reaper.exe and a reaper.ini (a portable install), so the run never
-# touches %APPDATA%\REAPER. Use a copy kept for testing: the bridge is installed into it and starts
+# The directory is the one with reaper.exe and a reaper.ini (a portable install), so the run leaves
+# %APPDATA%\REAPER alone (only the optional restart_bridge step uses the bridge installed there). Use a copy kept for testing: the bridge is installed into it and starts
 # with it. Evaluation mode is enough. Needs cargo and Python 3 (`python`, `python3` or `py -3`).
 param(
     [Parameter(Mandatory)][string]$ReaperDir,

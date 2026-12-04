@@ -181,7 +181,8 @@ check("the bridge reloaded its handlers", reloaded.get("reloaded") is True, relo
 check("the bridge still answers after the reload", (ok("health") or {}).get("connected") is True)
 
 # Windows-only tools (#71): they look at every REAPER process, so the window below is only closed when
-# this scenario opened it (its title was not there before); a window of someone else is never touched.
+# this scenario opened it (its title was not there before). close_reaper_fx_windows looks at every REAPER
+# process, so run this against a test REAPER, not while the same window is open in another one.
 if sys.platform == "win32":
     import time
 
@@ -215,15 +216,20 @@ if sys.platform == "win32":
     check("an empty title_prefix is refused", not success, refused)
 
     # restart_bridge starts the bridge in "the" REAPER with a main window; with other REAPER instances
-    # open it could reach the wrong one, so it only runs when this is the only REAPER.
+    # open it could reach the wrong one, so it only runs when this is the only REAPER. It always loads
+    # the bridge installed in %APPDATA%\REAPER (and writes its startup wrapper there), so it also needs
+    # that install; a portable-only machine skips the step.
     reaper_processes = (ok("inspect_reaper_windows") or {}).get("processes", [])
-    if len(reaper_processes) == 1:
+    installed = os.path.join(os.environ.get("APPDATA", ""), "REAPER", "Scripts", "reaper-mcp", "reaper_mcp_bridge.lua")
+    if len(reaper_processes) != 1:
+        print(f"SKIP restart_bridge: {len(reaper_processes)} REAPER processes are running")
+    elif not os.path.isfile(installed):
+        print(f"SKIP restart_bridge: no bridge installed in {installed}")
+    else:
         restarted = ok("restart_bridge") or {}
         check("restart_bridge requested the launch", restarted.get("launch_requested") is True, restarted)
         time.sleep(3)
         check("the bridge answers after restart_bridge", (ok("health") or {}).get("connected") is True)
-    else:
-        print(f"SKIP restart_bridge: {len(reaper_processes)} REAPER processes are running")
 
 projects = ok("list_projects") or {}
 tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects

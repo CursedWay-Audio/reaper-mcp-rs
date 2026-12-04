@@ -72,10 +72,13 @@ for name, path, title in CASES:
     # Close it the way a user would so the bridge answers again.
     closed = without.ok("close_reaper_fx_windows", {"title_prefix": title}) or {}
     check(f"{name}: WM_CLOSE was posted to it", closed.get("posted_count", 0) >= 1, closed)
-    for _ in range(20):
-        if (without.ok("health") or {}).get("connected") is True and title not in str(without.ok("inspect_reaper_windows")):
+    for _ in range(20):  # polled with call(), so it adds no check per round
+        connected = (without.call("health")[1] or {}).get("connected") is True
+        if connected and title not in str(without.call("inspect_reaper_windows")[1]):
             break
         time.sleep(1)
     check(f"{name}: the bridge answers again", (without.ok("health") or {}).get("connected") is True)
 with_flag.ok("open_project", {"path": quiet, "discard_unsaved": True})
+with_flag.close()
+without.close()
 finish()

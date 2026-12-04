@@ -102,7 +102,8 @@ an empty project on its own virtual X display (Xvnc or Xvfb) and runs the scenar
 - `scripts/e2e/dialogs_scenario.py` writes two small projects that make REAPER open "Project Settings"
   (notes shown on load) and "Project Load Warning" (unknown token), opens each with and without
   `REAPER_MCP_CLOSE_DIALOGS=1`, and checks `closed_dialogs`, the timeout hint, `show_on_load` and the
-  notes' line ends. No download needed. Windows needs it too: the dialog handling differs per platform.
+  notes' line ends. No download needed. Only `scripts/e2e-reaper.ps1` runs it so far; on Linux the same
+  dialogs are exercised by `--samples`.
 - `scripts/e2e/multi_scenario.py` starts a second REAPER (`-newinst`) on its own IPC directory, checks
   that each server reaches only its own instance, and runs two server processes on one REAPER at once.
 - With `--samples`, `scripts/e2e/samples_scenario.py` opens eight of the old sample projects
@@ -141,8 +142,9 @@ The script does the same on Windows: it builds the server, installs the bridge i
 - The REAPER it started is closed through its window (a "Save changes?" prompt gets "No") and never
   killed; if it stays open the script says so.
 - `tools_scenario.py` opens a track FX window, checks `inspect_reaper_windows`, closes it with
-  `close_reaper_fx_windows`, and runs `restart_bridge` when it is the only REAPER process (the tool
-  always restarts the first REAPER it finds, so with other instances open the step is skipped).
+  `close_reaper_fx_windows`, and runs `restart_bridge` when it is the only REAPER process and a bridge is
+  installed in `%APPDATA%\REAPER` (the tool always restarts the first REAPER it finds and loads that
+  install, so otherwise the step is skipped, and when it runs it writes its startup wrapper there).
 - `-Samples` runs the Cockos sample projects with `REAPER_MCP_CLOSE_DIALOGS=1` (no `xdotool` needed);
   the zips are cached in `%LOCALAPPDATA%\reaper-mcp-e2e\samples`.
 

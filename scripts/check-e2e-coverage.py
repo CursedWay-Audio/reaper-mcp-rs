@@ -27,7 +27,8 @@ def main():
     called = {tool for tool in tools if re.search(r"[\"']" + tool + r"[\"']", scenarios)}
     missing = [tool for tool in tools if tool not in called and tool not in NOT_COVERED]
     stale = [tool for tool in NOT_COVERED if tool in called or tool not in tools]
-    print(f"{len(called)} of {len(tools)} tools run against a real REAPER; "
+    # Only a text search: a call inside a platform check (the Windows-only tools) counts here too.
+    print(f"{len(called)} of {len(tools)} tools are called by a scenario; "
           f"{len(NOT_COVERED)} listed as not covered yet")
     for tool, reason in NOT_COVERED.items():
         print(f"  not covered: {tool} ({reason})")
