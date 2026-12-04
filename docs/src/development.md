@@ -146,7 +146,8 @@ The script does the same on Windows: it builds the server, installs the bridge i
   installed in `%APPDATA%\REAPER` (the tool always restarts the first REAPER it finds and loads that
   install, so otherwise the step is skipped, and when it runs it writes its startup wrapper there).
 - `-Samples` runs the Cockos sample projects with `REAPER_MCP_CLOSE_DIALOGS=1` (no `xdotool` needed);
-  the zips are cached in `%LOCALAPPDATA%\reaper-mcp-e2e\samples`.
+  the zips are cached in `~\.cache\reaper-mcp-e2e\samples` (not under `%LOCALAPPDATA%`: a Microsoft Store
+  Python writes there into a private copy that REAPER cannot see).
 
 Every tool must run in a scenario: `python3 scripts/check-e2e-coverage.py` (in CI) fails when a tool is
 neither called by a scenario nor listed in that script with the reason it cannot be run (today none).

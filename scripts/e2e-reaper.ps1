@@ -5,7 +5,9 @@
 #   scripts\e2e-reaper.ps1 [-Samples] [-KeepWork] -ReaperDir <REAPER directory>
 #
 # -Samples also runs the old sample projects Cockos publishes (downloaded once into
-# %LOCALAPPDATA%\reaper-mcp-e2e\samples; they are not part of this repository).
+# ~\.cache\reaper-mcp-e2e\samples, like the Linux script; they are not part of this repository).
+# Not under %LOCALAPPDATA%: a Microsoft Store Python redirects its writes there to a private copy
+# that REAPER does not see.
 #
 # The directory is the one with reaper.exe and a reaper.ini (a portable install), so the run leaves
 # %APPDATA%\REAPER alone (only the optional restart_bridge step uses the bridge installed there). Use a copy kept for testing: the bridge is installed into it and starts
@@ -151,7 +153,7 @@ try {
 
     if ($Samples) {
         Write-Host '== Cockos sample projects'
-        $cache = Join-Path $env:LOCALAPPDATA 'reaper-mcp-e2e\samples'
+        $cache = Join-Path $HOME '.cache\reaper-mcp-e2e\samples'
         $env:REAPER_MCP_CLOSE_DIALOGS = '1'
         if ((Invoke-Python (Join-Path $scenarios 'samples_scenario.py') $server $ipc (Join-Path $work 'samples') $cache) -ne 0) { $status = 1 }
         Remove-Item Env:\REAPER_MCP_CLOSE_DIALOGS -ErrorAction SilentlyContinue
