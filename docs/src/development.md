@@ -99,6 +99,11 @@ an empty project on its own virtual X display (Xvnc or Xvfb) and runs the scenar
 - `scripts/e2e/tools_scenario.py` covers the tools the others do not reach: FX parameters, choices,
   presets, pins and envelopes, sends, a multi-output instrument (ReaSynDr), item and track moves, media
   offline, project settings, actions and reloading the bridge.
+- `scripts/e2e/dialogs_scenario.py` writes two small projects that make REAPER open "Project Settings"
+  (notes shown on load) and "Project Load Warning" (unknown token), opens each with and without
+  `REAPER_MCP_CLOSE_DIALOGS=1`, and checks `closed_dialogs`, the timeout hint, `show_on_load` and the
+  notes' line ends. No download needed. Only `scripts/e2e-reaper.ps1` runs it so far; on Linux the same
+  dialogs are exercised by `--samples`.
 - `scripts/e2e/multi_scenario.py` starts a second REAPER (`-newinst`) on its own IPC directory, checks
   that each server reaches only its own instance, and runs two server processes on one REAPER at once.
 - With `--samples`, `scripts/e2e/samples_scenario.py` opens eight of the old sample projects
@@ -114,6 +119,35 @@ needs `xdotool`. Each check prints one line, and
 the run fails when a value is wrong. It uses only REAPER's bundled plugins and works in evaluation
 mode. Run it before a release and after changing a handler; extend a scenario when a tool changes.
 
+### On Windows
+
+```powershell
+Copy-Item 'C:\Program Files\REAPER (x64)' C:\opt\reaper-test -Recurse
+New-Item C:\opt\reaper-test\reaper.ini -ItemType File     # portable: leaves %APPDATA%\REAPER alone
+scripts\e2e-reaper.ps1 [-Samples] [-KeepWork] -ReaperDir C:\opt\reaper-test
+```
+
+The script does the same on Windows: it builds the server, installs the bridge into the copy
+(`install-bridge.ps1 -Startup`), starts REAPER and runs the same scenarios. Needs `cargo` and Python 3
+(`python`, `python3` or `py -3`). Things it handles that a hand-made run trips over:
+
+- REAPER is started with `-newinst -cfgfile <dir>\reaper.ini`. Without `-newinst` a running REAPER takes
+  over the command line (a new tab in your session); without `-cfgfile` a copy made by the installer
+  falls back to `%APPDATA%\REAPER` and loads the bridge installed there.
+- A fresh profile opens first-run dialogs (audio device, new version, About). The script answers them
+  with "No" (or closes them) and waits for the plug-in scan to finish; closing the scan window makes
+  `add_fx` fail.
+- The work directory is `%TEMP%\reaper-mcp-e2e <non-ASCII> <id>`, so paths with spaces and non-ASCII
+  characters are exercised on every run.
+- The REAPER it started is closed through its window (a "Save changes?" prompt gets "No") and never
+  killed; if it stays open the script says so.
+- `tools_scenario.py` opens a track FX window, checks `inspect_reaper_windows`, closes it with
+  `close_reaper_fx_windows`, and runs `restart_bridge` when it is the only REAPER process and a bridge is
+  installed in `%APPDATA%\REAPER` (the tool always restarts the first REAPER it finds and loads that
+  install, so otherwise the step is skipped, and when it runs it writes its startup wrapper there).
+- `-Samples` runs the Cockos sample projects with `REAPER_MCP_CLOSE_DIALOGS=1` (no `xdotool` needed);
+  the zips are cached in `%LOCALAPPDATA%\reaper-mcp-e2e\samples`.
+
 Every tool must run in a scenario: `python3 scripts/check-e2e-coverage.py` (in CI) fails when a tool is
-neither called by a scenario nor listed in that script with the reason it cannot be yet (today the three
-Windows-only tools, until the Windows run in #48). A new tool therefore comes with its scenario steps.
+neither called by a scenario nor listed in that script with the reason it cannot be run (today none).
+A new tool therefore comes with its scenario steps.

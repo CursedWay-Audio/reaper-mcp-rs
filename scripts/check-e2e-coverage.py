@@ -13,12 +13,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Tools that cannot run in the Linux end-to-end run yet, with the reason.
-NOT_COVERED = {
-    "inspect_reaper_windows": "Windows only; the Windows end-to-end run is #48",
-    "close_reaper_fx_windows": "Windows only; the Windows end-to-end run is #48",
-    "restart_bridge": "Windows only; the Windows end-to-end run is #48",
-}
+# Tools that cannot run in the end-to-end run, with the reason. None at the moment.
+NOT_COVERED = {}
 
 
 def main():
@@ -31,7 +27,8 @@ def main():
     called = {tool for tool in tools if re.search(r"[\"']" + tool + r"[\"']", scenarios)}
     missing = [tool for tool in tools if tool not in called and tool not in NOT_COVERED]
     stale = [tool for tool in NOT_COVERED if tool in called or tool not in tools]
-    print(f"{len(called)} of {len(tools)} tools run against a real REAPER; "
+    # Only a text search: a call inside a platform check (the Windows-only tools) counts here too.
+    print(f"{len(called)} of {len(tools)} tools are called by a scenario; "
           f"{len(NOT_COVERED)} listed as not covered yet")
     for tool, reason in NOT_COVERED.items():
         print(f"  not covered: {tool} ({reason})")

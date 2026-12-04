@@ -1,0 +1,84 @@
+"""End-to-end scenario for projects that open a blocking window on load (#37, #54), without the
+Cockos downloads: it writes two small .rpp files itself.
+
+Usage: python3 -I dialogs_scenario.py <reaper-mcp-rs binary> <IPC directory> <work directory>
+
+- `shows-notes.rpp` has "show notes on project load" set, so REAPER opens "Project Settings".
+- `unknown-token.rpp` has a token this REAPER does not know, so REAPER opens "Project Load Warning".
+Each is opened once with REAPER_MCP_CLOSE_DIALOGS=1 (the window must be closed by the server and
+reported in `closed_dialogs`) and once without it (the command must time out with the hint about the
+flag, with the window still open). Also checks `show_on_load` and that notes keep `\\n` line ends
+and non-ASCII text through a reopen.
+"""
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_client import Client, check, finish  # noqa: E402
+
+server, ipc, work = sys.argv[1:4]
+folder = os.path.join(work, "dialogs üé")
+os.makedirs(folder, exist_ok=True)
+
+NOTES = "first line\nsecond line üé\nthird"
+HEADER = '<REAPER_PROJECT 0.1 "7.0/win64" 1700000000\n'
+
+
+def write(name, body):
+    path = os.path.join(folder, name)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(HEADER + body + ">\n")
+    return path
+
+
+notes_block = "  <NOTES 1 2\n" + "".join(f"    |{line}\n" for line in NOTES.split("\n")) + "  >\n"
+shows_notes = write("shows-notes.rpp", notes_block + "  TEMPO 120 4 4\n")
+unknown = write("unknown-token.rpp", "  RPR_FUTURE_TOKEN 1 2 3\n  <RPR_FUTURE_BLOCK\n  >\n  TEMPO 120 4 4\n")
+quiet = write("plain.rpp", "  TEMPO 120 4 4\n")
+
+CASES = [("shows-notes", shows_notes, "Project Settings"), ("unknown-token", unknown, "Project Load Warning")]
+
+# With the flag: the server closes the window.
+os.environ["REAPER_MCP_CLOSE_DIALOGS"] = "1"
+with_flag = Client(server, ipc)
+check("health: connected", (with_flag.ok("health") or {}).get("connected") is True)
+for name, path, title in CASES:
+    print(f"-- {name} with REAPER_MCP_CLOSE_DIALOGS=1")
+    opened = with_flag.ok("open_project", {"path": path, "discard_unsaved": True})
+    check(f"{name}: the server closed REAPER's {title} window", title in (opened or {}).get("closed_dialogs", []),
+          (opened or {}).get("closed_dialogs"))
+    windows = with_flag.ok("inspect_reaper_windows") or {}
+    check(f"{name}: no {title} window is left", title not in str(windows), windows)
+    notes = with_flag.ok("get_project_notes") or {}
+    check(f"{name}: show_on_load is {name == 'shows-notes'}", notes.get("show_on_load") is (name == "shows-notes"), notes)
+    if name == "shows-notes":
+        check("notes read back with \\n line ends and non-ASCII text", notes.get("notes") == NOTES, notes.get("notes"))
+opened = with_flag.ok("open_project", {"path": quiet, "discard_unsaved": True})
+check("a plain project closes no window", not (opened or {}).get("closed_dialogs"), opened)
+notes = with_flag.ok("get_project_notes") or {}
+check("a plain project does not show its notes on load", notes.get("show_on_load") is False, notes)
+
+# Without the flag: the command times out with a hint, and the window stays until closed by hand.
+os.environ.pop("REAPER_MCP_CLOSE_DIALOGS")
+without = Client(server, ipc)
+for name, path, title in CASES:
+    print(f"-- {name} without the flag")
+    success, text = without.call("open_project", {"path": path, "discard_unsaved": True})
+    check(f"{name}: open_project times out and names REAPER_MCP_CLOSE_DIALOGS=1",
+          not success and "REAPER_MCP_CLOSE_DIALOGS=1" in text, text[:200])
+    windows = without.ok("inspect_reaper_windows") or {}
+    check(f"{name}: the {title} window is still open", title in str(windows), windows)
+    # Close it the way a user would so the bridge answers again.
+    closed = without.ok("close_reaper_fx_windows", {"title_prefix": title}) or {}
+    check(f"{name}: WM_CLOSE was posted to it", closed.get("posted_count", 0) >= 1, closed)
+    for _ in range(20):  # polled with call(), so it adds no check per round
+        connected = (without.call("health")[1] or {}).get("connected") is True
+        if connected and title not in str(without.call("inspect_reaper_windows")[1]):
+            break
+        time.sleep(1)
+    check(f"{name}: the bridge answers again", (without.ok("health") or {}).get("connected") is True)
+with_flag.ok("open_project", {"path": quiet, "discard_unsaved": True})
+with_flag.close()
+without.close()
+finish()
