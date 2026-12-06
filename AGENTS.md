@@ -60,7 +60,7 @@ something cannot be tested.
   `gh pr checks --watch`. Never merge by hand or with `--admin`. Small tasks of one subsystem go into one pull
   request (`Closes #A`, `Closes #B`). Dependabot's pull requests get auto-merge from
   `dependabot-automerge.yml`; the same workflow arms a marked pull request as the owner (`RELEASE_TOKEN`).
-- The one required check is `CI passed` (job `ok` in `ci.yml`): it fails unless every other job succeeded (`scripts/check-needs.py`); a new job must be added to its `needs`. The job `review bot finished` waits up to 45 minutes for the Kilo review; Dependabot and release
+- The one required check is `CI passed` (job `ok` in `ci.yml`): it fails unless every other job of `ci.yml` succeeded (`scripts/check-needs.py`), including the secret scan; a new job must be added to its `needs`. `audit.yml` (RustSec, scheduled and on `Cargo.lock` changes) is not part of it. The job `review bot finished` waits up to 45 minutes for the Kilo review; Dependabot and release
   pull requests pass at once.
 - Commit messages and pull request titles are [Conventional Commits](https://www.conventionalcommits.org)
   (`feat:`, `fix:`, `docs:`, `refactor:`, `ci:`, `chore:`); the changelog and versions come from them.
