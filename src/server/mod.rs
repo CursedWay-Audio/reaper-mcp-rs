@@ -634,7 +634,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Write the active MIDI take of an item to a format-0 .mid file with the take's own resolution and the project tempo and time signature at the item, so the notes keep their place. Muted events are left out. Acts on the active project tab."
+        description = "Write the active MIDI take of an item to a format-0 .mid file with the take's own resolution and the project tempo and time signature at the item, so the notes keep their place. Muted events are left out. Limits: the whole source is written from tick 0, so a trimmed (start offset) or looped item is not clipped or repeated (the result warns). Acts on the active project tab."
     )]
     async fn export_midi_item(
         &self,

@@ -87,11 +87,14 @@ handlers.copy_items = function(args)
 
   reaper.Undo_BeginBlock2(dest_proj)
   local made, saved_tempo = {}, nil
+  -- Handles first: copies added to the same track must not shift which items are copied.
+  local sources = {}
+  for _, i in ipairs(wanted) do sources[i] = reaper.GetTrackMediaItem(source_track, i) end
   local ok, result = pcall(function()
     local copied, warnings = {}, {}
     -- Notes are stored in quarter notes: at another tempo they play at other times. Opt in, because
     -- it replaces the tempo map of the destination.
-    if args.copy_tempo_map == true then
+    if args.copy_tempo_map == true and source_proj ~= dest_proj then
       saved_tempo = {}
       for i = 0, reaper.CountTempoTimeSigMarkers(dest_proj) - 1 do
         saved_tempo[#saved_tempo + 1] = { reaper.GetTempoTimeSigMarker(dest_proj, i) }
@@ -106,7 +109,7 @@ handlers.copy_items = function(args)
       reaper.UpdateTimeline()
     end
     for _, i in ipairs(wanted) do
-      local item = reaper.GetTrackMediaItem(source_track, i)
+      local item = sources[i]
       local got, chunk = reaper.GetItemStateChunk(item, "", false)
       if not got then error("REAPER could not read item " .. i, 0) end
       local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
@@ -301,6 +304,7 @@ local function parse_smf(data)
   if data:sub(1, 4) ~= "MThd" then error("not a MIDI file (no MThd header)", 0) end
   local header_len = string.unpack(">I4", data, 5)
   local _, track_count, division = string.unpack(">I2I2I2", data, 9)
+  if header_len < 6 or division == 0 then error("bad MIDI file header", 0) end
   if division & 0x8000 ~= 0 then error("MIDI files with SMPTE timing are not supported", 0) end
   local events, end_tick, pos = {}, 0, 9 + header_len
   while pos + 8 <= #data + 1 do
