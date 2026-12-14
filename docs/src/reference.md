@@ -1,6 +1,6 @@
 # Tool reference
 
-All 142 tools with their arguments, generated from the tool definitions. To change a
+All 145 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -145,6 +145,20 @@ Frequency and level comparison of two WAV files, for example your render against
 | `b` (required) | string | File B, compared against A (for example your render). |
 | `b_start_seconds` | number | Start time in B in seconds (default 0). |
 | `duration_seconds` | number | Length of the compared part in seconds (default: as much as both files have after their start). |
+
+## `copy_items`
+
+Copy items (MIDI and audio) from a track of one open project tab to a track of another, by tab index, without switching tabs. Keeps position, length, takes, MIDI notes and CC, fades and time base; audio files are referenced by full path. Notes are stored in quarter notes, so pass copy_tempo_map when the destination's tempo differs (the result warns about it).
+
+| Argument | Type | Description |
+|---|---|---|
+| `copy_tempo_map` | boolean | Replace the destination's tempo and time-signature markers with the source's first, so notes (stored in quarter notes) fall at the same times and bars (default false). |
+| `dest_project` (required) | integer | Project tab to copy to; may equal `source_project`. |
+| `dest_track` (required) | integer | Zero-based index of the track in that project; the copies are added to it. |
+| `items` | array | Zero-based indexes of the items to copy (`list_items`); every item of the track when omitted. |
+| `offset_seconds` | number | Shift every copy by this many seconds (default 0: same position). |
+| `source_project` (required) | integer | Project tab to copy from (index from `list_projects`). |
+| `source_track` (required) | integer | Zero-based index of the track in that project. |
 
 ## `create_fx_container`
 
@@ -320,6 +334,17 @@ Write the FX of a track (all, or the ones named in fx) to an .RfxChain file with
 | `fx` | array | Only these plugins: FX indexes or parts of their names. Default: the whole chain. |
 | `path` (required) | string | Path of the `.RfxChain` file to write. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `export_midi_item`
+
+Write the active MIDI take of an item to a format-0 .mid file with the take's own resolution and the project tempo and time signature at the item, so the notes keep their place. Muted events are left out. Acts on the active project tab.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `overwrite` | boolean | Replace the file when it exists (default false: the call fails). |
+| `path` (required) | string | Absolute path of the .mid file to write. |
+| `track` (required) | integer |  |
 
 ## `export_mix_template`
 
@@ -499,6 +524,16 @@ Put the FX of an .RfxChain file on a track, after its existing FX (append) or in
 | `mode` | string | `append` (default, after the FX the track has) or `replace`. |
 | `path` (required) | string | Path of an `.RfxChain` file. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `import_midi`
+
+Put the notes and CC of a .mid file on a track as a new MIDI item whose tick 0 is at position_seconds (a first note later in the file stays later) and whose end is the file's end of track. Tempo and time signature in the file are ignored: set the project tempo map first (set_tempo_map). Prefer this to insert_media for MIDI files.
+
+| Argument | Type | Description |
+|---|---|---|
+| `path` (required) | string | Absolute path of the .mid file. |
+| `position_seconds` | number | Project time of the file's first tick in seconds (default 0). A first note later in the file stays later. |
+| `track` (required) | integer |  |
 
 ## `insert_automation_item`
 

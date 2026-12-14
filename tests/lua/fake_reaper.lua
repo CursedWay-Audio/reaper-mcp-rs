@@ -118,6 +118,7 @@ FAKE_PLUGINS = {
 }
 
 -- Global ExtState, by "section/key".
+local fake_snapshots = {}
 local fake_ext = {}
 
 -- The main section's action list: a few built-in actions, one toggle, and a script with a named
@@ -133,6 +134,7 @@ local function fake_action(id)
   for _, action in ipairs(fake_actions) do if action.id == id then return action end end
 end
 
+local project_handle = {}
 local function fake_bpm() return project.tempos[1] and project.tempos[1].bpm or 120 end
 
 -- The files the current render settings write: one per region with "all project regions" bounds,
@@ -774,6 +776,89 @@ fake = {
   MIDI_GetPPQPosFromProjQN = function(take, qn)
     return (qn - take.item.info.D_POSITION * fake_bpm() / 60) * 960
   end,
+  -- Item chunks are opaque here: the chunk names a snapshot of the item that SetItemStateChunk restores.
+  GetItemStateChunk = function(item)
+    fake_snapshots = fake_snapshots or {}
+    local id = #fake_snapshots + 1
+    local takes = {}
+    for _, take in ipairs(item.takes) do
+      takes[#takes + 1] = { name = take.name, source = take.source, info = take.info, midi = take.midi }
+    end
+    fake_snapshots[id] = { info = item.info, takes = takes }
+    return true, "<ITEM\n  FAKEITEM " .. id .. "\n>\n"
+  end,
+  SetItemStateChunk = function(item, chunk)
+    local snapshot = fake_snapshots[tonumber(chunk:match("FAKEITEM (%d+)"))]
+    if not snapshot then return false end
+    local function copy(value)
+      if type(value) ~= "table" then return value end
+      local out = {}
+      for k, v in pairs(value) do out[k] = copy(v) end
+      return out
+    end
+    item.info = copy(snapshot.info)
+    item.takes = {}
+    for _, saved in ipairs(snapshot.takes) do
+      local take = { name = saved.name, source = saved.source, item = item, stretch = {}, markers = {}, fx = {},
+        info = copy(saved.info), midi = copy(saved.midi) }
+      table.insert(item.takes, take)
+      item.active = take
+    end
+    return true
+  end,
+  CountTakes = function(item) return #item.takes end,
+  GetTake = function(item, index) return item.takes[index + 1] end,
+  TimeMap2_timeToQN = function(_, time) return time * fake_bpm() / 60 end,
+  -- The raw event list: notes as note on/off pairs, CC and text events, each with a tick delta.
+  MIDI_GetAllEvts = function(take)
+    local list = {}
+    for _, n in ipairs(take.midi.notes) do
+      local flags = n.muted and 2 or 0
+      list[#list + 1] = { ppq = n.s, order = 1, flags = flags, msg = string.char(0x90 | n.chan, n.pitch, n.vel) }
+      list[#list + 1] = { ppq = n.e, order = 0, flags = flags, msg = string.char(0x80 | n.chan, n.pitch, 0) }
+    end
+    for _, c in ipairs(take.midi.ccs) do
+      local msg = string.char(c.chanmsg | c.chan, c.msg2)
+      if c.chanmsg ~= 0xC0 and c.chanmsg ~= 0xD0 then msg = msg .. string.char(c.msg3) end
+      list[#list + 1] = { ppq = c.ppq, order = 1, flags = c.muted and 2 or 0, msg = msg }
+    end
+    for _, t in ipairs(take.midi.texts) do
+      list[#list + 1] = { ppq = t.ppq, order = 1, flags = t.muted and 2 or 0, msg = "\xFF" .. string.char(t.type) .. t.msg }
+    end
+    table.sort(list, function(a, b) if a.ppq ~= b.ppq then return a.ppq < b.ppq end return a.order < b.order end)
+    local out, last = {}, 0
+    for _, e in ipairs(list) do
+      local ppq = math.floor(e.ppq + 0.5)
+      out[#out + 1] = string.pack("<i4Bs4", ppq - last, e.flags, e.msg)
+      last = ppq
+    end
+    return true, table.concat(out)
+  end,
+  MIDI_SetAllEvts = function(take, raw)
+    local midi = { notes = {}, ccs = {}, texts = {} }
+    local open, tick, pos = {}, 0, 1
+    while pos <= #raw do
+      local offset, flags, len, at = string.unpack("<i4Bi4", raw, pos)
+      local msg = raw:sub(at, at + len - 1)
+      pos, tick = at + len, tick + offset
+      local status, kind = msg:byte(1), msg:byte(1) & 0xF0
+      if status == 0xFF then
+        table.insert(midi.texts, { ppq = tick, muted = flags & 2 ~= 0, type = msg:byte(2), msg = msg:sub(3) })
+      elseif kind == 0x90 and msg:byte(3) > 0 then
+        local key = (status & 0xF) .. ":" .. msg:byte(2)
+        open[key] = open[key] or {}
+        table.insert(open[key], { muted = flags & 2 ~= 0, s = tick, chan = status & 0xF, pitch = msg:byte(2), vel = msg:byte(3) })
+      elseif kind == 0x80 or kind == 0x90 then
+        local note = table.remove(open[(status & 0xF) .. ":" .. msg:byte(2)] or {}, 1)
+        if note then note.e = tick table.insert(midi.notes, note) end
+      else
+        table.insert(midi.ccs, { ppq = tick, muted = flags & 2 ~= 0, chanmsg = kind, chan = status & 0xF,
+          msg2 = msg:byte(2), msg3 = msg:byte(3) or 0, shape = 0, tension = 0 })
+      end
+    end
+    take.midi = midi
+    return true
+  end,
   MIDI_CountEvts = function(take)
     local m = take.midi
     return #m.notes + #m.ccs + #m.texts, #m.notes, #m.ccs, #m.texts
@@ -843,7 +928,11 @@ fake = {
   -- Project info, tempo map and time conversion.
   GetProjectName = function() return "fake-project.rpp" end,
   Master_GetPlayRate = function() return project.play_rate or 1 end,
-  EnumProjects = function() return {}, project.path or "/fake/project.rpp" end,
+  -- One open project tab: the fake has no second project, so copy_items tests copy between tracks.
+  EnumProjects = function(index)
+    if index and index >= 1 then return nil end
+    return project_handle, project.path or "/fake/project.rpp"
+  end,
   -- Opening a project only remembers its path: the fake does not parse .rpp files.
   Main_openProject = function(path) project.path = path:gsub("^noprompt:", "") end,
 
