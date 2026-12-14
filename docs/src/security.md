@@ -8,8 +8,8 @@ your keyboard while REAPER is in front.
 - Change any open project: tracks, routing, FX, items, automation. Edits run inside undo blocks,
   so they can be undone, but an agent can make many changes quickly.
 - Open, save, render and close projects, and write files where REAPER can (renders, templates,
-  FX chains).
-- Read files it is given a path to (`analyze_audio`, `insert_media`, `import_fx_chain`).
+  FX chains, `.mid` files from `export_midi_item`).
+- Read files it is given a path to (`analyze_audio`, `insert_media`, `import_fx_chain`, `import_midi`).
 - Run any REAPER action with `run_action`, including actions from extensions and custom scripts
   you have installed.
 

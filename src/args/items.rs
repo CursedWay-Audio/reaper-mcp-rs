@@ -206,3 +206,47 @@ pub(crate) struct CreateMidiItemArgs {
     pub(crate) start_seconds: f64,
     pub(crate) end_seconds: f64,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct CopyItemsArgs {
+    /// Project tab to copy from (index from `list_projects`).
+    pub(crate) source_project: i32,
+    /// Zero-based index of the track in that project.
+    pub(crate) source_track: i32,
+    /// Project tab to copy to; may equal `source_project`.
+    pub(crate) dest_project: i32,
+    /// Zero-based index of the track in that project; the copies are added to it.
+    pub(crate) dest_track: i32,
+    /// Zero-based indexes of the items to copy (`list_items`); every item of the track when omitted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) items: Option<Vec<i32>>,
+    /// Shift every copy by this many seconds (default 0: same position).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) offset_seconds: Option<f64>,
+    /// Replace the destination's tempo and time-signature markers with the source's first, so notes
+    /// (stored in quarter notes) fall at the same times and bars (default false).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) copy_tempo_map: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ExportMidiItemArgs {
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// Absolute path of the .mid file to write.
+    pub(crate) path: String,
+    /// Replace the file when it exists (default false: the call fails).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) overwrite: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ImportMidiArgs {
+    pub(crate) track: i32,
+    /// Absolute path of the .mid file.
+    pub(crate) path: String,
+    /// Project time of the file's first tick in seconds (default 0). A first note later in the file stays later.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) position_seconds: Option<f64>,
+}

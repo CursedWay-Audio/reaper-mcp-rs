@@ -627,6 +627,30 @@ impl ReaperMcp {
     }
 
     #[tool(
+        description = "Copy items (MIDI and audio) from a track of one open project tab to a track of another, by tab index, without switching tabs. Keeps position, length, takes, MIDI notes and CC, fades and time base; audio files are referenced by full path. Notes are stored in quarter notes, so pass copy_tempo_map when the destination's tempo differs (the result warns about it)."
+    )]
+    async fn copy_items(&self, Parameters(args): Parameters<CopyItemsArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "copy_items", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Write the active MIDI take of an item to a format-0 .mid file with the take's own resolution and the project tempo and time signature at the item, so the notes keep their place. Muted events are left out. Acts on the active project tab."
+    )]
+    async fn export_midi_item(
+        &self,
+        Parameters(args): Parameters<ExportMidiItemArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "export_midi_item", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Put the notes and CC of a .mid file on a track as a new MIDI item whose tick 0 is at position_seconds (a first note later in the file stays later) and whose end is the file's end of track. Tempo and time signature in the file are ignored: set the project tempo map first (set_tempo_map). Prefer this to insert_media for MIDI files."
+    )]
+    async fn import_midi(&self, Parameters(args): Parameters<ImportMidiArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "import_midi", to_args(&args)).await
+    }
+
+    #[tool(
         description = "Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. Use set_envelope_active to switch the envelope on or off."
     )]
     async fn set_envelope_points(

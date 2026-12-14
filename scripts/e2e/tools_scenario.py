@@ -145,6 +145,17 @@ ok("create_midi_item", {"track": DRUMS, "start_seconds": 0, "end_seconds": 2})
 ok("add_midi_notes", {"track": DRUMS, "item": 0, "notes": [
     {"start_seconds": b * 0.25, "end_seconds": b * 0.25 + 0.2, "pitch": pitch, "velocity": 110}
     for b, pitch in enumerate([36, 38, 42, 46, 36, 38, 42, 46])]})
+# MIDI between tabs and files: copy the drum item to another track, write it to a .mid file and read it back
+copied = ok("copy_items", {"source_project": 0, "source_track": DRUMS, "dest_project": 0, "dest_track": VERB}) or {}
+check("the drum item copied with its eight notes", [c.get("notes") for c in copied.get("copied", [])] == [8], copied)
+mid = os.path.join(work, "drums.mid")
+exported = ok("export_midi_item", {"track": DRUMS, "item": 0, "path": mid, "overwrite": True}) or {}
+check("eight notes written to the .mid file", exported.get("notes") == 8, exported)
+imported = ok("import_midi", {"track": VERB, "path": mid, "position_seconds": 0}) or {}
+check("the .mid file reads back as eight notes", imported.get("notes") == 8, imported)
+original = (ok("list_midi_notes", {"track": DRUMS, "item": 0}) or {}).get("notes")
+check("the imported notes equal the original ones", (ok("list_midi_notes", {"track": VERB, "item": 1}) or {}).get("notes") == original)
+
 probe = ok("probe_instrument_outputs", {"track": DRUMS, "directory": os.path.join(work, "probe"),
                                         "start_seconds": 0, "end_seconds": 2}) or {}
 pairs = probe.get("pairs", probe.get("outputs", []))

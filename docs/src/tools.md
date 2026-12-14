@@ -208,6 +208,16 @@ no note moves before the item start. The random numbers come from `seed`: the sa
 notes gives the same result, and the result reports the seed used. `pitch` and a range of note
 starts (`start_seconds`, `end_seconds`) limit which notes change.
 
+`copy_items` copies items (MIDI and audio) from a track of one open project tab to a track of another,
+by tab index (`list_projects`), without switching tabs: position, length, takes, notes, CC, fades and
+time base are kept. Notes are stored in quarter notes, so when the tempos differ the copy sounds at other
+times; the result warns, and `copy_tempo_map` first replaces the destination's tempo and time-signature
+markers with the source's. `export_midi_item` writes the active tab's MIDI item to a format-0 `.mid`
+file (the take's resolution, the project tempo and time signature at the item; muted events are left
+out). `import_midi` puts a `.mid` file on a track as one MIDI item whose tick 0 is at `position_seconds`:
+unlike `insert_media`, a first note that is later in the file does not slide to the insert position,
+and the item ends at the file's end of track.
+
 ## Automation
 
 `set_envelope_points` writes the points of a track envelope: `Volume` with `value_db`, `Pan`, or an
