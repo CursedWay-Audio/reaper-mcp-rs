@@ -137,6 +137,7 @@ fn export_then_import_returns_the_same_notes_at_the_same_place() {
     );
     assert_eq!(exported["ppq"], 960);
     assert_eq!(exported["notes"], 2);
+    assert_eq!(exported["warnings"], json!([]));
     approx(&exported["tempo"], 120.0);
     let imported = reaper.ok(
         "import_midi",

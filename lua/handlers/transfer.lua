@@ -34,10 +34,17 @@ local function absolute_files(item, chunk)
     if name and name ~= "" then files[#files + 1] = name end
   end
   local n = 0
-  return (chunk:gsub('FILE%s+("[^"]*")', function()
+  local out = chunk:gsub('FILE%s+("[^"]*")', function()
     n = n + 1
     if files[n] then return 'FILE "' .. files[n] .. '"' end
-  end))
+  end)
+  -- Names that do not pair up with the FILE lines, or are not full paths, would point at the wrong
+  -- or a missing file in the other project: refuse rather than copy a broken item.
+  for _, name in ipairs(files) do
+    if not (name:match("^%a:[/\\]") or name:match("^[/\\]")) then error("source file is not a full path: " .. name, 0) end
+  end
+  if n ~= #files then error("cannot match the source files of the item to its chunk", 0) end
+  return out
 end
 
 -- Fresh GUIDs: the copy must not share identity with its original (also when both are in one project).
@@ -79,12 +86,16 @@ handlers.copy_items = function(args)
   if type(offset) ~= "number" then error("offset_seconds must be a number", 0) end
 
   reaper.Undo_BeginBlock2(dest_proj)
-  local made = {}
+  local made, saved_tempo = {}, nil
   local ok, result = pcall(function()
     local copied, warnings = {}, {}
     -- Notes are stored in quarter notes: at another tempo they play at other times. Opt in, because
     -- it replaces the tempo map of the destination.
     if args.copy_tempo_map == true then
+      saved_tempo = {}
+      for i = 0, reaper.CountTempoTimeSigMarkers(dest_proj) - 1 do
+        saved_tempo[#saved_tempo + 1] = { reaper.GetTempoTimeSigMarker(dest_proj, i) }
+      end
       for i = reaper.CountTempoTimeSigMarkers(dest_proj) - 1, 0, -1 do reaper.DeleteTempoTimeSigMarker(dest_proj, i) end
       for i = 0, reaper.CountTempoTimeSigMarkers(source_proj) - 1 do
         local _, time, _, _, bpm, num, den, linear = reaper.GetTempoTimeSigMarker(source_proj, i)
@@ -131,9 +142,16 @@ handlers.copy_items = function(args)
     end
     return { copied = copied, warnings = warnings }
   end)
-  -- A failed call leaves nothing half-copied (a replaced tempo map stays: undo it in REAPER).
+  -- A failed call leaves nothing half-copied: the copies go and the old tempo map comes back.
   if not ok then
     for _, copy in ipairs(made) do reaper.DeleteTrackMediaItem(dest_track, copy) end
+    if saved_tempo then
+      for i = reaper.CountTempoTimeSigMarkers(dest_proj) - 1, 0, -1 do reaper.DeleteTempoTimeSigMarker(dest_proj, i) end
+      for _, m in ipairs(saved_tempo) do
+        reaper.SetTempoTimeSigMarker(dest_proj, -1, m[2], -1, -1, m[5], m[6], m[7], m[8])
+      end
+      reaper.UpdateTimeline()
+    end
   end
   reaper.Undo_EndBlock2(dest_proj, "MCP: copy items", -1)
   reaper.MarkProjectDirty(dest_proj)
@@ -213,6 +231,13 @@ handlers.export_midi_item = function(args)
   local start = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
   local length = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
   local ppq = take_ppq(take, start)
+  local warnings = {}
+  if reaper.GetMediaItemTakeInfo_Value(take, "D_STARTOFFS") ~= 0 then
+    warnings[#warnings + 1] = "the take starts inside its source: the file holds the whole source, from tick 0"
+  end
+  if reaper.GetMediaItemInfo_Value(item, "B_LOOPSRC") ~= 0 then
+    warnings[#warnings + 1] = "the item loops its source: the file holds one pass"
+  end
   local ok, raw = reaper.MIDI_GetAllEvts(take, "")
   if not ok then error("REAPER could not read the MIDI events", 0) end
 
@@ -267,7 +292,7 @@ handlers.export_midi_item = function(args)
   file:close()
   local _, notes = reaper.MIDI_CountEvts(take)
   return { path = args.path, ppq = ppq, notes = notes, events = #events, end_tick = end_tick,
-    tempo = bpm, tempo_changes = tempo_changes, skipped_muted = skipped_muted }
+    tempo = bpm, tempo_changes = tempo_changes, skipped_muted = skipped_muted, warnings = warnings }
 end
 
 -- Reads a Standard MIDI File into timed REAPER events. Tempo and time signature are not imported:
