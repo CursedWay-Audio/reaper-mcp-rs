@@ -79,6 +79,7 @@ handlers.copy_items = function(args)
   if type(offset) ~= "number" then error("offset_seconds must be a number", 0) end
 
   reaper.Undo_BeginBlock2(dest_proj)
+  local made = {}
   local ok, result = pcall(function()
     local copied, warnings = {}, {}
     -- Notes are stored in quarter notes: at another tempo they play at other times. Opt in, because
@@ -100,6 +101,7 @@ handlers.copy_items = function(args)
       local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
       local length = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
       local copy = reaper.AddMediaItemToTrack(dest_track)
+      made[#made + 1] = copy
       if not reaper.SetItemStateChunk(copy, strip_guids(absolute_files(item, chunk)), false) then
         reaper.DeleteTrackMediaItem(dest_track, copy)
         error("REAPER refused the copy of item " .. i, 0)
@@ -129,6 +131,10 @@ handlers.copy_items = function(args)
     end
     return { copied = copied, warnings = warnings }
   end)
+  -- A failed call leaves nothing half-copied (a replaced tempo map stays: undo it in REAPER).
+  if not ok then
+    for _, copy in ipairs(made) do reaper.DeleteTrackMediaItem(dest_track, copy) end
+  end
   reaper.Undo_EndBlock2(dest_proj, "MCP: copy items", -1)
   reaper.MarkProjectDirty(dest_proj)
   reaper.UpdateArrange()
@@ -282,6 +288,7 @@ local function parse_smf(data)
         delta, p = read_vlq(data, p)
         tick = tick + delta
         local byte = data:byte(p)
+        if not byte then error("the MIDI file is truncated", 0) end
         if byte >= 0x80 then status, p = byte, p + 1 end
         if not status then error("the MIDI file starts an event without a status byte", 0) end
         if status == 0xFF then
