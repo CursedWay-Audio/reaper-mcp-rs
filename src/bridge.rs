@@ -347,7 +347,7 @@ impl BridgeClient {
                 "ipc_directory": self.dir,
             }),
             Err(error) => json!({
-                "connected": working,
+                "connected": false,
                 "error": error.to_string(),
                 "ipc_directory": self.dir,
             }),

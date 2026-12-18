@@ -80,21 +80,28 @@ local function feeding_tracks(wanted)
 end
 
 -- Warnings for the items of `tracks` (a set; nil = every track) whose audio source is offline or
--- whose file is gone. Muted items are skipped: they add nothing to the render.
-local function offline_sources(tracks)
+-- whose file is gone. Muted items are skipped: they add nothing to the render. For the master mix
+-- (tracks = nil) muted tracks and tracks that reach nothing are skipped too, and so are items
+-- outside [range_start, range_end] when given.
+local function offline_sources(tracks, range_start, range_end)
   local problems = {}
   for t = 0, reaper.CountTracks(0) - 1 do
     local track = reaper.GetTrack(0, t)
-    if tracks == nil or tracks[track] then
+    local reaches_master = tracks ~= nil or (reaper.GetMediaTrackInfo_Value(track, "B_MUTE") == 0
+      and (reaper.GetMediaTrackInfo_Value(track, "B_MAINSEND") ~= 0 or reaper.GetTrackNumSends(track, 0) > 0))
+    if reaches_master and (tracks == nil or tracks[track]) then
       for i = 0, reaper.CountTrackMediaItems(track) - 1 do
         local item = reaper.GetTrackMediaItem(track, i)
-        local take = reaper.GetMediaItemInfo_Value(item, "B_MUTE") == 0 and reaper.GetActiveTake(item)
+        local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+        local inside = (range_end == nil or position < range_end)
+          and (range_start == nil or position + reaper.GetMediaItemInfo_Value(item, "D_LENGTH") > range_start)
+        local take = inside and reaper.GetMediaItemInfo_Value(item, "B_MUTE") == 0 and reaper.GetActiveTake(item)
         local source = take and reaper.GetMediaItemTake_Source(take)
         local path = source and reaper.GetMediaSourceFileName(source, "") or ""
         if path ~= "" then
           local reason
           if not file_exists(path) then reason = "its file is missing"
-          elseif (reaper.GetMediaSourceLength(source)) == 0 then reason = "its source is offline" end
+          elseif (reaper.GetMediaSourceLength(source)) == 0 then reason = "its source is offline or empty" end
           if reason then
             problems[#problems + 1] = "item " .. i .. " on track " .. track_index_of(track) .. " '"
               .. get_track_name(track) .. "' renders as silence: " .. reason .. " (" .. path .. ")"
@@ -204,7 +211,7 @@ handlers.render_project = function(args)
   if type(args.directory) ~= "string" or args.directory == "" then error("directory must be a non-empty string") end
   if type(args.name) ~= "string" or args.name == "" then error("name must be a non-empty string") end
   if args.fresh then refresh_project() end
-  local source_warnings = offline_sources(nil)
+  local source_warnings = offline_sources(nil, args.start_seconds, args.end_seconds)
   refuse_when_offline(args, source_warnings)
   local finish = dirty_guard()
   local before = render_state()
@@ -255,7 +262,7 @@ handlers.render_stems = function(args)
   if args.fresh then refresh_project() end
   local wanted = {}
   for _, index in ipairs(args.tracks) do wanted[#wanted + 1] = resolve_track(index, "tracks") end
-  local source_warnings = offline_sources(feeding_tracks(wanted))
+  local source_warnings = offline_sources(feeding_tracks(wanted), args.start_seconds, args.end_seconds)
   refuse_when_offline(args, source_warnings)
   local finish = dirty_guard()
   local before = render_state()
