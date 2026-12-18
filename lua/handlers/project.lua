@@ -255,6 +255,8 @@ handlers.save_project = function(args)
   if args.path ~= nil and (type(args.path) ~= "string" or args.path == "") then
     error("path must be a non-empty string")
   end
+  if args.switch ~= nil and type(args.switch) ~= "boolean" then error("switch must be true or false", 0) end
+  if args.switch == true and args.path == nil then error("switch needs a path to save as", 0) end
   local flushed = flush_fx_state()
   local saved_to
   if args.path ~= nil then
@@ -265,6 +267,9 @@ handlers.save_project = function(args)
     if not file then error("REAPER did not write " .. args.path, 0) end
     file:close()
     saved_to = args.path
+    -- Save as: the copy is complete, so reopening it in this tab loses nothing and makes it the
+    -- open project (title, path, later plain saves).
+    if args.switch == true then reaper.Main_openProject("noprompt:" .. args.path) end
   else
     -- Save always writes the file: without the dirty flag REAPER may skip it and changes
     -- made through the API (for example plugin parameters) would be lost on reload.

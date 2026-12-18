@@ -349,6 +349,12 @@ check("old region files replaced, not numbered", not os.path.exists(os.path.join
 copy = os.path.join(work, "e2e-copy.rpp")
 saved = ok("save_project", {"path": copy}) or {}
 check("save_project reports the copy", saved.get("path") == copy and os.path.exists(copy), saved)
+# Save as: the saved file becomes the open project and a plain save writes to it.
+as_path = os.path.join(work, "e2e-save-as.rpp")
+switched = ok("save_project", {"path": as_path, "switch": True}) or {}
+check("save as switches the open project", os.path.normcase(switched.get("project_path", "")) == os.path.normcase(as_path), switched)
+again = ok("save_project") or {}
+check("a plain save after save as writes the new file", os.path.normcase(again.get("path", "")) == os.path.normcase(as_path), again)
 success, message = call("rename_track", {"index": 9, "name": "x"})
 check("bad index fails with a clean message",
       not success and message.endswith("failed: track index is out of range"), message)
