@@ -222,3 +222,47 @@ fn every_bridge_command_has_a_lua_handler() {
         "commands without a Lua handler: {missing:?}"
     );
 }
+
+/// Tools named as `name()` in the server instructions and the skill must exist, so neither goes stale.
+#[test]
+fn instructions_and_skill_name_only_existing_tools() {
+    let tools: BTreeSet<String> = ReaperMcp::tool_router()
+        .list_all()
+        .into_iter()
+        .map(|tool| tool.name.to_string())
+        .collect();
+    let skill = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/skills/reaper-mcp/SKILL.md"
+    ))
+    .unwrap();
+    for (source, text) in [
+        ("instructions.md", SERVER_INSTRUCTIONS),
+        ("SKILL.md", skill.as_str()),
+    ] {
+        let mut named = 0;
+        for part in text
+            .split("()`")
+            .collect::<Vec<_>>()
+            .split_last()
+            .map_or(&[][..], |(_, rest)| rest)
+        {
+            let name = part.rsplit('`').next().unwrap();
+            assert!(
+                tools.contains(name),
+                "{source} names `{name}()`, which is not a tool"
+            );
+            named += 1;
+        }
+        assert!(named > 5, "{source} names too few tools");
+    }
+}
+
+#[test]
+fn instructions_are_short_and_start_with_health() {
+    assert!(
+        SERVER_INSTRUCTIONS.lines().count() <= 45,
+        "the server instructions grew past 45 lines"
+    );
+    assert!(SERVER_INSTRUCTIONS.contains("`health()`"));
+}

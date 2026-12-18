@@ -63,7 +63,20 @@ impl ReaperMcp {
 }
 
 #[tool_handler(router = Self::tool_router())]
-impl ServerHandler for ReaperMcp {}
+impl ServerHandler for ReaperMcp {
+    fn get_info(&self) -> rmcp::model::ServerConfig {
+        rmcp::model::ServerConfig::new(
+            rmcp::model::ServerCapabilities::builder()
+                .enable_tools()
+                .build(),
+        )
+        .with_server_info(rmcp::model::Implementation::from_build_env())
+        .with_instructions(SERVER_INSTRUCTIONS.to_string())
+    }
+}
+
+/// What the agent is told when it connects (recipes live in `skills/reaper-mcp/SKILL.md`).
+const SERVER_INSTRUCTIONS: &str = include_str!("instructions.md");
 
 #[tool_router(router = core_router)]
 impl ReaperMcp {

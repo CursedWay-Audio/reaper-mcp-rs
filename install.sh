@@ -8,6 +8,7 @@
 #   REAPER_MCP_BIN_DIR   where the server binary goes (default: ~/.local/bin)
 #   REAPER_RESOURCE_PATH REAPER resource directory (default: the platform default)
 #   REAPER_MCP_STARTUP   1 to start the bridge with REAPER through Scripts/__startup.lua
+#   REAPER_MCP_SKILL     1 to copy the agent skill into ~/.claude/skills/reaper-mcp
 set -eu
 
 repo="ansromanov/reaper-mcp-rs"
@@ -60,6 +61,13 @@ set --
 if [ "${REAPER_MCP_STARTUP:-0}" = "1" ]; then set -- --startup; fi
 if [ -n "${REAPER_RESOURCE_PATH:-}" ]; then set -- "$@" "$REAPER_RESOURCE_PATH"; fi
 bash "$work/reaper-mcp-rs/scripts/install-bridge.sh" "$@"
+
+if [ "${REAPER_MCP_SKILL:-0}" = "1" ]; then
+  skill_dir="$HOME/.claude/skills/reaper-mcp"
+  mkdir -p "$skill_dir"
+  cp "$work/reaper-mcp-rs/skills/reaper-mcp/SKILL.md" "$skill_dir/SKILL.md"
+  echo "Installed the agent skill to $skill_dir"
+fi
 
 cat <<EOF
 

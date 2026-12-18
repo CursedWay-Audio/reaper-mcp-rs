@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/insta
 irm https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/install.ps1 | iex
 ```
 
-Set `REAPER_MCP_STARTUP=1` to start the bridge with REAPER. Other options, release archives and
+Set `REAPER_MCP_STARTUP=1` to start the bridge with REAPER. The server sends short usage instructions to every MCP client; `REAPER_MCP_SKILL=1` also installs the recipe skill `skills/reaper-mcp/SKILL.md` for Claude Code (other clients: paste it into the project instructions). Other options, release archives and
 building from source: [Installation](https://ansromanov.github.io/reaper-mcp-rs/installation.html).
 
 **2. Start the bridge in REAPER** (skip if it starts with REAPER): Actions > Show action list >
