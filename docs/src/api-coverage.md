@@ -2,7 +2,7 @@
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
 (734 functions, not counting the EEL2, Lua and Python built-ins); counts are checked by
-`scripts/check-api-coverage.py` in CI. The Lua bridge calls 245 of them, about 33%. The function count understates what the tools can do: REAPER exposes most track, item, take,
+`scripts/check-api-coverage.py` in CI. The Lua bridge calls 246 of them, about 33%. The function count understates what the tools can do: REAPER exposes most track, item, take,
 send and project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. Audio analysis reads rendered WAV files in Rust and needs no API
 calls at all.
