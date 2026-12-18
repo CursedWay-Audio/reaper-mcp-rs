@@ -16,6 +16,10 @@ pub(crate) struct SaveProjectArgs {
     /// Save a copy to this path instead of saving in place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) path: Option<String>,
+    /// With path: make the saved file the open project of this tab, like File > Save project as (a later
+    /// plain save writes to it). Default false: the open project keeps its own path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) switch: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

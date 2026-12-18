@@ -531,6 +531,25 @@ fn save_project_to_a_path_reports_the_copy_it_wrote() {
 }
 
 #[test]
+fn save_project_with_switch_makes_the_saved_file_the_open_project() {
+    let reaper = reaper!();
+    let target = reaper.dir.join("saved-as.rpp");
+    let target = target.to_str().unwrap();
+    let saved = reaper.ok("save_project", json!({ "path": target, "switch": true }));
+    assert_eq!(saved["path"], target);
+    assert_eq!(saved["project_path"], target);
+    let info = reaper.ok("get_project_info", json!({}));
+    assert_eq!(info["path"], target);
+}
+
+#[test]
+fn save_project_switch_needs_a_path() {
+    let reaper = reaper!();
+    let error = reaper.call_err("save_project", json!({ "switch": true }));
+    assert!(error.contains("needs a path"), "{error}");
+}
+
+#[test]
 fn save_project_fails_when_the_copy_was_not_written() {
     let reaper = reaper!();
     let error = reaper.call_err(

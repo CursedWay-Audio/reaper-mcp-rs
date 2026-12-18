@@ -1000,11 +1000,12 @@ Run a REAPER action by numeric ID or named command. Escape hatch for features wi
 
 ## `save_project`
 
-Save the current project in place, or save a copy to `path` (the project keeps its own path). Returns `path` (the file written) and `project_path`; fails when the copy was not written.
+Save the current project in place, or save a copy to `path` (the project keeps its own path, unless `switch` is true: then the saved file becomes the open project, like Save project as). Returns `path` (the file written) and `project_path`; fails when the copy was not written.
 
 | Argument | Type | Description |
 |---|---|---|
 | `path` | string | Save a copy to this path instead of saving in place. |
+| `switch` | boolean | With path: make the saved file the open project of this tab, like File &gt; Save project as (a later plain save writes to it). Default false: the open project keeps its own path. |
 
 ## `search_actions`
 
