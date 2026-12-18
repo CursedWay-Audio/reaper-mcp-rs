@@ -34,7 +34,7 @@ names can still change between minor versions. See the [changelog](changelog.md)
 |---|---|
 | Windows | Main platform; extra tools inspect REAPER's windows and restart the bridge when REAPER hangs. |
 | Linux | Supported; set up with the same installer. |
-| macOS | Builds and passes CI; not yet tried with REAPER. Reports are welcome. |
+| macOS | Builds and passes CI. Used with REAPER on Apple silicon (2026-12-18): `health`, MIDI export, stem and master render work. Reports are welcome. |
 
 What the tools cover, and what not yet, is in [REAPER API coverage](api-coverage.md); the order of
 the next steps is in the [roadmap](roadmap.md).

@@ -229,6 +229,8 @@ local function flush_fx_state()
   if running then return false end
   local folder = reaper.GetResourcePath() .. "/reaper-mcp-bridge/flush"
   reaper.RecursiveCreateDirectory(folder, 0)
+  -- REAPER stops on "file already exists" when the previous flush left its file behind.
+  os.remove(folder .. "/flush.wav")
   local before = render_state()
   local before_flag = reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 0, false)
   local before_start = reaper.GetSetProjectInfo(0, "RENDER_STARTPOS", 0, false)

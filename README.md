@@ -24,7 +24,7 @@ argument names can still change between minor versions.
 |---|---|
 | Windows | Main platform, with extra tools for when REAPER hangs |
 | Linux | Supported |
-| macOS | Builds and passes CI; not yet tried with REAPER |
+| macOS | Builds and passes CI. Used with REAPER on Apple silicon (2026-12-18): `health`, MIDI export, stem and master render work |
 
 ## Install
 

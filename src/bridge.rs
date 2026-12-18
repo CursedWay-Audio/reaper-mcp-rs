@@ -8,7 +8,7 @@ use std::{
     fs::{self, File},
     io::Write,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard, TryLockError},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -31,6 +31,27 @@ pub struct BridgeClient {
     dir: PathBuf,
     serial: Arc<Mutex<()>>,
     closer: Option<DialogCloser>,
+}
+
+/// The turn: held while one command runs. `busy.json` next to the lock file names the command, so
+/// that a caller who has to wait (and `health`) can say what REAPER is busy with.
+struct Turn<'a> {
+    _process: MutexGuard<'a, ()>,
+    _file: File,
+    busy_path: PathBuf,
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.busy_path);
+    }
+}
+
+/// What the holder of the turn is doing.
+struct Busy {
+    command: String,
+    seconds: f64,
+    limit_seconds: f64,
 }
 
 /// Closes the modal windows that block REAPER and returns their titles.
@@ -117,10 +138,11 @@ impl BridgeClient {
         Ok(Duration::from_secs(now.saturating_sub(timestamp)))
     }
 
-    /// Takes the IPC directory's lock file, so that requests from several server processes do not
-    /// overwrite each other. The operating system releases it when the file is closed, also when a
-    /// process dies. Waiting for the turn counts against the command's timeout.
-    fn wait_for_turn(&self, command: &str, timeout: Duration) -> Result<File> {
+    /// Takes the turn: first this process's lock, then the IPC directory's lock file, so that
+    /// requests from several server processes do not overwrite each other. The operating system
+    /// releases the file lock when the file is closed, also when a process dies. A caller waits
+    /// for its turn at most `REQUEST_TIMEOUT`, then fails saying what REAPER is busy with.
+    fn wait_for_turn(&self, command: &str, timeout: Duration) -> Result<Turn<'_>> {
         let path = self.dir.join("client.lock");
         let file = fs::OpenOptions::new()
             .create(true)
@@ -128,30 +150,84 @@ impl BridgeClient {
             .write(true)
             .open(&path)
             .with_context(|| format!("cannot open {}", path.display()))?;
-        let deadline = std::time::Instant::now() + timeout;
+        let deadline = std::time::Instant::now() + timeout.min(REQUEST_TIMEOUT);
+        let process = loop {
+            match self.serial.try_lock() {
+                Ok(guard) => break guard,
+                Err(TryLockError::Poisoned(_)) => {
+                    return Err(anyhow!("IPC request lock was poisoned"))
+                }
+                Err(TryLockError::WouldBlock) => {}
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(self.busy_error(command));
+            }
+            thread::sleep(Duration::from_millis(20));
+        };
         loop {
             match file.try_lock() {
-                Ok(()) => return Ok(file),
+                Ok(()) => break,
                 Err(fs::TryLockError::WouldBlock) => {}
                 Err(fs::TryLockError::Error(error)) => {
                     return Err(error).with_context(|| format!("cannot lock {}", path.display()))
                 }
             }
             if std::time::Instant::now() >= deadline {
-                return Err(anyhow!(
-                    "another MCP client is using this REAPER: {command} waited {timeout:?} for its turn"
-                ));
+                return Err(self.busy_error(command));
             }
             thread::sleep(Duration::from_millis(20));
+        }
+        let busy_path = self.dir.join("busy.json");
+        let started = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64();
+        let _ = fs::write(
+            &busy_path,
+            json!({"command": command, "started": started, "limit_seconds": timeout.as_secs_f64()})
+                .to_string(),
+        );
+        Ok(Turn {
+            _process: process,
+            _file: file,
+            busy_path,
+        })
+    }
+
+    /// The command that holds the turn, or `None` when nobody does. The marker file counts only
+    /// while the lock is really held (a process that died leaves it behind).
+    fn busy(&self) -> Option<Busy> {
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .open(self.dir.join("client.lock"))
+            .ok()?;
+        if file.try_lock().is_ok() {
+            return None;
+        }
+        let marker: Value =
+            serde_json::from_slice(&fs::read(self.dir.join("busy.json")).ok()?).ok()?;
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .ok()?
+            .as_secs_f64();
+        Some(Busy {
+            command: marker["command"].as_str()?.to_owned(),
+            seconds: (now - marker["started"].as_f64()?).max(0.0),
+            limit_seconds: marker["limit_seconds"].as_f64().unwrap_or(0.0),
+        })
+    }
+
+    fn busy_error(&self, command: &str) -> anyhow::Error {
+        match self.busy() {
+            Some(busy) => anyhow!(
+                "REAPER is busy with {} (started {:.0} s ago, limit {:.0} s); try again when it finishes",
+                busy.command,
+                busy.seconds,
+                busy.limit_seconds
+            ),
+            None => anyhow!("REAPER is busy: {command} could not get its turn; try again"),
         }
     }
 
     /// Sends one command and waits up to `timeout` for its response.
     pub fn call(&self, command: &str, args: Value, timeout: Duration) -> Result<Value> {
-        let _guard = self
-            .serial
-            .lock()
-            .map_err(|_| anyhow!("IPC request lock was poisoned"))?;
         // Other server processes (other agents) may use the same REAPER: one request at a time.
         let _turn = self.wait_for_turn(command, timeout)?;
         // A long REAPER operation (project load, render) stalls the heartbeat;
@@ -251,11 +327,22 @@ impl BridgeClient {
         ))
     }
 
-    /// Reports whether the bridge heartbeat is fresh.
+    /// Reports whether the bridge is alive, without waiting for the turn. While a command runs
+    /// REAPER may block its UI thread (a render) and the heartbeat stops: `busy` then names the
+    /// command and how long it has run, so "busy" and "frozen" can be told apart (`over_limit`).
     pub fn health(&self) -> Value {
-        match self.heartbeat_age() {
+        let busy = self.busy().map(|busy| {
+            json!({
+                "command": busy.command,
+                "seconds": busy.seconds.round() as u64,
+                "limit_seconds": busy.limit_seconds.round() as u64,
+                "over_limit": busy.seconds > busy.limit_seconds,
+            })
+        });
+        let working = busy.is_some();
+        let mut state = match self.heartbeat_age() {
             Ok(age) => json!({
-                "connected": age <= HEARTBEAT_TIMEOUT,
+                "connected": age <= HEARTBEAT_TIMEOUT || working,
                 "heartbeat_age_seconds": age.as_secs(),
                 "ipc_directory": self.dir,
             }),
@@ -264,7 +351,11 @@ impl BridgeClient {
                 "error": error.to_string(),
                 "ipc_directory": self.dir,
             }),
+        };
+        if let (Some(busy), Value::Object(map)) = (busy, &mut state) {
+            map.insert("busy".into(), busy);
         }
+        state
     }
 }
 
@@ -282,12 +373,29 @@ pub(crate) async fn bridge_tool_timeout(
     args: Value,
     timeout: Duration,
 ) -> CallToolResult {
+    bridge_tool_checked(bridge, command, args, timeout, |_| {}).await
+}
+
+/// Like `bridge_tool_timeout`, then lets `check` look at (and add to) a successful result, on the
+/// worker thread because it may read files.
+pub(crate) async fn bridge_tool_checked(
+    bridge: &BridgeClient,
+    command: &'static str,
+    args: Value,
+    timeout: Duration,
+    check: fn(&mut Value),
+) -> CallToolResult {
     let bridge = bridge.clone();
     let command = command.to_owned();
-    let result = tokio::task::spawn_blocking(move || bridge.call(&command, args, timeout))
-        .await
-        .context("REAPER IPC worker stopped unexpectedly")
-        .and_then(|result| result);
+    let result = tokio::task::spawn_blocking(move || {
+        bridge.call(&command, args, timeout).map(|mut value| {
+            check(&mut value);
+            value
+        })
+    })
+    .await
+    .context("REAPER IPC worker stopped unexpectedly")
+    .and_then(|result| result);
     tool_result(result)
 }
 

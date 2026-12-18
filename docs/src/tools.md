@@ -6,7 +6,11 @@ REAPER undo blocks.
 
 ## Bridge and REAPER
 
-`health` reports whether the bridge heartbeat is fresh. `reload_bridge` re-reads the Lua handlers
+`health` reports whether the bridge heartbeat is fresh. It never waits for a running command: while
+one holds REAPER (a long render) it adds `busy` with the command, the seconds it has run and its
+limit, and `connected` stays true although REAPER may not update the heartbeat. A command that
+cannot get its turn fails after 5 s with `REAPER is busy with <command> (started <n> s ago, limit
+<limit> s)`. `busy.over_limit` true means the command ran past its limit and REAPER is likely stuck. `reload_bridge` re-reads the Lua handlers
 after an update, without restarting REAPER. `audio_device` reads, closes or opens REAPER's audio
 and MIDI devices.
 
@@ -240,7 +244,14 @@ envelope points in its range, or as a new instance of a pool with `pool_id`), `s
 `get_render_settings`, `render_project`, `render_stems` and `render_variants`. Render tools delete
 the files they are about to write (`overwrite: false` keeps them), because REAPER never overwrites
 and writes `NAME-001.wav` next to the old file, which a caller then reads by mistake. The result
-lists the written files with their sizes and warns when one is missing. `fresh: true` saves and
+lists the written files with their sizes and warns when one is missing. Each written WAV is
+measured (`peak_dbfs`, `seconds`) and a warning names a file that rendered silent (peak below
+-90 dBFS) or is much shorter than the render range. Before rendering, the items that feed the
+render are checked: an offline source or missing file adds a warning naming item, track and
+file, and `refuse_offline: true` stops the render instead. The result carries
+`project_dirty_before` and `project_dirty_after`: a project that was clean is saved again after
+the render settings are restored, so its tab stays clean; a project with changes of its own is
+never saved. `fresh: true` saves and
 reopens the project before rendering. `render_variants` renders the same stems several times with
 different tracks muted per variant and restores the mutes.
 

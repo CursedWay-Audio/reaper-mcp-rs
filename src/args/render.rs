@@ -27,6 +27,10 @@ pub(crate) struct RenderProjectArgs {
     /// Save the project and open it again before rendering, so the render sees the saved state (default false).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) fresh: Option<bool>,
+    /// Refuse to render when an item that feeds the render has an offline or missing source (default false:
+    /// the render runs and the result carries a warning naming the item).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) refuse_offline: Option<bool>,
     /// Give up waiting after this many seconds (default 1800).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) timeout_seconds: Option<u64>,
@@ -58,6 +62,10 @@ pub(crate) struct RenderStemsArgs {
     /// Save the project and open it again before rendering, so the render sees the saved state (default false).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) fresh: Option<bool>,
+    /// Refuse to render when an item that feeds the render has an offline or missing source (default false:
+    /// the render runs and the result carries a warning naming the item).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) refuse_offline: Option<bool>,
     /// Give up waiting after this many seconds (default 3600).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) timeout_seconds: Option<u64>,
