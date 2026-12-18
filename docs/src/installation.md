@@ -34,6 +34,7 @@ Environment variables change what the installer does:
 | Variable | Effect |
 |---|---|
 | `REAPER_MCP_STARTUP=1` | Start the bridge with REAPER (adds one line to `Scripts/__startup.lua`). |
+| `REAPER_MCP_SKILL=1` | Copy the agent skill (`skills/reaper-mcp/SKILL.md`) into `~/.claude/skills/reaper-mcp`. |
 | `REAPER_MCP_VERSION=v0.2.0` | Install that release instead of the latest. |
 | `REAPER_MCP_BIN_DIR=…` | Put the server binary somewhere else. |
 | `REAPER_RESOURCE_PATH=…` | REAPER resource directory, for a portable REAPER install. |

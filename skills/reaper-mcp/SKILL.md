@@ -1,0 +1,36 @@
+---
+name: reaper-mcp
+description: Work on a real REAPER project through the reaper-mcp-rs tools: export stems and MIDI, render and check the master, build a project from stems, add and set up FX, recover when REAPER is busy or shows a dialog. Use when the reaper MCP tools are available.
+---
+
+# reaper-mcp recipes
+
+Always call `health()` first. Never close, quit or kill REAPER. Track arguments are zero-based; -1 is master.
+
+## Recover when REAPER is busy or a dialog is open
+1. `health()`: busy means a long command is running; wait and call `health()` again.
+2. connected=false with a stale heartbeat: a modal dialog is probably open. `inspect_reaper_windows()` lists the windows; ask the user to answer the dialog. `close_reaper_fx_windows()` closes plugin windows only.
+3. Never restart REAPER; `reload_bridge()` reloads only the bridge, and only when the user agrees.
+
+## Export stems and MIDI per track
+1. `list_tracks()` and `list_items()` show which tracks hold MIDI and which audio.
+2. MIDI items: `export_midi_item()` to a .mid file.
+3. Audio tracks only: `render_stems()` to a new folder; do not render MIDI tracks to WAV.
+4. Read `warnings` in the result; if a source was offline, repeat with `fresh`.
+
+## Render the master and check it
+1. `get_render_settings()`, then `render_project()` to a new file name (never overwrite).
+2. `analyze_audio()` on the file for peak, loudness and clipping; `compare_audio()` against a reference.
+
+## Build a project from stems
+1. `new_project_tab()` (or `get_project_info()` for the open one), `create_track()` per stem.
+2. `insert_media()` puts a file on a track; MIDI goes in with `import_midi()` (add import_tempo_map to take the file's tempo map).
+3. `set_tempo_map()` before MIDI when the file has none; `save_project()` with a path.
+
+## Add and set up FX
+1. `list_plugins()` with scope "installed" and a filter gives the exact name for `add_fx()`.
+2. `list_fx_params()` then `set_fx_param()` (or `set_fx_params()` for several).
+3. `save_project()` so the state survives a reload.
+
+## Large projects
+Use `batch()` for many small calls and `list_midi_notes()` with limit and offset for long MIDI items.

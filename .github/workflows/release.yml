@@ -90,7 +90,7 @@ jobs:
           stage=dist/reaper-mcp-rs
           mkdir -p "$stage"
           cp "target/${{ matrix.target }}/release/$exe" "$stage/"
-          cp -R lua scripts "$stage/"
+          cp -R lua scripts skills "$stage/"
           cp LICENSE README.md CHANGELOG.md "$stage/"
           cd dist
           if [[ "${{ runner.os }}" == "Windows" ]]; then

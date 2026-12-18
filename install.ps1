@@ -7,6 +7,7 @@
 #   REAPER_MCP_BIN_DIR   where the server binary goes (default: %LOCALAPPDATA%\Programs\reaper-mcp-rs)
 #   REAPER_RESOURCE_PATH REAPER resource directory (default: %APPDATA%\REAPER)
 #   REAPER_MCP_STARTUP   1 to start the bridge with REAPER through Scripts\__startup.lua
+#   REAPER_MCP_SKILL     1 to copy the agent skill into ~\.claude\skills\reaper-mcp
 $ErrorActionPreference = 'Stop'
 
 $repo = 'ansromanov/reaper-mcp-rs'
@@ -39,6 +40,13 @@ try {
     if ($env:REAPER_RESOURCE_PATH) { $bridgeArgs.ResourceDir = $env:REAPER_RESOURCE_PATH }
     if ($env:REAPER_MCP_STARTUP -eq '1') { $bridgeArgs.Startup = $true }
     & (Join-Path $work 'reaper-mcp-rs\scripts\install-bridge.ps1') @bridgeArgs
+
+    if ($env:REAPER_MCP_SKILL -eq '1') {
+        $skillDir = Join-Path $HOME '.claude\skills\reaper-mcp'
+        New-Item -ItemType Directory -Force -Path $skillDir | Out-Null
+        Copy-Item -Force (Join-Path $work 'reaper-mcp-rs\skills\reaper-mcp\SKILL.md') (Join-Path $skillDir 'SKILL.md')
+        Write-Host "Installed the agent skill to $skillDir"
+    }
 
     $json = $exe.Replace('\', '\\')
     Write-Host ''
