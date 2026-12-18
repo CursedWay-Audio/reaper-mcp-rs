@@ -550,7 +550,7 @@ Insert an automation item on an existing track or FX parameter envelope: from th
 
 ## `insert_media`
 
-Put an audio file on a track as a new item at a position in seconds.
+Put an audio file on a track as a new item at a position in seconds. Returns position and length in seconds; for a MIDI file also length_qn in quarter notes.
 
 | Argument | Type | Description |
 |---|---|---|

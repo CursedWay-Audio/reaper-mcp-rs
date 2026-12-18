@@ -227,7 +227,7 @@ handlers.set_item = function(args)
       if not source then error("REAPER could not read the source file") end
       reaper.SetMediaItemTake_Source(take, source)
       if args.set_length ~= false then
-        reaper.SetMediaItemInfo_Value(item, "D_LENGTH", reaper.GetMediaSourceLength(source))
+        reaper.SetMediaItemInfo_Value(item, "D_LENGTH", (source_length(source, reaper.GetMediaItemInfo_Value(item, "D_POSITION"))))
       end
     end
     reaper.UpdateItemInProject(item)
@@ -235,7 +235,17 @@ handlers.set_item = function(args)
   end)
 end
 
--- Puts an audio file on a track as a new item at the given position (seconds).
+-- The length of a source in seconds when placed at `position`. A MIDI source reports quarter
+-- notes; those are converted through the tempo map. The second result is the quarter-note
+-- length, or nil for audio.
+local function source_length(source, position)
+  local length, is_qn = reaper.GetMediaSourceLength(source)
+  if not is_qn then return length, nil end
+  local start_qn = reaper.TimeMap2_timeToQN(0, position)
+  return reaper.TimeMap_QNToTime(start_qn + length) - position, length
+end
+
+-- Puts a media file on a track as a new item at the given position (seconds).
 handlers.insert_media = function(args)
   local track = resolve_track(args.track)
   if type(args.path) ~= "string" or args.path == "" then error("path must be a non-empty string") end
@@ -244,14 +254,14 @@ handlers.insert_media = function(args)
   return undo("insert media", function()
     local source = reaper.PCM_Source_CreateFromFile(args.path)
     if not source then error("REAPER could not read the media file") end
-    local length = reaper.GetMediaSourceLength(source)
+    local length, length_qn = source_length(source, position)
     local item = reaper.AddMediaItemToTrack(track)
     local take = reaper.AddTakeToMediaItem(item)
     reaper.SetMediaItemTake_Source(take, source)
     reaper.SetMediaItemInfo_Value(item, "D_POSITION", position)
     reaper.SetMediaItemInfo_Value(item, "D_LENGTH", length)
     reaper.UpdateItemInProject(item)
-    return { position = position, length = length }
+    return { position = position, length = length, length_qn = length_qn }
   end)
 end
 

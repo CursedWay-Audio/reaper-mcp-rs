@@ -618,10 +618,12 @@ fake = {
     local file = io.open(path, "rb")
     if not file then return nil end
     file:close()
+    -- A MIDI file reports its length in quarter notes, as REAPER does.
+    if path:lower():match("%.mid$") then return { path = path, length = 498, qn = true, channels = 0 } end
     return { path = path, length = 2.5, channels = 2 }
   end,
   -- An offline source reports length 0, like REAPER.
-  GetMediaSourceLength = function(source) return source.offline and 0 or source.length, false end,
+  GetMediaSourceLength = function(source) return source.offline and 0 or source.length, source.qn == true end,
   GetMediaSourceFileName = function(source) return source.path end,
   GetMediaSourceNumChannels = function(source) return source.channels end,
   AddMediaItemToTrack = function(track)
@@ -829,6 +831,7 @@ fake = {
   CountTakes = function(item) return #item.takes end,
   GetTake = function(item, index) return item.takes[index + 1] end,
   TimeMap2_timeToQN = function(_, time) return time * fake_bpm() / 60 end,
+  TimeMap_QNToTime = function(qn) return qn * 60 / fake_bpm() end,
   -- The raw event list: notes as note on/off pairs, CC and text events, each with a tick delta.
   MIDI_GetAllEvts = function(take)
     local list = {}
