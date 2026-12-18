@@ -93,7 +93,7 @@ project properties through a few generic `Get*Info_Value` / `GetSet*Info_String`
 | Actions | 5 / 16 | `run_action` by command ID or named command; search the action list, read and set toggle states | sections other than the main one, shortcuts |
 | ExtState and config | 9 / 12 | resource path, version, ExtState and project ExtState | config variables |
 | Control surfaces (`CSurf_*`) | 1 / 52 | starting a recording (`CSurf_OnRecord`) | not planned: an MCP client is not a control surface |
-| UI, themes, docking, other | 18 / 140 | refresh after edits; window inspection on Windows (without the API) | mostly out of scope for an MCP server |
+| UI, themes, docking, other | 19 / 140 | refresh after edits; window inspection on Windows (without the API) | mostly out of scope for an MCP server |
 
 Extension APIs such as SWS, js_ReaScriptAPI and ReaImGui are not used. The [roadmap](ROADMAP.md) gives
 the order in which the gaps get closed.

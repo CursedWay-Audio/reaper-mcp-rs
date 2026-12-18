@@ -74,6 +74,12 @@ pub(crate) struct ListPluginsArgs {
     /// Only plugins whose name contains this text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) filter: Option<String>,
+    /// "project" (default): plugins used in the project. "installed": every plugin REAPER has installed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) scope: Option<String>,
+    /// With scope "installed": only "instrument" or only "effect" plugins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kind: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

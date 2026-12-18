@@ -444,6 +444,12 @@ fake = {
       preset = -1 })
     return #track.fx - 1
   end,
+  EnumInstalledFX = function(index)
+    local list = { "VSTi: ReaSynth (Cockos)", "VSTi: ReaSynDr (Cockos)", "VST: ReaComp (Cockos)", "JS: Volume Adjustment" }
+    local name = list[index + 1]
+    if not name then return false end
+    return true, name, name:gsub("^.-: ", "")
+  end,
   TrackFX_GetCount = function(track) return #track.fx end,
   TrackFX_GetFXName = function(track, fx)
     local f = fx_at(track, fx)

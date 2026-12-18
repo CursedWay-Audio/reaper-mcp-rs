@@ -681,11 +681,13 @@ No arguments.
 
 ## `list_plugins`
 
-Plugins used in the project (instances, first tracks) with the VST3 version found on disk. REAPER keeps old DLLs loaded after an update, so restart it when the version on disk is newer than expected.
+Plugins used in the project (instances, first tracks) with the VST3 version found on disk; scope "installed" lists every plugin REAPER has installed (name, type, vendor, instrument or effect; filter by name and kind) so an instrument can be chosen for add_fx. REAPER keeps old DLLs loaded after an update, so restart it when the version on disk is newer than expected.
 
 | Argument | Type | Description |
 |---|---|---|
 | `filter` | string | Only plugins whose name contains this text. |
+| `kind` | string | With scope "installed": only "instrument" or only "effect" plugins. |
+| `scope` | string | "project" (default): plugins used in the project. "installed": every plugin REAPER has installed. |
 
 ## `list_projects`
 
