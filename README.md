@@ -73,7 +73,7 @@ agent to call `health`, or to describe the open project.
 ## REAPER API coverage
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
-(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 245 of them, about 33%.
+(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 246 of them, about 33%.
 The count understates what the tools can do, because REAPER exposes most track, item, take, send and
 project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. `scripts/check-api-coverage.py` keeps the numbers current.
