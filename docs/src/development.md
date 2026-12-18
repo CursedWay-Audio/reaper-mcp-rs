@@ -102,8 +102,8 @@ an empty project on its own virtual X display (Xvnc or Xvfb) and runs the scenar
 - `scripts/e2e/dialogs_scenario.py` writes two small projects that make REAPER open "Project Settings"
   (notes shown on load) and "Project Load Warning" (unknown token), opens each with and without
   `REAPER_MCP_CLOSE_DIALOGS=1`, and checks `closed_dialogs`, the timeout hint, `show_on_load` and the
-  notes' line ends. No download needed. Only `scripts/e2e-reaper.ps1` runs it so far; on Linux the same
-  dialogs are exercised by `--samples`.
+  notes' line ends. No download needed. Both `scripts/e2e-reaper.ps1` and `scripts/e2e-reaper.sh` run it;
+  on Linux it needs `xdotool`, and `--samples` exercises the same dialogs on the Cockos projects too.
 - `scripts/e2e/multi_scenario.py` starts a second REAPER (`-newinst`) on its own IPC directory, checks
   that each server reaches only its own instance, and runs two server processes on one REAPER at once.
 - With `--samples`, `scripts/e2e/samples_scenario.py` opens eight of the old sample projects
