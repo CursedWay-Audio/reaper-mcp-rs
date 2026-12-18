@@ -660,7 +660,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Put the notes and CC of a .mid file on a track as a new MIDI item whose tick 0 is at position_seconds (a first note later in the file stays later) and whose end is the file's end of track. Tempo and time signature in the file are ignored: set the project tempo map first (set_tempo_map). Prefer this to insert_media for MIDI files."
+        description = "Put the notes and CC of a .mid file on a track as a new MIDI item whose tick 0 is at position_seconds (a first note later in the file stays later) and whose end is the file's end of track. Tempo and time signature in the file are ignored unless import_tempo_map is true, which replaces the project tempo map with the file's (position_seconds must be 0); otherwise set the project tempo map first (set_tempo_map). Prefer this to insert_media for MIDI files."
     )]
     async fn import_midi(&self, Parameters(args): Parameters<ImportMidiArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "import_midi", to_args(&args)).await

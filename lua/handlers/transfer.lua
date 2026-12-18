@@ -270,14 +270,16 @@ handlers.export_midi_item = function(args)
     tempo = bpm, tempo_changes = tempo_changes, skipped_muted = skipped_muted }
 end
 
--- Reads a Standard MIDI File into timed REAPER events. Tempo and time signature are not imported:
--- the notes keep their place in quarter notes, so they land on the same bars at the project tempo.
+-- Reads a Standard MIDI File into timed REAPER events. Tempo and time signature events do not become
+-- events: they are returned separately (tempos, signatures) for import_tempo_map. Without that, the
+-- notes keep their place in quarter notes, so they land on the same bars at the project tempo.
 local function parse_smf(data)
   if data:sub(1, 4) ~= "MThd" then error("not a MIDI file (no MThd header)", 0) end
   local header_len = string.unpack(">I4", data, 5)
   local _, track_count, division = string.unpack(">I2I2I2", data, 9)
   if division & 0x8000 ~= 0 then error("MIDI files with SMPTE timing are not supported", 0) end
   local events, end_tick, pos = {}, 0, 9 + header_len
+  local tempos, signatures = {}, {}
   while pos + 8 <= #data + 1 do
     local id, len = string.unpack(">c4I4", data, pos)
     local chunk_end = pos + 8 + len
@@ -300,6 +302,10 @@ local function parse_smf(data)
           status = nil
           if kind == 0x2F then
             end_tick = math.max(end_tick, tick)
+          elseif kind == 0x51 and size == 3 then
+            tempos[#tempos + 1] = { tick = tick, bpm = 60000000 / string.unpack(">I3", payload) }
+          elseif kind == 0x58 and size >= 2 then
+            signatures[#signatures + 1] = { tick = tick, num = payload:byte(1), den = 1 << payload:byte(2) }
           elseif kind >= 1 and kind <= 7 then
             events[#events + 1] = { tick = tick, msg = "\xFF" .. string.char(kind) .. payload }
           end
@@ -325,7 +331,36 @@ local function parse_smf(data)
     return a.order < b.order
   end)
   local last = events[#events] and events[#events].tick or 0
-  return events, math.max(end_tick, last), division, track_count
+  return events, math.max(end_tick, last), division, track_count, tempos, signatures
+end
+
+-- Replaces the project tempo map with the tempo and time signature events of a MIDI file whose tick 0
+-- is at project time 0. Returns the number of markers written.
+local function apply_file_tempo_map(tempos, signatures, division)
+  local at = {}
+  local ticks = {}
+  local function slot(tick)
+    if not at[tick] then at[tick] = { tick = tick }; ticks[#ticks + 1] = tick end
+    return at[tick]
+  end
+  for _, t in ipairs(tempos) do slot(t.tick).bpm = t.bpm end
+  for _, s in ipairs(signatures) do slot(s.tick).num, slot(s.tick).den = s.num, s.den end
+  if #ticks == 0 then return 0 end
+  table.sort(ticks)
+  for i = reaper.CountTempoTimeSigMarkers(0) - 1, 0, -1 do reaper.DeleteTempoTimeSigMarker(0, i) end
+  local bpm, seconds, previous = 120, 0, 0
+  if at[0] == nil or at[0].bpm == nil then slot(0); table.sort(ticks) end
+  for _, tick in ipairs(ticks) do
+    local marker = at[tick]
+    seconds = seconds + (tick - previous) / division * 60 / bpm
+    bpm = marker.bpm or bpm
+    if not reaper.SetTempoTimeSigMarker(0, -1, seconds, -1, -1, bpm, marker.num or 0, marker.den or 0, false) then
+      error("REAPER refused the tempo marker at tick " .. tick, 0)
+    end
+    previous = tick
+  end
+  reaper.UpdateTimeline()
+  return #ticks
 end
 
 -- Puts the notes and controllers of a .mid file on a track as one new MIDI item. Tick 0 of the file
@@ -340,9 +375,14 @@ handlers.import_midi = function(args)
   local file = assert(io.open(args.path, "rb"))
   local data = file:read("*a")
   file:close()
-  local events, end_tick, division = parse_smf(data)
+  local events, end_tick, division, _, tempos, signatures = parse_smf(data)
   if #events == 0 or end_tick == 0 then error("the MIDI file has no events", 0) end
+  if args.import_tempo_map == true and position ~= 0 then
+    error("import_tempo_map needs position_seconds 0: the file's tempo map starts at the project start", 0)
+  end
   return undo("import MIDI", function()
+    local tempo_markers
+    if args.import_tempo_map == true then tempo_markers = apply_file_tempo_map(tempos, signatures, division) end
     local start_qn = reaper.TimeMap2_timeToQN(0, position)
     local end_time = reaper.TimeMap2_QNToTime(0, start_qn + end_tick / division)
     local item = reaper.CreateNewMIDIItemInProj(track, position, end_time, false)
@@ -361,6 +401,6 @@ handlers.import_midi = function(args)
     reaper.UpdateItemInProject(item)
     local _, notes, ccs = reaper.MIDI_CountEvts(take)
     return { position = position, length = end_time - position, notes = notes, cc_events = ccs,
-      source_ppq = division, end_tick = end_tick }
+      source_ppq = division, end_tick = end_tick, tempo_markers = tempo_markers }
   end)
 end

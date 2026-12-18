@@ -249,4 +249,8 @@ pub(crate) struct ImportMidiArgs {
     /// Project time of the file's first tick in seconds (default 0). A first note later in the file stays later.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) position_seconds: Option<f64>,
+    /// Replace the project tempo map with the file's tempo and time signature events (needs position_seconds 0).
+    /// Default false: the notes keep their quarter-note places at the project tempo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) import_tempo_map: Option<bool>,
 }

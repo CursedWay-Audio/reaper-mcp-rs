@@ -527,10 +527,11 @@ Put the FX of an .RfxChain file on a track, after its existing FX (append) or in
 
 ## `import_midi`
 
-Put the notes and CC of a .mid file on a track as a new MIDI item whose tick 0 is at position_seconds (a first note later in the file stays later) and whose end is the file's end of track. Tempo and time signature in the file are ignored: set the project tempo map first (set_tempo_map). Prefer this to insert_media for MIDI files.
+Put the notes and CC of a .mid file on a track as a new MIDI item whose tick 0 is at position_seconds (a first note later in the file stays later) and whose end is the file's end of track. Tempo and time signature in the file are ignored unless import_tempo_map is true, which replaces the project tempo map with the file's (position_seconds must be 0); otherwise set the project tempo map first (set_tempo_map). Prefer this to insert_media for MIDI files.
 
 | Argument | Type | Description |
 |---|---|---|
+| `import_tempo_map` | boolean | Replace the project tempo map with the file's tempo and time signature events (needs position_seconds 0). Default false: the notes keep their quarter-note places at the project tempo. |
 | `path` (required) | string | Absolute path of the .mid file. |
 | `position_seconds` | number | Project time of the file's first tick in seconds (default 0). A first note later in the file stays later. |
 | `track` (required) | integer |  |
