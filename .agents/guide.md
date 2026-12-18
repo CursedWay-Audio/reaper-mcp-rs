@@ -53,15 +53,16 @@ something cannot be tested.
   Run `/code-review` on it and fix the confirmed findings and push. Then mark the review done with a
   comment that names the current head:
   `gh pr comment <url> --body "<!-- code-review: done --> head $(git rev-parse HEAD): findings fixed"` (run from the branch's checkout, after the push).
-  Only then turn auto-merge on: `gh pr merge --auto --squash`. If a session ends before that, the scheduled
-  `rearm` job (`dependabot-automerge.yml`, `scripts/arm-reviewed.py`) arms a pull request whose owner's marker
+  The required check `code-review` is green only when that marker names the current head. Only then turn
+  auto-merge on: `gh pr merge --auto --squash`. If a session ends before that, the scheduled
+  `rearm` job (`dependabot-automerge.yml`, from the shared `ansromanov/ci-workflows`) arms a pull request whose owner's marker
   names its current head, or merges it at once when it is already mergeable; a new commit voids the marker.
-  To hold a marked pull request, convert it to a draft (turning auto-merge off is not enough). Then handle the review-bot threads (`gh-pr-threads wait|list|resolve`) and follow
+  To hold a marked pull request, convert it to a draft (turning auto-merge off is not enough). The Kilo review bot may comment but does not gate merging; handle its threads (`gh-pr-threads wait|list|resolve`) and follow
   `gh pr checks --watch`. Never merge by hand or with `--admin`. Small tasks of one subsystem go into one pull
   request (`Closes #A`, `Closes #B`). Dependabot's pull requests get auto-merge from
   `dependabot-automerge.yml`; the same workflow arms a marked pull request as the owner (`RELEASE_TOKEN`).
-- The one required check is `CI passed` (job `ok` in `ci.yml`): it fails unless every other job of `ci.yml` succeeded (`scripts/check-needs.py`), including the secret scan; a new job must be added to its `needs`. `audit.yml` (RustSec, scheduled and on `Cargo.lock` changes) is not part of it. The job `review bot finished` waits up to 45 minutes for the Kilo review; Dependabot and release
-  pull requests pass at once.
+- The one required check is `CI passed` (job `ok` in `ci.yml`): it fails unless every other job of `ci.yml` succeeded (shared `ansromanov/ci-workflows/check-needs`), including the secret scan; a new job must be added to its `needs`. `audit.yml` (RustSec, scheduled and on `Cargo.lock` changes) is not part of it. `code-review` is also required; Dependabot and release
+  pull requests pass it at once.
 - Commit messages and pull request titles are [Conventional Commits](https://www.conventionalcommits.org)
   (`feat:`, `fix:`, `docs:`, `refactor:`, `ci:`, `chore:`); the changelog and versions come from them.
 - Files stay at or below 800 production lines (`scripts/check-file-size.py`). Split the module; never raise
