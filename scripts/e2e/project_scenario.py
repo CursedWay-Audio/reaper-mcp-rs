@@ -98,6 +98,8 @@ reverb = ok("describe_track", {"track": INDEX["Reverb"]}) or {}
 check("Reverb receives four sends", len(reverb.get("receives", [])) == 4, reverb.get("receives"))
 plugins = ok("list_plugins") or {}
 comp = next((p for p in plugins.get("plugins", []) if "ReaComp" in p.get("name", "")), {})
+installed = ok("list_plugins", {"scope": "installed", "filter": "reasyndr"}) or {}
+check("installed list contains ReaSynDr", installed.get("count", 0) >= 1, installed)
 check("five ReaComp instances", comp.get("instances") == 5 or comp.get("count") == 5, comp)
 
 # Editing -------------------------------------------------------------------------------------
