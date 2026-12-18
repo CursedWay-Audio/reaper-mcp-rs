@@ -1,4 +1,11 @@
---- The length of a source in seconds when placed at `position`. A MIDI source reports quarter
+-- Media item and MIDI handlers.
+-- Loaded by reaper_mcp_handlers.lua with the shared helpers and the handlers table.
+
+local S, handlers = ...
+
+local bbt, db_to_gain, file_exists, gain_to_db, get_track_name, require_int, resolve_track, undo = S.bbt, S.db_to_gain, S.file_exists, S.gain_to_db, S.get_track_name, S.require_int, S.resolve_track, S.undo
+
+-- The length of a source in seconds when placed at `position`. A MIDI source reports quarter
 -- notes; those are converted through the tempo map. The second result is the quarter-note
 -- length, or nil for audio.
 local function source_length(source, position)
@@ -7,13 +14,6 @@ local function source_length(source, position)
   local start_qn = reaper.TimeMap2_timeToQN(0, position)
   return reaper.TimeMap_QNToTime(start_qn + length) - position, length
 end
-
-- Media item and MIDI handlers.
--- Loaded by reaper_mcp_handlers.lua with the shared helpers and the handlers table.
-
-local S, handlers = ...
-
-local bbt, db_to_gain, file_exists, gain_to_db, get_track_name, require_int, resolve_track, undo = S.bbt, S.db_to_gain, S.file_exists, S.gain_to_db, S.get_track_name, S.require_int, S.resolve_track, S.undo
 
 -- Take channel modes (I_CHANMODE) by name; mono modes matter for plugins that read one input channel.
 local CHANNEL_MODES = { [0] = "normal", [1] = "reverse_stereo", [2] = "mono_mix", [3] = "left", [4] = "right" }
