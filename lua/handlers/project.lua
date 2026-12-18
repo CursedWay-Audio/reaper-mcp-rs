@@ -409,7 +409,36 @@ local function vst3_version(display)
   return nil, nil
 end
 
+-- Installed plugins from REAPER's own list: "VSTi: ReaSynth (Cockos)" gives type VSTi, a trailing
+-- "i" in the type marks an instrument, the last parenthesised text is the vendor.
+local function installed_plugins(filter, kind)
+  if kind ~= nil and kind ~= "instrument" and kind ~= "effect" then error("kind must be instrument or effect", 0) end
+  local result = {}
+  local i = 0
+  while true do
+    local ok, name, ident = reaper.EnumInstalledFX(i)
+    if not ok then break end
+    i = i + 1
+    local ptype, rest = name:match("^(%a[%w]*):%s*(.*)$")
+    if not ptype then ptype, rest = "", name end
+    local vendor = rest:match("%(([^()]*)%)%s*$")
+    local plain = rest
+    if vendor then plain = rest:gsub("%s*%([^()]*%)%s*$", "") end
+    local instrument = ptype:sub(-1) == "i"
+    if (not filter or name:lower():find(filter, 1, true))
+      and (kind == nil or (kind == "instrument") == instrument) then
+      result[#result + 1] = { name = name, plugin = plain, type = (ptype:gsub("i$", "")), vendor = vendor,
+        instrument = instrument, ident = ident }
+    end
+  end
+  return { plugins = result, count = #result }
+end
+
 handlers.list_plugins = function(args)
+  local filter = args.filter and tostring(args.filter):lower() or nil
+  if args.scope == "installed" then return installed_plugins(filter, args.kind) end
+  if args.scope ~= nil and args.scope ~= "project" then error("scope must be project or installed", 0) end
+  if args.kind ~= nil then error("kind only applies to scope installed", 0) end
   local seen, order = {}, {}
   local function visit(track, label)
     for f = 0, reaper.TrackFX_GetCount(track) - 1 do
@@ -429,7 +458,6 @@ handlers.list_plugins = function(args)
     local track = reaper.GetTrack(0, i)
     visit(track, get_track_name(track))
   end
-  local filter = args.filter and tostring(args.filter):lower() or nil
   local result = {}
   for _, entry in ipairs(order) do
     if not filter or entry.name:lower():find(filter, 1, true) then

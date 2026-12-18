@@ -13,6 +13,41 @@ fn approx(value: &Value, expected: f64) {
 }
 
 #[test]
+fn list_plugins_installed_lists_what_reaper_has_with_filters() {
+    let reaper = reaper!();
+    let all = reaper.ok("list_plugins", json!({"scope": "installed"}));
+    assert_eq!(all["count"], 4);
+    let synth = &all["plugins"][0];
+    assert_eq!(synth["plugin"], "ReaSynth");
+    assert_eq!(synth["type"], "VST");
+    assert_eq!(synth["vendor"], "Cockos");
+    assert_eq!(synth["instrument"], true);
+    let drums = reaper.ok(
+        "list_plugins",
+        json!({"scope": "installed", "filter": "reasyndr"}),
+    );
+    assert_eq!(drums["count"], 1);
+    let effects = reaper.ok(
+        "list_plugins",
+        json!({"scope": "installed", "kind": "effect"}),
+    );
+    assert_eq!(effects["count"], 2);
+    let instruments = reaper.ok(
+        "list_plugins",
+        json!({"scope": "installed", "kind": "instrument"}),
+    );
+    assert_eq!(instruments["count"], 2);
+}
+
+#[test]
+fn list_plugins_rejects_a_kind_without_installed_scope() {
+    let reaper = reaper!();
+    assert!(reaper
+        .call_err("list_plugins", json!({"kind": "effect"}))
+        .contains("scope installed"));
+}
+
+#[test]
 fn get_project_info_reports_name_path_and_defaults() {
     let reaper = reaper!();
     let info = reaper.ok("get_project_info", json!({}));
