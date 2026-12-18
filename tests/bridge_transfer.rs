@@ -177,6 +177,60 @@ fn export_midi_item_refuses_to_replace_a_file_unless_asked() {
     assert!(error.contains(".mid"), "{error}");
 }
 
+/// A format 0 file, 480 ticks per quarter note, with 100 BPM at tick 0, 3/4 at tick 0, 200 BPM at beat 8 and a note.
+fn tempo_file(reaper: &common::FakeReaper) -> String {
+    let mut track = vec![
+        0x00, 0xFF, 0x51, 0x03, 0x09, 0x27, 0xC0, // 100 BPM
+        0x00, 0xFF, 0x58, 0x04, 0x03, 0x02, 0x18, 0x08, // 3/4
+        0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0, 0x9D, 0x20, 0xFF, 0x51, 0x03, 0x04, 0x93,
+        0xE0, // 200 BPM at tick 3840 = 8 quarter notes
+        0x00, 0xFF, 0x2F, 0x00,
+    ];
+    let mut file = b"MThd".to_vec();
+    file.extend([0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0]);
+    file.extend(b"MTrk");
+    file.extend((track.len() as u32).to_be_bytes());
+    file.append(&mut track);
+    let path = reaper.dir.join("tempo.mid");
+    std::fs::write(&path, file).unwrap();
+    path.to_str().unwrap().to_string()
+}
+
+#[test]
+fn import_midi_can_import_the_tempo_map_and_leaves_it_alone_otherwise() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys", "Keys 2"]);
+    let path = tempo_file(&reaper);
+    reaper.ok("import_midi", json!({"track": 0, "path": path}));
+    let untouched = reaper.ok("get_tempo_map", json!({}));
+    assert_eq!(untouched["marker_count"], 0, "{untouched}");
+    let result = reaper.ok(
+        "import_midi",
+        json!({"track": 1, "path": path, "import_tempo_map": true}),
+    );
+    assert_eq!(result["tempo_markers"], 2);
+    let map = reaper.ok("get_tempo_map", json!({}));
+    let markers = map["markers"].as_array().unwrap();
+    assert_eq!(markers.len(), 2, "{map}");
+    approx(&markers[0]["bpm"], 100.0);
+    assert_eq!(markers[0]["numerator"], 3);
+    approx(&markers[1]["bpm"], 200.0);
+    // 8 quarter notes at 100 BPM.
+    approx(&markers[1]["time_seconds"], 8.0 * 60.0 / 100.0);
+}
+
+#[test]
+fn import_midi_tempo_map_needs_position_zero() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    let path = tempo_file(&reaper);
+    let error = reaper.call_err(
+        "import_midi",
+        json!({"track": 0, "path": path, "position_seconds": 2.0, "import_tempo_map": true}),
+    );
+    assert!(error.contains("position_seconds 0"), "{error}");
+}
+
 #[test]
 fn import_midi_reads_a_file_written_elsewhere() {
     let reaper = reaper!();
