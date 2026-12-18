@@ -52,6 +52,33 @@ fn add_fx_reports_a_plugin_that_cannot_be_found() {
 }
 
 #[test]
+fn add_fx_miss_lists_the_closest_installed_names() {
+    let reaper = reaper!();
+    reaper.tracks(&["A"]);
+    let error = reaper.call_err("add_fx", json!({"track": 0, "name": "reasyn"}));
+    assert!(error.contains("Closest installed names"), "{error}");
+    assert!(error.contains("VSTi: ReaSynth (Cockos)"), "{error}");
+    assert!(error.contains("VSTi: ReaSynDr (Cockos)"), "{error}");
+    assert!(!error.contains("Volume Adjustment"), "{error}");
+    let typo = reaper.call_err("add_fx", json!({"track": 0, "name": "ReaCmop"}));
+    assert!(typo.contains("VST: ReaComp (Cockos)"), "{typo}");
+}
+
+#[test]
+fn add_fx_miss_says_when_the_plugin_is_installed_but_did_not_load() {
+    let reaper = reaper!();
+    reaper.tracks(&["A"]);
+    let error = reaper.call_err(
+        "add_fx",
+        json!({"track": 0, "name": "VSTi: ReaSynDr (Cockos)"}),
+    );
+    assert!(
+        error.contains("installed as VSTi: ReaSynDr (Cockos) but REAPER failed to load"),
+        "{error}"
+    );
+}
+
+#[test]
 fn add_fx_rejects_an_empty_name() {
     let reaper = reaper!();
     reaper.tracks(&["A"]);

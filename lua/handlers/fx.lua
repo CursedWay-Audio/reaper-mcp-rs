@@ -33,6 +33,59 @@ handlers.list_fx = function(args)
   return fx
 end
 
+-- Installed plugin names close to a name that add_fx could not load. "VST3: MCM EQ (MCM Audio)" is
+-- compared by its core "mceq" (type prefix and vendor dropped, letters and digits only).
+local function plugin_core(name)
+  local core = name:gsub("^%a[%w]*:%s*", ""):gsub("%s*%([^()]*%)%s*$", "")
+  return (core:lower():gsub("[^%w]", ""))
+end
+
+local function edit_distance(a, b)
+  local previous = {}
+  for j = 0, #b do previous[j] = j end
+  for i = 1, #a do
+    local row = { [0] = i }
+    for j = 1, #b do
+      local cost = a:byte(i) == b:byte(j) and 0 or 1
+      row[j] = math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + cost)
+    end
+    previous = row
+  end
+  return previous[#b]
+end
+
+-- Returns up to five installed names, best first, and the installed name that matches the asked one
+-- exactly (so a plugin that is installed but failed to load can be told from one that is missing).
+local function similar_installed_plugins(asked)
+  local want = plugin_core(asked)
+  local scored, exact = {}, nil
+  local i = 0
+  while true do
+    local ok, name = reaper.EnumInstalledFX(i)
+    if not ok then break end
+    i = i + 1
+    local core = plugin_core(name)
+    local score
+    if core == want or name:lower() == asked:lower() then
+      score = 0
+      exact = exact or name
+    elseif want ~= "" and (core:find(want, 1, true) or want:find(core, 1, true)) then
+      score = 1
+    else
+      local distance = edit_distance(core, want)
+      if distance <= math.max(2, #want // 4) then score = 2 + distance end
+    end
+    if score then scored[#scored + 1] = { name = name, score = score } end
+  end
+  table.sort(scored, function(a, b)
+    if a.score ~= b.score then return a.score < b.score end
+    return a.name < b.name
+  end)
+  local names = {}
+  for n = 1, math.min(5, #scored) do names[n] = scored[n].name end
+  return names, exact
+end
+
 handlers.add_fx = function(args)
   local chain = resolve_chain(args)
   if type(args.name) ~= "string" or args.name == "" then error("name must be a non-empty string") end
@@ -44,7 +97,16 @@ handlers.add_fx = function(args)
     else
       index = fx_call(chain, "AddByName", args.name, false, -1)
     end
-    if index < 0 then error("FX not found or could not be loaded: " .. args.name) end
+    if index < 0 then
+      local names, exact = similar_installed_plugins(args.name)
+      local message = "FX not found or could not be loaded: " .. args.name
+      if exact then
+        message = message .. ". It is installed as " .. exact .. " but REAPER failed to load it (missing license, broken file or wrong bit depth?)"
+      elseif #names > 0 then
+        message = message .. ". Closest installed names (use one exactly): " .. table.concat(names, "; ")
+      end
+      error(message, 0)
+    end
     return { index = index, name = fx_name(chain, index), param_count = fx_call(chain, "GetNumParams", index) }
   end)
 end
