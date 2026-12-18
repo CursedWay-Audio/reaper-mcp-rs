@@ -177,13 +177,13 @@ fn export_midi_item_refuses_to_replace_a_file_unless_asked() {
     assert!(error.contains(".mid"), "{error}");
 }
 
-/// A format 0 file, 480 ticks per quarter note, with 90 BPM at tick 0, 3/4 at tick 0, 180 BPM at beat 8 and a note.
+/// A format 0 file, 480 ticks per quarter note, with 100 BPM at tick 0, 3/4 at tick 0, 200 BPM at beat 8 and a note.
 fn tempo_file(reaper: &common::FakeReaper) -> String {
     let mut track = vec![
-        0x00, 0xFF, 0x51, 0x03, 0x0A, 0x2C, 0x2A, // 90 BPM
+        0x00, 0xFF, 0x51, 0x03, 0x09, 0x27, 0xC0, // 100 BPM
         0x00, 0xFF, 0x58, 0x04, 0x03, 0x02, 0x18, 0x08, // 3/4
-        0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0, 0x9D, 0x20, 0xFF, 0x51, 0x03, 0x05, 0x16,
-        0x15, // 180 BPM at tick 3840 = 8 quarter notes
+        0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0, 0x9D, 0x20, 0xFF, 0x51, 0x03, 0x04, 0x93,
+        0xE0, // 200 BPM at tick 3840 = 8 quarter notes
         0x00, 0xFF, 0x2F, 0x00,
     ];
     let mut file = b"MThd".to_vec();
@@ -212,11 +212,11 @@ fn import_midi_can_import_the_tempo_map_and_leaves_it_alone_otherwise() {
     let map = reaper.ok("get_tempo_map", json!({}));
     let markers = map["markers"].as_array().unwrap();
     assert_eq!(markers.len(), 2, "{map}");
-    approx(&markers[0]["bpm"], 90.0);
+    approx(&markers[0]["bpm"], 100.0);
     assert_eq!(markers[0]["numerator"], 3);
-    approx(&markers[1]["bpm"], 180.0);
-    // 8 quarter notes at 90 BPM.
-    approx(&markers[1]["time_seconds"], 8.0 * 60.0 / 90.0);
+    approx(&markers[1]["bpm"], 200.0);
+    // 8 quarter notes at 100 BPM.
+    approx(&markers[1]["time_seconds"], 8.0 * 60.0 / 100.0);
 }
 
 #[test]
