@@ -39,6 +39,47 @@ fn list_notes(reaper: &FakeReaper) -> Vec<Value> {
 }
 
 #[test]
+fn list_midi_notes_pages_a_large_item_and_can_be_compact() {
+    let reaper = reaper!();
+    reaper.tracks(&["A"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 0.0, "end_seconds": 600.0}),
+    );
+    let notes: Vec<Value> = (0..5200)
+        .map(|i| {
+            let start = f64::from(i) * 0.1;
+            json!({"start_seconds": start, "end_seconds": start + 0.05, "pitch": 36 + i % 12})
+        })
+        .collect();
+    reaper.ok(
+        "add_midi_notes",
+        json!({"track": 0, "item": 0, "notes": notes}),
+    );
+    let first = reaper.ok("list_midi_notes", json!({"track": 0, "item": 0}));
+    assert_eq!(first["note_count"], 5200);
+    assert_eq!(first["returned"], 500);
+    assert_eq!(first["next_offset"], 500);
+    let rows = reaper.ok(
+        "list_midi_notes",
+        json!({"track": 0, "item": 0, "compact": true}),
+    );
+    assert_eq!(rows["columns"][3], "pitch");
+    assert_eq!(rows["notes"][1][0], 1);
+    assert!(
+        rows.to_string().len() * 3 < first.to_string().len() * 2,
+        "compact is not smaller"
+    );
+    assert!(first.to_string().len() < 150_000);
+    let last = reaper.ok(
+        "list_midi_notes",
+        json!({"track": 0, "item": 0, "offset": 5000, "limit": 500}),
+    );
+    assert_eq!(last["returned"], 200);
+    assert!(last["next_offset"].is_null());
+}
+
+#[test]
 fn set_midi_notes_changes_only_the_given_fields() {
     let reaper = reaper!();
     with_notes(&reaper);
