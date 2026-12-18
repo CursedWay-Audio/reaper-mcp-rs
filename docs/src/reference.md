@@ -8,7 +8,7 @@ Track indexes start at 0; `-1` is the master track.
 
 ## `add_fx`
 
-Append an FX to a track by name, or with item to that item's active take (take FX). Returns the new FX index and parameter count.
+Append an FX to a track by name, or with item to that item's active take (take FX). Returns the new FX index and parameter count. When the name is not found the error lists the closest installed names, or says the plugin is installed but failed to load.
 
 | Argument | Type | Description |
 |---|---|---|
