@@ -100,6 +100,14 @@ else
 fi
 kill "$second_pid" 2>/dev/null || true
 second_pid=""
+echo "== blocking dialogs scenario"
+if command -v xdotool >/dev/null; then
+  mkdir -p "$work/dialogs"
+  DISPLAY=":$display" python3 -I "$repo_root/scripts/e2e/dialogs_scenario.py" "$server" "$work/ipc" "$work/dialogs" || status=1
+else
+  echo "FAIL xdotool is required to close the dialogs"
+  status=1
+fi
 if [[ "$samples" == true ]]; then
   echo "== Cockos sample projects"
   mkdir -p "$work/samples"
