@@ -228,12 +228,18 @@ fake = {
   GetTrackGUID = function(track) return track.guid end,
   GetParentTrack = function() return nil end,
   GetSetMediaTrackInfo_String = function(track, key, value, set)
-    assert(key == "P_NAME", "fake reaper: only P_NAME is supported, got " .. key)
+    if key == "P_TCP_LAYOUT" or key == "P_MCP_LAYOUT" then
+      if set then track.info[key] = value end
+      return true, track.info[key] or ""
+    end
+    assert(key == "P_NAME", "fake reaper: only P_NAME and the layouts are supported, got " .. key)
     if set then track.name = value end
     return true, track.name
   end,
   GetMediaTrackInfo_Value = function(track, key)
     if key == "IP_TRACKNUMBER" and track ~= master then return index_of(track) end
+    -- A new track is visible in the track list and the mixer.
+    if (key == "B_SHOWINTCP" or key == "B_SHOWINMIXER") and track.info[key] == nil then return 1 end
     return track.info[key] or 0
   end,
   SetMediaTrackInfo_Value = function(track, key, value)

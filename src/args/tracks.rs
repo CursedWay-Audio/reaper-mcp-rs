@@ -66,6 +66,21 @@ pub(crate) struct SetTrackArgs {
     /// can feed separate kit tracks through sends from channel pairs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) channels: Option<u32>,
+    /// Show the track in the track control panel (arrange view).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) show_in_tcp: Option<bool>,
+    /// Show the track in the mixer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) show_in_mixer: Option<bool>,
+    /// Track height in pixels in the arrange view (0 = the default height, up to 2000).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) height: Option<f64>,
+    /// Arrange-view screen layout of the track by name ("" = the theme default).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tcp_layout: Option<String>,
+    /// Mixer screen layout of the track by name ("" = the theme default).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) mcp_layout: Option<String>,
     /// Track color as `#rrggbb`, or `none` to remove the custom color.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) color: Option<String>,

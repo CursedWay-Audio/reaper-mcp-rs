@@ -1424,7 +1424,7 @@ Set or clear the time selection, or with loop=true the loop range, by seconds or
 
 ## `set_track`
 
-Change track name, fader (dB), pan, mute, solo, phase, master send, channel count, the whole FX-chain enabled state, color, record arm, record input, monitoring or record mode. Only the given fields change. Track -1 is master.
+Change track name, fader (dB), pan, mute, solo, phase, master send, channel count, the whole FX-chain enabled state, color, record arm, record input, monitoring, record mode, visibility in the track list and mixer, height or screen layouts. Only the given fields change. Track -1 is master.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1432,7 +1432,9 @@ Change track name, fader (dB), pan, mute, solo, phase, master send, channel coun
 | `channels` | integer | Number of track channels (even, 2-128), for example 34 so a multi-out instrument such as Kontakt can feed separate kit tracks through sends from channel pairs. |
 | `color` | string | Track color as `#rrggbb`, or `none` to remove the custom color. |
 | `fx_enabled` | boolean | Whether the track's entire FX chain is enabled. |
+| `height` | number | Track height in pixels in the arrange view (0 = the default height, up to 2000). |
 | `master_send` | boolean | Whether the track feeds its parent / master. |
+| `mcp_layout` | string | Mixer screen layout of the track by name ("" = the theme default). |
 | `monitor` | Monitor | Input monitoring: `off`, `on`, or `tape` (not while playing). |
 | `mute` | boolean |  |
 | `name` | string |  |
@@ -1441,7 +1443,10 @@ Change track name, fader (dB), pan, mute, solo, phase, master send, channel coun
 | `record_arm` | boolean | Arm the track for recording. |
 | `record_input` | RecordInput | What the track records from; see `list_inputs` for the inputs of this machine. |
 | `record_mode` | RecordMode | What recording captures: the input, the track output, or MIDI overdub / replace. |
+| `show_in_mixer` | boolean | Show the track in the mixer. |
+| `show_in_tcp` | boolean | Show the track in the track control panel (arrange view). |
 | `solo` | boolean |  |
+| `tcp_layout` | string | Arrange-view screen layout of the track by name ("" = the theme default). |
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
 | `volume_db` | number | Track fader in dB (0 = unity). |
 
