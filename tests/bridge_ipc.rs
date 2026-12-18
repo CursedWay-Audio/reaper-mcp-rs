@@ -260,10 +260,7 @@ fn a_client_that_never_gets_its_turn_says_why() {
         )
         .unwrap_err()
         .to_string();
-    assert!(
-        error.contains("another MCP client is using this REAPER"),
-        "{error}"
-    );
+    assert!(error.contains("REAPER is busy"), "{error}");
     drop(other);
     let _ = fs::remove_dir_all(&dir);
 }

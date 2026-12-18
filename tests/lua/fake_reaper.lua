@@ -307,6 +307,14 @@ fake = {
         local file = io.open(path, "wb")
         if file then file:write("RIFF fake render") file:close() end
       end
+    elseif command == 40440 or command == 40439 then
+      -- Item: set selected media offline / online.
+      for _, track in ipairs(project.tracks) do
+        for _, item in ipairs(track.items) do
+          local take = item.selected and (item.active or item.takes[1])
+          if take and take.source then take.source.offline = command == 40440 end
+        end
+      end
     elseif command == 40297 then
       for _, track in ipairs(project.tracks) do track.selected = false end
     elseif command == 40406 or command == 40407 then
@@ -612,7 +620,8 @@ fake = {
     file:close()
     return { path = path, length = 2.5, channels = 2 }
   end,
-  GetMediaSourceLength = function(source) return source.length, false end,
+  -- An offline source reports length 0, like REAPER.
+  GetMediaSourceLength = function(source) return source.offline and 0 or source.length, false end,
   GetMediaSourceFileName = function(source) return source.path end,
   GetMediaSourceNumChannels = function(source) return source.channels end,
   AddMediaItemToTrack = function(track)
@@ -689,6 +698,17 @@ fake = {
   SetMediaItemTakeInfo_Value = function(take, key, value) take.info[key] = value return true end,
   GetMediaItemInfo_Value = function(item, key) return item.info[key] or 0 end,
   SetMediaItemInfo_Value = function(item, key, value) item.info[key] = value return true end,
+  CountMediaItems = function()
+    local count = 0
+    for _, track in ipairs(project.tracks) do count = count + #track.items end
+    return count
+  end,
+  GetMediaItem = function(_, index)
+    for _, track in ipairs(project.tracks) do
+      if index < #track.items then return track.items[index + 1] end
+      index = index - #track.items
+    end
+  end,
   CountTrackMediaItems = function(track) return #track.items end,
   GetTrackMediaItem = function(track, index) return track.items[index + 1] end,
   DeleteTrackMediaItem = function(track, item)
@@ -995,12 +1015,15 @@ fake = {
     return length
   end,
   GetSetProjectInfo = function(_, key, value, set)
+    -- Like REAPER, changing a render setting marks the project changed (restoring it does not clean it).
+    if set and key:find("^RENDER_") and (project.info[key] or 0) ~= value then project.dirty = true end
     if set then project.info[key] = value end
     return project.info[key] or 0
   end,
   GetSetProjectInfo_String = function(_, key, value, set)
     project.strings = project.strings or {}
     if key == "RENDER_TARGETS" and not set then return true, table.concat(fake_render_targets(), ";") end
+    if set and key:find("^RENDER_") and (project.strings[key] or "") ~= value then project.dirty = true end
     if set then project.strings[key] = value end
     return true, project.strings[key] or ""
   end,

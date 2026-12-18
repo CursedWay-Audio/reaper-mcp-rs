@@ -8,7 +8,8 @@ use serde_json::json;
 use super::ReaperMcp;
 use crate::{
     args::*,
-    bridge::{bridge_tool, bridge_tool_timeout},
+    bridge::{bridge_tool, bridge_tool_checked},
+    render_check,
 };
 
 #[tool_router(router = regions_router, vis = "pub(crate)")]
@@ -31,13 +32,20 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Render every region to its own file, through the master mix or the region render matrix. Deletes the files about to be written first (overwrite=false keeps them), lists the written files and warns when one is missing. Blocks until done."
+        description = "Render every region to its own file, through the master mix or the region render matrix. Deletes the files about to be written first (overwrite=false keeps them), lists the written files and warns when one is missing or silent. Blocks until done."
     )]
     async fn render_regions(
         &self,
         Parameters(args): Parameters<RenderRegionsArgs>,
     ) -> CallToolResult {
         let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(1800));
-        bridge_tool_timeout(&self.bridge, "render_regions", to_args(&args), timeout).await
+        bridge_tool_checked(
+            &self.bridge,
+            "render_regions",
+            to_args(&args),
+            timeout,
+            render_check::check,
+        )
+        .await
     }
 }

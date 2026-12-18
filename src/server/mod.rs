@@ -29,8 +29,8 @@ pub(crate) use support::{round_json, run_blocking, tool_result};
 
 use crate::{
     args::*,
-    bridge::{bridge_tool, bridge_tool_timeout, BridgeClient, LONG_TIMEOUT},
-    reaper_host,
+    bridge::{bridge_tool, bridge_tool_checked, bridge_tool_timeout, BridgeClient, LONG_TIMEOUT},
+    reaper_host, render_check,
 };
 
 /// The MCP server. Tools that change a project go through the Lua bridge.
@@ -98,7 +98,9 @@ impl ReaperMcp {
         bridge_tool(&self.bridge, "reload", json!({})).await
     }
 
-    #[tool(description = "Check whether the REAPER Lua bridge is running.")]
+    #[tool(
+        description = "Check whether the REAPER Lua bridge is running. Never waits for a running command: while one holds REAPER (a long render) it reports busy {command, seconds, limit_seconds, over_limit} and connected stays true even though the heartbeat stops; only busy past its limit looks frozen."
+    )]
     async fn health(&self) -> CallToolResult {
         tool_result(Ok(self.bridge.health()))
     }
@@ -454,22 +456,36 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Render the whole project master mix to directory/name.<ext> using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing. Blocks until the render finishes."
+        description = "Render the whole project master mix to directory/name.<ext> using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline source (refuse_offline=true refuses instead). Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes."
     )]
     async fn render_project(
         &self,
         Parameters(args): Parameters<RenderProjectArgs>,
     ) -> CallToolResult {
         let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(1800));
-        bridge_tool_timeout(&self.bridge, "render_project", to_args(&args), timeout).await
+        bridge_tool_checked(
+            &self.bridge,
+            "render_project",
+            to_args(&args),
+            timeout,
+            render_check::check,
+        )
+        .await
     }
 
     #[tool(
-        description = "Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing and restores render settings and track selection afterwards. Blocks until done."
+        description = "Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline source (refuse_offline=true refuses instead), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done."
     )]
     async fn render_stems(&self, Parameters(args): Parameters<RenderStemsArgs>) -> CallToolResult {
         let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(3600));
-        bridge_tool_timeout(&self.bridge, "render_stems", to_args(&args), timeout).await
+        bridge_tool_checked(
+            &self.bridge,
+            "render_stems",
+            to_args(&args),
+            timeout,
+            render_check::check,
+        )
+        .await
     }
 
     #[tool(

@@ -495,7 +495,7 @@ Move the edit cursor (and the play position while playing) to a marker or region
 
 ## `health`
 
-Check whether the REAPER Lua bridge is running.
+Check whether the REAPER Lua bridge is running. Never waits for a running command: while one holds REAPER (a long render) it reports busy {command, seconds, limit_seconds, over_limit} and connected stays true even though the heartbeat stops; only busy past its limit looks frozen.
 
 No arguments.
 
@@ -919,7 +919,7 @@ Rename a REAPER track by its zero-based index from list_tracks.
 
 ## `render_project`
 
-Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing. Blocks until the render finishes.
+Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline source (refuse_offline=true refuses instead). Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -929,13 +929,14 @@ Render the whole project master mix to directory/name.&lt;ext&gt; using the proj
 | `fresh` | boolean | Save the project and open it again before rendering, so the render sees the saved state (default false). |
 | `name` (required) | string | File name without extension; the extension comes from the project's render format. |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). REAPER itself never overwrites: it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake. |
+| `refuse_offline` | boolean | Refuse to render when an item that feeds the render has an offline or missing source (default false: the render runs and the result carries a warning naming the item). |
 | `sample_rate` | integer |  |
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 1800). |
 
 ## `render_regions`
 
-Render every region to its own file, through the master mix or the region render matrix. Deletes the files about to be written first (overwrite=false keeps them), lists the written files and warns when one is missing. Blocks until done.
+Render every region to its own file, through the master mix or the region render matrix. Deletes the files about to be written first (overwrite=false keeps them), lists the written files and warns when one is missing or silent. Blocks until done.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -948,7 +949,7 @@ Render every region to its own file, through the master mix or the region render
 
 ## `render_stems`
 
-Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing and restores render settings and track selection afterwards. Blocks until done.
+Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline source (refuse_offline=true refuses instead), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -958,6 +959,7 @@ Render the given tracks as separate stem files (each track's own output includin
 | `fresh` | boolean | Save the project and open it again before rendering, so the render sees the saved state (default false). |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). REAPER itself never overwrites: it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake. |
 | `pattern` | string | File name pattern; defaults to `$track`. |
+| `refuse_offline` | boolean | Refuse to render when an item that feeds the render has an offline or missing source (default false: the render runs and the result carries a warning naming the item). |
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
 | `tracks` (required) | array | Zero-based indexes of the tracks to render, each as its own file named after the track. |
