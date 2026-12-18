@@ -1,4 +1,14 @@
--- Media item and MIDI handlers.
+--- The length of a source in seconds when placed at `position`. A MIDI source reports quarter
+-- notes; those are converted through the tempo map. The second result is the quarter-note
+-- length, or nil for audio.
+local function source_length(source, position)
+  local length, is_qn = reaper.GetMediaSourceLength(source)
+  if not is_qn then return length, nil end
+  local start_qn = reaper.TimeMap2_timeToQN(0, position)
+  return reaper.TimeMap_QNToTime(start_qn + length) - position, length
+end
+
+- Media item and MIDI handlers.
 -- Loaded by reaper_mcp_handlers.lua with the shared helpers and the handlers table.
 
 local S, handlers = ...
@@ -233,16 +243,6 @@ handlers.set_item = function(args)
     reaper.UpdateItemInProject(item)
     return describe_item(item, index)
   end)
-end
-
--- The length of a source in seconds when placed at `position`. A MIDI source reports quarter
--- notes; those are converted through the tempo map. The second result is the quarter-note
--- length, or nil for audio.
-local function source_length(source, position)
-  local length, is_qn = reaper.GetMediaSourceLength(source)
-  if not is_qn then return length, nil end
-  local start_qn = reaper.TimeMap2_timeToQN(0, position)
-  return reaper.TimeMap_QNToTime(start_qn + length) - position, length
 end
 
 -- Puts a media file on a track as a new item at the given position (seconds).
