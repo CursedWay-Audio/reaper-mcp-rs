@@ -1005,7 +1005,7 @@ Save the current project in place, or save a copy to `path` (the project keeps i
 | Argument | Type | Description |
 |---|---|---|
 | `path` | string | Save a copy to this path instead of saving in place. |
-| `switch` | boolean | With path: make the saved file the open project of this tab, like File > Save project as (a later plain save writes to it). Default false: the open project keeps its own path. |
+| `switch` | boolean | With path: make the saved file the open project of this tab, like File &gt; Save project as (a later plain save writes to it). Default false: the open project keeps its own path. |
 
 ## `search_actions`
 
