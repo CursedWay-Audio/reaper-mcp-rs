@@ -65,6 +65,9 @@ for source, destination, level in [("Snare", "Reverb", -12), ("Lead Vox", "Rever
                                    ("Gtr L", "Reverb", -18), ("Gtr R", "Reverb", -18)]:
     ok("create_send", {"source": INDEX[source], "destination": INDEX[destination], "volume_db": level})
 ok("set_track", {"track": INDEX["Reverb"], "volume_db": -6})
+shown = ok("set_track", {"track": INDEX["Reverb"], "height": 90, "show_in_mixer": False}) or {}
+check("track height and mixer visibility are set", shown.get("height") == 90 and shown.get("show_in_mixer") is False, shown)
+ok("set_track", {"track": INDEX["Reverb"], "height": 0, "show_in_mixer": True})
 ok("set_fx_param", {"track": INDEX["Lead Vox"], "fx": 0, "param": 0, "display_value": -18})
 ok("set_fx_param", {"track": INDEX["MIX BUS"], "fx": 1, "param": 0, "display_value": -1})
 ok("add_markers", {"markers": [

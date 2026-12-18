@@ -228,7 +228,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Change track name, fader (dB), pan, mute, solo, phase, master send, channel count, the whole FX-chain enabled state, color, record arm, record input, monitoring or record mode. Only the given fields change. Track -1 is master."
+        description = "Change track name, fader (dB), pan, mute, solo, phase, master send, channel count, the whole FX-chain enabled state, color, record arm, record input, monitoring, record mode, visibility in the track list and mixer, height or screen layouts. Only the given fields change. Track -1 is master."
     )]
     async fn set_track(&self, Parameters(args): Parameters<SetTrackArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "set_track", to_args(&args)).await

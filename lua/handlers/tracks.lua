@@ -136,6 +136,31 @@ handlers.list_inputs = function()
   return { audio = audio, midi = midi }
 end
 
+-- Track visibility, height and screen layouts: show_in_tcp / show_in_mixer, height in pixels (0 = the
+-- default height), tcp_layout / mcp_layout names ("" = the theme default).
+local function apply_view_fields(track, args)
+  if args.show_in_tcp ~= nil then
+    reaper.SetMediaTrackInfo_Value(track, "B_SHOWINTCP", args.show_in_tcp and 1 or 0)
+  end
+  if args.show_in_mixer ~= nil then
+    reaper.SetMediaTrackInfo_Value(track, "B_SHOWINMIXER", args.show_in_mixer and 1 or 0)
+  end
+  if args.height ~= nil then
+    if type(args.height) ~= "number" or args.height < 0 or args.height > 2000 then
+      error("height must be a number of pixels from 0 (default) to 2000", 0)
+    end
+    reaper.SetMediaTrackInfo_Value(track, "I_HEIGHTOVERRIDE", math.floor(args.height))
+  end
+  for _, field in ipairs({ { "tcp_layout", "P_TCP_LAYOUT" }, { "mcp_layout", "P_MCP_LAYOUT" } }) do
+    local value = args[field[1]]
+    if value ~= nil then
+      if type(value) ~= "string" then error(field[1] .. " must be a layout name", 0) end
+      reaper.GetSetMediaTrackInfo_String(track, field[2], value, true)
+    end
+  end
+  reaper.TrackList_AdjustWindows(false)
+end
+
 local function apply_track_fields(track, args)
   if args.name ~= nil then
     if type(args.name) ~= "string" or args.name:match("^%s*$") or #args.name > 255 then
@@ -166,6 +191,7 @@ local function apply_track_fields(track, args)
     reaper.SetMediaTrackInfo_Value(track, "I_NCHAN", channels)
   end
   apply_recording_fields(track, args)
+  apply_view_fields(track, args)
 end
 
 -- Export grouped, item-free track templates from the active project. Track state

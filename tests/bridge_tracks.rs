@@ -21,6 +21,39 @@ fn names(list: &Value) -> Vec<&str> {
 }
 
 #[test]
+fn set_track_hides_resizes_and_lays_out_a_track() {
+    let reaper = reaper!();
+    reaper.tracks(&["A"]);
+    let fresh = reaper.ok("describe_track", json!({"track": 0}));
+    assert_eq!(fresh["show_in_tcp"], true, "{fresh}");
+    let set = reaper.ok(
+        "set_track",
+        json!({"track": 0, "show_in_tcp": false, "show_in_mixer": false, "height": 120,
+               "tcp_layout": "Compact", "mcp_layout": "Wide"}),
+    );
+    assert_eq!(set["show_in_tcp"], false);
+    assert_eq!(set["show_in_mixer"], false);
+    assert_eq!(set["height"], 120.0);
+    assert_eq!(set["tcp_layout"], "Compact");
+    assert_eq!(set["mcp_layout"], "Wide");
+    let back = reaper.ok(
+        "set_track",
+        json!({"track": 0, "show_in_tcp": true, "height": 0}),
+    );
+    assert_eq!(back["show_in_tcp"], true);
+    assert_eq!(back["height"], 0.0);
+}
+
+#[test]
+fn set_track_rejects_a_negative_height() {
+    let reaper = reaper!();
+    reaper.tracks(&["A"]);
+    assert!(reaper
+        .call_err("set_track", json!({"track": 0, "height": -5}))
+        .contains("height"));
+}
+
+#[test]
 fn create_track_rejects_a_name_that_is_not_a_string() {
     let reaper = reaper!();
     let error = reaper.call_err("create_track", json!({"name": 5}));
