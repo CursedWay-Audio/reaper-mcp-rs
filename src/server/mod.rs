@@ -99,7 +99,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Check whether the REAPER Lua bridge is running. Never waits for a running command: while one holds REAPER (a long render) it reports busy {command, seconds, limit_seconds, over_limit} and connected stays true even though the heartbeat stops; only busy past its limit looks frozen."
+        description = "Check whether the REAPER Lua bridge is running. Never waits for a running command: while one holds REAPER (a long render) it reports busy {command, seconds, limit_seconds, over_limit} and connected stays true even though the heartbeat stops; only busy past its limit looks frozen. With a stale heartbeat and nothing running it adds dialog: {title, text, buttons, process_id} when a modal REAPER dialog is open (Windows; never pressed), null when none, \"unknown\" elsewhere."
     )]
     async fn health(&self) -> CallToolResult {
         tool_result(Ok(self.bridge.health()))

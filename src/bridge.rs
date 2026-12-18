@@ -31,6 +31,7 @@ pub struct BridgeClient {
     dir: PathBuf,
     serial: Arc<Mutex<()>>,
     closer: Option<DialogCloser>,
+    finder: Option<DialogFinder>,
 }
 
 /// The turn: held while one command runs. `busy.json` next to the lock file names the command, so
@@ -56,6 +57,10 @@ struct Busy {
 
 /// Closes the modal windows that block REAPER and returns their titles.
 pub type DialogCloser = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
+
+/// Looks for a modal dialog that blocks REAPER, without touching it: a `{title, text, buttons,
+/// process_id}` object, null when none is open, or the string "unknown" where this cannot be told.
+pub type DialogFinder = Arc<dyn Fn() -> Value + Send + Sync>;
 
 /// `REAPER_MCP_CLOSE_DIALOGS=1` (or `true`, `yes`) lets the server close REAPER's blocking windows.
 fn close_dialogs_enabled(value: Option<std::ffi::OsString>) -> bool {
@@ -94,7 +99,8 @@ impl BridgeClient {
                 base.config_dir().join("REAPER").join("reaper-mcp-bridge")
             }
         };
-        let client = Self::with_dir(dir)?;
+        let client = Self::with_dir(dir)?
+            .with_dialog_finder(Arc::new(crate::reaper_host::find_modal_dialog));
         if close_dialogs_enabled(env::var_os("REAPER_MCP_CLOSE_DIALOGS")) {
             return Ok(
                 client.with_dialog_closer(Arc::new(crate::reaper_host::close_blocking_dialogs))
@@ -106,6 +112,12 @@ impl BridgeClient {
     /// Closes the given windows when a command finds REAPER blocked (see `call`).
     pub fn with_dialog_closer(mut self, closer: DialogCloser) -> Self {
         self.closer = Some(closer);
+        self
+    }
+
+    /// Reports a blocking dialog in `health` and in timeout errors (see `DialogFinder`).
+    pub fn with_dialog_finder(mut self, finder: DialogFinder) -> Self {
+        self.finder = Some(finder);
         self
     }
 
@@ -123,6 +135,7 @@ impl BridgeClient {
             dir,
             serial: Arc::new(Mutex::new(())),
             closer: None,
+            finder: None,
         })
     }
 
@@ -242,7 +255,10 @@ impl BridgeClient {
             }
             if std::time::Instant::now() >= grace_deadline {
                 return match state {
-                    Ok(age) => Err(anyhow!("REAPER bridge heartbeat is stale ({age:?})")),
+                    Ok(age) => Err(anyhow!(
+                        "REAPER bridge heartbeat is stale ({age:?}).{}",
+                        self.open_dialog_note()
+                    )),
                     Err(error) => Err(error),
                 };
             }
@@ -315,8 +331,9 @@ impl BridgeClient {
         // A modal dialog (a project load warning, a missing-media prompt …) blocks REAPER's main
         // thread, so the heartbeat stops too; say so instead of only reporting the time.
         if matches!(self.heartbeat_age(), Ok(age) if age > HEARTBEAT_TIMEOUT) {
+            let open_dialog = self.open_dialog_note();
             return Err(anyhow!(
-                "REAPER stopped responding during {command} and the command timed out after {timeout:?}: \
+                "REAPER stopped responding during {command} and the command timed out after {timeout:?}:{open_dialog} \
                  a modal dialog in REAPER (for example a project load warning) may be waiting for a click. \
                  Set REAPER_MCP_CLOSE_DIALOGS=1 for the server to close REAPER's known blocking windows; \
                  on Windows, inspect_reaper_windows shows the window and close_reaper_fx_windows with its title closes it"
@@ -325,6 +342,25 @@ impl BridgeClient {
         Err(anyhow!(
             "REAPER command {command} timed out after {timeout:?}"
         ))
+    }
+
+    /// " A dialog is open: <title>." when the finder sees one, otherwise nothing.
+    fn open_dialog_note(&self) -> String {
+        match self.find_dialog() {
+            Value::Object(dialog) => format!(
+                " A dialog is open: {}.",
+                dialog
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .unwrap_or("untitled")
+            ),
+            _ => String::new(),
+        }
+    }
+
+    /// The blocking dialog the finder sees, null without a finder or without a dialog.
+    fn find_dialog(&self) -> Value {
+        self.finder.as_ref().map_or(Value::Null, |find| find())
     }
 
     /// Reports whether the bridge is alive, without waiting for the turn. While a command runs
@@ -340,7 +376,11 @@ impl BridgeClient {
             })
         });
         let working = busy.is_some();
-        let mut state = match self.heartbeat_age() {
+        let age = self.heartbeat_age();
+        // A stale heartbeat with nothing running is a dialog, a frozen REAPER or a closed one: look
+        // for the dialog (never press anything) so the three can be told apart.
+        let stale = !working && matches!(&age, Ok(age) if *age > HEARTBEAT_TIMEOUT);
+        let mut state = match age {
             Ok(age) => json!({
                 "connected": age <= HEARTBEAT_TIMEOUT || working,
                 "heartbeat_age_seconds": age.as_secs(),
@@ -354,6 +394,9 @@ impl BridgeClient {
         };
         if let (Some(busy), Value::Object(map)) = (busy, &mut state) {
             map.insert("busy".into(), busy);
+        }
+        if let (true, Value::Object(map)) = (stale, &mut state) {
+            map.insert("dialog".into(), self.find_dialog());
         }
         state
     }
