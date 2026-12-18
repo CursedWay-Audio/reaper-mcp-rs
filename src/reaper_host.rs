@@ -34,6 +34,44 @@ fn powershell_with_env(script: &str, env: &[(&str, &str)]) -> Result<Value> {
     serde_json::from_slice(&output.stdout).context("PowerShell returned invalid JSON")
 }
 
+/// The first owned modal dialog (class `#32770`) in the output of `inspect_reaper_windows`:
+/// `{title, text, buttons, process_id}`, or null when there is none.
+pub(crate) fn first_dialog(inspection: &Value) -> Value {
+    for process in inspection["processes"].as_array().into_iter().flatten() {
+        for window in process["windows"].as_array().into_iter().flatten() {
+            if window["owned"] != true || window["class"] != "#32770" {
+                continue;
+            }
+            let texts = |class: &str| -> Vec<String> {
+                window["static_children"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|child| child["class"] == class)
+                    .filter_map(|child| child["text"].as_str())
+                    .map(|text| text.replace('&', ""))
+                    .collect()
+            };
+            return serde_json::json!({
+                "title": window["title"],
+                "text": texts("Static").join("\n"),
+                "buttons": texts("Button"),
+                "process_id": process["pid"],
+            });
+        }
+    }
+    Value::Null
+}
+
+/// Looks for a modal REAPER dialog; never presses a button. "unknown" where windows cannot be
+/// inspected (not Windows) or the inspection failed.
+pub fn find_modal_dialog() -> Value {
+    match inspect_reaper_windows() {
+        Ok(inspection) => first_dialog(&inspection),
+        Err(_) => Value::String("unknown".into()),
+    }
+}
+
 /// Enumerate REAPER's visible windows without asking the Lua bridge to run.
 #[cfg(windows)]
 pub fn inspect_reaper_windows() -> Result<Value> {
@@ -70,7 +108,7 @@ $procs = @(Get-Process -Name reaper -ErrorAction SilentlyContinue | ForEach-Obje
       if ($owner -ne [IntPtr]::Zero) {
         $enumChild = [ReaperWindowProbe+EnumWindowsProc]{ param($ch,$cl)
           $class = [ReaperWindowProbe]::Class($ch)
-          if ($class -eq 'Static') { $txt = [ReaperWindowProbe]::Text($ch); if ($txt) { $children.Add([pscustomobject]@{class=$class;text=$txt}) } }
+          if ($class -eq 'Static' -or $class -eq 'Button') { $txt = [ReaperWindowProbe]::Text($ch); if ($txt) { $children.Add([pscustomobject]@{class=$class;text=$txt}) } }
           return $true
         }
         [void][ReaperWindowProbe]::EnumChildWindows($h,$enumChild,[IntPtr]::Zero)
@@ -289,4 +327,33 @@ pub fn close_blocking_dialogs() -> Vec<String> {
 #[cfg(not(any(windows, target_os = "linux")))]
 pub fn close_blocking_dialogs() -> Vec<String> {
     Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::first_dialog;
+
+    #[test]
+    fn first_dialog_reports_the_owned_modal_window_with_its_text_and_buttons() {
+        let inspection = json!({"processes": [{"pid": 42, "windows": [
+            {"title": "REAPER v7", "class": "REAPERwnd", "owned": false, "static_children": []},
+            {"title": "REAPER", "class": "#32770", "owned": true, "static_children": [
+                {"class": "Static", "text": "File already exists. Overwrite?"},
+                {"class": "Button", "text": "&Yes"}, {"class": "Button", "text": "&No"}]}]}]});
+        let dialog = first_dialog(&inspection);
+        assert_eq!(dialog["title"], "REAPER");
+        assert_eq!(dialog["text"], "File already exists. Overwrite?");
+        assert_eq!(dialog["buttons"], json!(["Yes", "No"]));
+        assert_eq!(dialog["process_id"], 42);
+    }
+
+    #[test]
+    fn first_dialog_is_null_without_an_owned_dialog() {
+        let inspection = json!({"processes": [{"pid": 1, "windows": [
+            {"title": "REAPER", "class": "REAPERwnd", "owned": false, "static_children": []}]}]});
+        assert!(first_dialog(&inspection).is_null());
+        assert!(first_dialog(&json!({"processes": []})).is_null());
+    }
 }

@@ -137,3 +137,53 @@ fn a_stale_marker_without_a_held_turn_is_not_busy() {
     assert!(health.get("busy").is_none());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn health_names_the_dialog_that_blocks_a_stale_reaper() {
+    let dir = temp_dir();
+    let client = BridgeClient::with_dir(&dir)
+        .unwrap()
+        .with_dialog_finder(std::sync::Arc::new(|| {
+            json!({"title": "REAPER", "text": "File already exists", "buttons": ["Yes", "No"], "process_id": 7})
+        }));
+    write_heartbeat(&dir, 60);
+    let health = client.health();
+    assert_eq!(health["connected"], false, "{health}");
+    assert_eq!(health["dialog"]["title"], "REAPER");
+    assert_eq!(health["dialog"]["buttons"][1], "No");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn health_does_not_look_for_a_dialog_while_reaper_is_busy_or_alive() {
+    let dir = temp_dir();
+    let client = BridgeClient::with_dir(&dir)
+        .unwrap()
+        .with_dialog_finder(std::sync::Arc::new(|| panic!("the finder must not run")));
+    write_heartbeat(&dir, 0);
+    assert!(client.health().get("dialog").is_none());
+    write_heartbeat(&dir, 60);
+    let _lock = hold_turn(&dir, "render_stems", 42.0, 3600.0);
+    assert!(client.health().get("dialog").is_none());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_timeout_with_a_stale_heartbeat_names_the_open_dialog() {
+    let dir = temp_dir();
+    let client = BridgeClient::with_dir(&dir)
+        .unwrap()
+        .with_dialog_finder(std::sync::Arc::new(
+            || json!({"title": "Project Load Warning"}),
+        ));
+    write_heartbeat(&dir, 60);
+    let error = client
+        .call("get_project_info", json!({}), Duration::from_millis(300))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("A dialog is open: Project Load Warning"),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
