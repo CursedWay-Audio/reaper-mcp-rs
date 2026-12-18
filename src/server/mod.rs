@@ -596,7 +596,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "List the notes of a MIDI item: start/end in project seconds, pitch, velocity, channel, plus the note count per pitch."
+        description = "List the notes of a MIDI item: start/end in project seconds, pitch, velocity, channel, plus the note count per pitch (always for all notes). Returns 500 notes by default; `next_offset` is set when more remain. `compact` returns each note as an array."
     )]
     async fn list_midi_notes(
         &self,

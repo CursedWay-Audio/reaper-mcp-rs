@@ -664,12 +664,13 @@ List the non-note MIDI events of an item in time order: CC (with shape), pitch b
 
 ## `list_midi_notes`
 
-List the notes of a MIDI item: start/end in project seconds, pitch, velocity, channel, plus the note count per pitch.
+List the notes of a MIDI item: start/end in project seconds, pitch, velocity, channel, plus the note count per pitch (always for all notes). Returns 500 notes by default; `next_offset` is set when more remain. `compact` returns each note as an array.
 
 | Argument | Type | Description |
 |---|---|---|
+| `compact` | boolean | Return each note as an array `[index, start_seconds, end_seconds, pitch, velocity, channel, muted]` (the field names come once in `columns`): about a quarter of the size. |
 | `item` (required) | integer | Zero-based index of the MIDI item on the track (`list_items`). |
-| `limit` | integer | Return at most this many notes (default 5000). |
+| `limit` | integer | Return at most this many notes (default 500). When notes remain, `next_offset` says where to continue. |
 | `offset` | integer | Skip this many notes first. |
 | `pitch` | integer | Only notes of this MIDI pitch (the per-pitch counts always cover all notes). |
 | `track` (required) | integer | Zero-based track index. |

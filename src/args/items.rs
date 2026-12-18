@@ -166,9 +166,13 @@ pub(crate) struct ListMidiNotesArgs {
     pub(crate) track: i32,
     /// Zero-based index of the MIDI item on the track (`list_items`).
     pub(crate) item: i32,
-    /// Return at most this many notes (default 5000).
+    /// Return at most this many notes (default 500). When notes remain, `next_offset` says where to continue.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) limit: Option<u32>,
+    /// Return each note as an array `[index, start_seconds, end_seconds, pitch, velocity, channel, muted]`
+    /// (the field names come once in `columns`): about a quarter of the size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) compact: Option<bool>,
     /// Skip this many notes first.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) offset: Option<u32>,

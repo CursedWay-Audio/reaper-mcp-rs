@@ -313,26 +313,35 @@ local midi_take = S.midi_take
 handlers.list_midi_notes = function(args)
   local take = midi_take(args)
   local _, note_count = reaper.MIDI_CountEvts(take)
-  local limit = args.limit and require_int(args.limit, "limit", 1) or 5000
+  local limit = args.limit and require_int(args.limit, "limit", 1) or 500
   local offset = args.offset and require_int(args.offset, "offset", 0) or 0
-  local notes, pitch_counts = {}, {}
+  if args.compact ~= nil and type(args.compact) ~= "boolean" then error("compact must be true or false", 0) end
+  local notes, pitch_counts, next_offset = {}, {}, nil
   for i = 0, note_count - 1 do
     local _, selected, muted, start_ppq, end_ppq, channel, pitch, velocity = reaper.MIDI_GetNote(take, i)
     local key = tostring(pitch)
     pitch_counts[key] = (pitch_counts[key] or 0) + 1
-    if (args.pitch == nil or args.pitch == pitch) and i >= offset and #notes < limit then
-      notes[#notes + 1] = {
-        index = i,
-        start_seconds = reaper.MIDI_GetProjTimeFromPPQPos(take, start_ppq),
-        end_seconds = reaper.MIDI_GetProjTimeFromPPQPos(take, end_ppq),
-        pitch = pitch,
-        velocity = velocity,
-        channel = channel,
-        muted = muted,
-      }
+    if (args.pitch == nil or args.pitch == pitch) and i >= offset then
+      if #notes < limit then
+        local start_seconds = reaper.MIDI_GetProjTimeFromPPQPos(take, start_ppq)
+        local end_seconds = reaper.MIDI_GetProjTimeFromPPQPos(take, end_ppq)
+        if args.compact == true then
+          notes[#notes + 1] = { i, start_seconds, end_seconds, pitch, velocity, channel, muted }
+        else
+          notes[#notes + 1] = { index = i, start_seconds = start_seconds, end_seconds = end_seconds,
+            pitch = pitch, velocity = velocity, channel = channel, muted = muted }
+        end
+      elseif not next_offset then
+        next_offset = i
+      end
     end
   end
-  return { note_count = note_count, returned = #notes, pitch_counts = pitch_counts, notes = notes }
+  local result = { note_count = note_count, returned = #notes, next_offset = next_offset,
+    pitch_counts = pitch_counts, notes = notes }
+  if args.compact == true then
+    result.columns = { "index", "start_seconds", "end_seconds", "pitch", "velocity", "channel", "muted" }
+  end
+  return result
 end
 
 handlers.add_midi_notes = function(args)
