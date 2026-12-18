@@ -709,7 +709,9 @@ impl ReaperMcp {
         bridge_tool_timeout(&self.bridge, "batch", to_args(&args), timeout).await
     }
 
-    #[tool(description = "Put an audio file on a track as a new item at a position in seconds.")]
+    #[tool(
+        description = "Put an audio file on a track as a new item at a position in seconds. Returns position and length in seconds; for a MIDI file also length_qn in quarter notes."
+    )]
     async fn insert_media(&self, Parameters(args): Parameters<InsertMediaArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "insert_media", to_args(&args)).await
     }

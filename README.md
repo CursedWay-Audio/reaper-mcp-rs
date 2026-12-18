@@ -73,7 +73,7 @@ agent to call `health`, or to describe the open project.
 ## REAPER API coverage
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
-(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 244 of them, about 33%.
+(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 245 of them, about 33%.
 The count understates what the tools can do, because REAPER exposes most track, item, take, send and
 project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. `scripts/check-api-coverage.py` keeps the numbers current.
@@ -87,7 +87,7 @@ project properties through a few generic `Get*Info_Value` / `GetSet*Info_String`
 | Media items and takes | 31 / 57 | list, insert media, move by musical time, position, length, offset, gain, take pan, channel mode, source, delete, normalize, split, fades, play rate and pitch, takes and the active take, take FX (see Take FX) | item lanes, item locks |
 | MIDI | 24 / 75 | create MIDI items; copy items between open projects; export and import .mid files; list, add, change and delete notes; CC with shapes, pitch bend, program change, channel pressure, poly aftertouch, text, lyric and sysex events; quantize and humanize; list MIDI inputs | MIDI editor actions, note names and lyrics tracks |
 | Envelopes | 19 / 40 | volume, pan and FX parameter envelopes on tracks: list, write points, activate, delete; take envelopes (Volume, Pan, Mute, Pitch); take FX parameter envelopes; automation items | envelope point editing by index |
-| Markers, regions, tempo | 26 / 69 | markers and regions with colors, edit and delete single markers, go to a marker or region, last marker and current region at a time, tempo map with time signature changes, grid, bar and beat conversion, take markers, stretch markers, region render matrix | marker actions such as next and previous marker |
+| Markers, regions, tempo | 27 / 69 | markers and regions with colors, edit and delete single markers, go to a marker or region, last marker and current region at a time, tempo map with time signature changes, grid, bar and beat conversion, take markers, stretch markers, region render matrix | marker actions such as next and previous marker |
 | Project, transport, undo | 31 / 72 | open, save, project tabs, sample rate, length, project notes, title and author, undo blocks around edits, transport (play, stop, pause, record, repeat), edit cursor, time selection and loop, undo and redo | |
 | Render and audio | 5 / 28 | render settings, project, stems, variants and regions (master mix or the region render matrix), loudness normalization; analysis of WAV files in Rust; items and tracks read through audio accessors and analysed without rendering | peak files, PCM sources and sinks |
 | Actions | 5 / 16 | `run_action` by command ID or named command; search the action list, read and set toggle states | sections other than the main one, shortcuts |

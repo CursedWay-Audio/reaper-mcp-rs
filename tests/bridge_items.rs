@@ -39,6 +39,23 @@ fn insert_media_uses_the_length_of_the_source() {
 }
 
 #[test]
+fn insert_media_reports_midi_length_in_seconds() {
+    let reaper = reaper!();
+    let path = reaper.dir.join("song.mid");
+    std::fs::write(&path, b"x").unwrap();
+    reaper.tracks(&["A"]);
+    // 498 quarter notes at the fake's 120 BPM last 249 s.
+    let inserted = reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 10.0}),
+    );
+    approx(&inserted["length"], 249.0);
+    approx(&inserted["length_qn"], 498.0);
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    approx(&items[0]["length"], 249.0);
+}
+
+#[test]
 fn insert_media_defaults_to_position_zero() {
     let reaper = reaper!();
     let path = reaper.dir.join("clip.wav");
