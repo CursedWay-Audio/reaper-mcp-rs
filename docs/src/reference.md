@@ -1215,11 +1215,12 @@ Change a hardware output of a track: output channel, mono, source channel, level
 
 ## `set_item`
 
-Change one media item: gain (dB), mute, position, length, fades (length and shape), active take pan, channel mode, start offset, play rate, preserve pitch, pitch or source file. Only the given fields change.
+Change one media item: gain (dB), mute, position, length, fades (length and shape), active take pan, channel mode, start offset, play rate, preserve pitch, pitch, source file, item color or active take color (`#rrggbb` or `none`). Only the given fields change.
 
 | Argument | Type | Description |
 |---|---|---|
 | `channel_mode` | string | Active take channel mode: normal, reverse_stereo, mono_mix, left or right. |
+| `color` | string | Item color as `#rrggbb`, or `none` to remove the custom color. |
 | `fade_in` | number | Fade-in length in seconds (0 removes the fade). |
 | `fade_in_shape` | FadeShape | Fade-in curve. |
 | `fade_out` | number | Fade-out length in seconds (0 removes the fade). |
@@ -1234,6 +1235,7 @@ Change one media item: gain (dB), mute, position, length, fades (length and shap
 | `set_length` | boolean | With `source`: set the item length to the new file's length (default true). |
 | `source` | string | Path of an audio file to play instead of the current source. |
 | `start_offset` | number | Start offset of the take in its file (a slip edit), seconds. The audio appears on the timeline at position - start_offset; 0 plays the file from its start at the item position. |
+| `take_color` | string | Active take color as `#rrggbb`, or `none` to remove the custom color. |
 | `take_pan` | number | Active take pan from -1 (left) to 1 (right); acts before the track FX. |
 | `track` (required) | integer | Zero-based track index from `list_tracks`. |
 | `volume_db` | number | Item gain in dB (0 = unity). |

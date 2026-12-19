@@ -148,6 +148,56 @@ fn set_item_applies_volume_mute_position_and_length() {
 }
 
 #[test]
+fn list_items_reports_no_color_for_a_fresh_item() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let item = &reaper.ok("list_items", json!({"track": 0}))[0];
+    assert!(item.get("color").is_none_or(Value::is_null), "{item}");
+    assert!(item.get("take_color").is_none_or(Value::is_null), "{item}");
+}
+
+#[test]
+fn set_item_colors_the_item_and_its_active_take() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let item = reaper.ok(
+        "set_item",
+        json!({"track": 0, "item": 0, "color": "#ff0000", "take_color": "00ff80"}),
+    );
+    assert_eq!(item["color"], "#ff0000");
+    assert_eq!(item["take_color"], "#00ff80");
+    let listed = &reaper.ok("list_items", json!({"track": 0}))[0];
+    assert_eq!(listed["color"], "#ff0000");
+}
+
+#[test]
+fn set_item_color_none_removes_the_custom_color() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    reaper.ok(
+        "set_item",
+        json!({"track": 0, "item": 0, "color": "#ff0000", "take_color": "#ff0000"}),
+    );
+    let item = reaper.ok(
+        "set_item",
+        json!({"track": 0, "item": 0, "color": "none", "take_color": "none"}),
+    );
+    assert!(item.get("color").is_none_or(Value::is_null), "{item}");
+    assert!(item.get("take_color").is_none_or(Value::is_null), "{item}");
+}
+
+#[test]
+fn set_item_rejects_a_malformed_color() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let error = reaper.call_err("set_item", json!({"track": 0, "item": 0, "color": "red"}));
+    assert!(
+        error.contains("color must be a hex string like #ff0000, or none"),
+        "{error}"
+    );
+}
+
+#[test]
 fn set_item_clamps_take_pan_to_the_valid_range() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);

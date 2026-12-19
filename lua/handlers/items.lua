@@ -3,7 +3,7 @@
 
 local S, handlers = ...
 
-local bbt, db_to_gain, file_exists, gain_to_db, get_track_name, require_int, resolve_track, undo = S.bbt, S.db_to_gain, S.file_exists, S.gain_to_db, S.get_track_name, S.require_int, S.resolve_track, S.undo
+local bbt, color_hex, db_to_gain, file_exists, gain_to_db, get_track_name, require_int, resolve_track, undo = S.bbt, S.color_hex, S.db_to_gain, S.file_exists, S.gain_to_db, S.get_track_name, S.require_int, S.resolve_track, S.undo
 
 -- The length of a source in seconds when placed at `position`. A MIDI source reports quarter
 -- notes; those are converted through the tempo map. The second result is the quarter-note
@@ -27,6 +27,17 @@ local FADE_SHAPES = { [0] = "linear", "fast_start", "fast_end", "fast_start_stee
 local FADE_SHAPE_VALUES = {}
 for value, name in pairs(FADE_SHAPES) do FADE_SHAPE_VALUES[name] = value end
 local FADE_SHAPE_LIST = "linear, fast_start, fast_end, fast_start_steep, fast_end_steep, slow_start_end, slow_start_end_steep"
+
+-- Sets I_CUSTOMCOLOR through `set` from "#rrggbb" (the # is optional), or removes it with "none".
+local function set_custom_color(set, target, value, field)
+  local native = 0
+  if value ~= "none" then
+    local r, g, b = tostring(value):match("^#?(%x%x)(%x%x)(%x%x)$")
+    if not r then error(field .. " must be a hex string like #ff0000, or none", 0) end
+    native = reaper.ColorToNative(tonumber(r, 16), tonumber(g, 16), tonumber(b, 16)) | 0x1000000
+  end
+  set(target, "I_CUSTOMCOLOR", native)
+end
 
 local function describe_item(item, index)
   local take = reaper.GetActiveTake(item)
@@ -68,6 +79,8 @@ local function describe_item(item, index)
     play_rate = take and reaper.GetMediaItemTakeInfo_Value(take, "D_PLAYRATE") or nil,
     preserve_pitch = take and reaper.GetMediaItemTakeInfo_Value(take, "B_PPITCH") ~= 0 or nil,
     pitch = take and reaper.GetMediaItemTakeInfo_Value(take, "D_PITCH") or nil,
+    color = color_hex(reaper.GetMediaItemInfo_Value(item, "I_CUSTOMCOLOR")),
+    take_color = take and color_hex(reaper.GetMediaItemTakeInfo_Value(take, "I_CUSTOMCOLOR")) or nil,
   }
 end
 
@@ -199,11 +212,15 @@ handlers.set_item = function(args)
         reaper.SetMediaItemInfo_Value(item, side == "in" and "C_FADEINSHAPE" or "C_FADEOUTSHAPE", value)
       end
     end
+    if args.color ~= nil then set_custom_color(reaper.SetMediaItemInfo_Value, item, args.color, "color") end
     local take = reaper.GetActiveTake(item)
     local wants_take = args.take_pan ~= nil or args.channel_mode ~= nil or args.start_offset ~= nil
-      or args.play_rate ~= nil or args.preserve_pitch ~= nil or args.pitch ~= nil
+      or args.play_rate ~= nil or args.preserve_pitch ~= nil or args.pitch ~= nil or args.take_color ~= nil
     if wants_take and not take then
       error("the item has no active take")
+    end
+    if args.take_color ~= nil then
+      set_custom_color(reaper.SetMediaItemTakeInfo_Value, take, args.take_color, "take_color")
     end
     if args.play_rate ~= nil then
       if type(args.play_rate) ~= "number" or args.play_rate <= 0 then error("play_rate must be a number > 0", 0) end
