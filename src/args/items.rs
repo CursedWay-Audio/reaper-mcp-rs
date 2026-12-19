@@ -85,6 +85,12 @@ pub(crate) struct SetItemArgs {
     /// Active take pitch in semitones (-12 one octave down, 12 one octave up; fractions allowed).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) pitch: Option<f64>,
+    /// Item color as `#rrggbb`, or `none` to remove the custom color.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) color: Option<String>,
+    /// Active take color as `#rrggbb`, or `none` to remove the custom color.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) take_color: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

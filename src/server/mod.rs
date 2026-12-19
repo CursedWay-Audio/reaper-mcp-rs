@@ -308,7 +308,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Change one media item: gain (dB), mute, position, length, fades (length and shape), active take pan, channel mode, start offset, play rate, preserve pitch, pitch or source file. Only the given fields change."
+        description = "Change one media item: gain (dB), mute, position, length, fades (length and shape), active take pan, channel mode, start offset, play rate, preserve pitch, pitch, source file, item color or active take color (`#rrggbb` or `none`). Only the given fields change."
     )]
     async fn set_item(&self, Parameters(args): Parameters<SetItemArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "set_item", to_args(&args)).await

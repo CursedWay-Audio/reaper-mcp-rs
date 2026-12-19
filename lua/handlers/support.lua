@@ -86,13 +86,16 @@ local function track_index_of(track)
   return math.floor(number) - 1
 end
 
--- Track color as "#rrggbb", or nil when the track has no custom color.
-local function track_color(track)
-  local native = reaper.GetTrackColor(track)
+-- A native custom color (I_CUSTOMCOLOR) as "#rrggbb", or nil when the custom-color flag is not set.
+local function color_hex(native)
+  native = math.floor(native or 0)
   if native & 0x1000000 == 0 then return nil end
   local r, g, b = reaper.ColorFromNative(native & 0xffffff)
   return string.format("#%02x%02x%02x", r, g, b)
 end
+
+-- Track color as "#rrggbb", or nil when the track has no custom color.
+local function track_color(track) return color_hex(reaper.GetTrackColor(track)) end
 
 -- Record monitoring (I_RECMON) and record mode (I_RECMODE) by name.
 local MONITOR_NAMES = { [0] = "off", "on", "tape" }
@@ -288,6 +291,7 @@ return {
   midi_take = midi_take,
   RECORD_MODES = RECORD_MODES,
   bbt = bbt,
+color_hex = color_hex,
   db_to_gain = db_to_gain,
   describe_send = describe_send,
   describe_track = describe_track,
