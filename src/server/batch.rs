@@ -3,17 +3,15 @@
 use std::time::Duration;
 
 use rmcp::{
-    handler::server::wrapper::Parameters,
-    model::{CallToolResult, ProgressNotificationParam},
-    service::RequestContext,
-    tool, tool_router, RoleServer,
+    handler::server::wrapper::Parameters, model::CallToolResult, service::RequestContext, tool,
+    tool_router, RoleServer,
 };
 use serde_json::json;
 
-use super::{support::tool_result, ReaperMcp};
+use super::ReaperMcp;
 use crate::{
     args::*,
-    bridge::{BridgeClient, LONG_TIMEOUT},
+    bridge::{bridge_tool_checked, LONG_TIMEOUT},
 };
 
 /// The longest a `batch` may run when its caller gives no `timeout_seconds`.
@@ -51,39 +49,15 @@ impl ReaperMcp {
         let cap = Duration::from_secs(args.timeout_seconds.unwrap_or(3600));
         let mut bridge_args = serde_json::to_value(&args).unwrap_or_else(|_| json!({}));
         bridge_args["deadline_seconds"] = json!(deadline(&args.calls, cap).as_secs());
-        let token = context.meta.get_progress_token();
-        let wants_progress = token.is_some();
-        let peer = context.peer.clone();
-        let bridge: BridgeClient = self.bridge.clone();
-        let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel::<String>();
-        let forward = tokio::spawn(async move {
-            let mut step = 0.0;
-            while let Some(message) = receiver.recv().await {
-                let Some(token) = token.clone() else { continue };
-                step += 1.0;
-                let _ = peer
-                    .notify_progress(
-                        ProgressNotificationParam::new(token, step).with_message(message),
-                    )
-                    .await;
-            }
-        });
-        let result = tokio::task::spawn_blocking(move || {
-            let mut send = |message| {
-                let _ = sender.send(message);
-            };
-            let progress: Option<&mut dyn FnMut(String)> = if wants_progress {
-                Some(&mut send)
-            } else {
-                None
-            };
-            bridge.call_progress("batch", bridge_args, cap, progress)
-        })
+        bridge_tool_checked(
+            &self.bridge,
+            "batch",
+            bridge_args,
+            cap,
+            |_| {},
+            Some(&context),
+        )
         .await
-        .map_err(|e| anyhow::anyhow!("REAPER IPC worker stopped unexpectedly: {e}"))
-        .and_then(|result| result);
-        let _ = forward.await;
-        tool_result(result)
     }
 }
 

@@ -2,7 +2,10 @@
 
 use std::time::Duration;
 
-use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
+use rmcp::{
+    handler::server::wrapper::Parameters, model::CallToolResult, service::RequestContext, tool,
+    tool_router, RoleServer,
+};
 use serde_json::json;
 
 use super::ReaperMcp;
@@ -37,6 +40,7 @@ impl ReaperMcp {
     async fn render_regions(
         &self,
         Parameters(args): Parameters<RenderRegionsArgs>,
+        context: RequestContext<RoleServer>,
     ) -> CallToolResult {
         let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(1800));
         bridge_tool_checked(
@@ -45,6 +49,7 @@ impl ReaperMcp {
             to_args(&args),
             timeout,
             render_check::check,
+            Some(&context),
         )
         .await
     }
