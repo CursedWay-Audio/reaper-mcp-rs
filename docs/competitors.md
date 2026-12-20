@@ -2,32 +2,32 @@
 
 > Studied 2026-12-20 from the public repositories (READMEs, file trees, GitHub metadata). Ideas only:
 > no code was copied, and none may be. The roadmap that follows from this study is in
-> [ROADMAP.md](ROADMAP.md). Numbers are what each project states about itself, not what we measured.
+> ROADMAP.md. The projects are anonymised as P1 to P8. Numbers are what each project states about itself, not what we measured.
 
 ## Summary
 
 | Project | Stars | Licence | Last push | Language | Link to REAPER | Tools |
 |---|---|---|---|---|---|---|
-| [bonfire-systems/reaper-mcp](https://github.com/bonfire-systems/reaper-mcp) | 219 | MIT | 2026-10 | Python | python-reapy "distant API" | 61 |
-| [xDarkzx/Reaper-MCP](https://github.com/xDarkzx/Reaper-MCP) | 159 | Apache-2.0 | 2026-12 | Python | file IPC, Lua bridge, static dispatch | 181 |
-| [TwelveTake-Studios/reaper-mcp](https://github.com/TwelveTake-Studios/reaper-mcp) | 147 | MIT | 2026-12 | Python | file IPC, Lua bridge, JSFX analyzer | about 210 |
-| [dschuler36/reaper-mcp-server](https://github.com/dschuler36/reaper-mcp-server) | 139 | MIT | 2026-10 | Python | none: parses `.RPP` files | 4, read only |
-| [shiehn/total-reaper-mcp](https://github.com/shiehn/total-reaper-mcp) | 93 | MIT | 2026-08 | Python | file IPC, Lua bridge | 600+ in profiles |
-| [wegitor/reaper-reapy-mcp](https://github.com/wegitor/reaper-reapy-mcp) | 92 | MIT | 2026-07 | Python | python-reapy | about 45 |
-| [mthines/reaper-mcp](https://github.com/mthines/reaper-mcp) | 53 | MIT | 2026-12 | TypeScript | file IPC, Lua bridge, JSFX meters, web page | 130+ (190 schemas) |
-| [wretcher207/reaper-daemon](https://github.com/wretcher207/reaper-daemon) | 51 | MIT | 2026-12 | Python + Lua | file IPC, Lua bridge | about 40 commands |
+| P1 | 219 | MIT | 2026-10 | Python | a Python remote-API library | 61 |
+| P2 | 159 | Apache-2.0 | 2026-12 | Python | file IPC, Lua bridge, static dispatch | 181 |
+| P3 | 147 | MIT | 2026-12 | Python | file IPC, Lua bridge, JSFX analyzer | about 210 |
+| P4 | 139 | MIT | 2026-10 | Python | none: parses `.RPP` files | 4, read only |
+| P5 | 93 | MIT | 2026-08 | Python | file IPC, Lua bridge | 600+ in profiles |
+| P6 | 92 | MIT | 2026-07 | Python | a Python remote-API library | about 45 |
+| P7 | 53 | MIT | 2026-12 | TypeScript | file IPC, Lua bridge, JSFX meters, web page | 130+ (190 schemas) |
+| P8 | 51 | MIT | 2026-12 | Python + Lua | file IPC, Lua bridge | about 40 commands |
 | **reaper-mcp-rs** (ours) | 1 | MIT | 2026-12 | Rust + Lua | file IPC, Lua bridge, fixed handlers | 128 |
 
 Stars say little about quality: the three oldest repositories have the most stars and the least recent
-work. Two designs exist. python-reapy (bonfire, wegitor) needs REAPER's Python and an enabled network
+work. Two designs exist. a Python remote-API library (P1, P6) needs REAPER's Python and an enabled network
 API, and is the least maintained. Everyone else, including us, converged on a Lua script inside REAPER
 that exchanges JSON files with the server.
 
 ## Per project
 
-### bonfire-systems/reaper-mcp
+### P1
 
-- **Link:** python-reapy; REAPER must run a script that enables the distant API.
+- **Link:** a Python remote-API library; REAPER must run a script that enables the distant API.
 - **Tools:** project, tracks, track templates (`.RTrackTemplate` insert), MIDI (`create_chord_progression`,
   `create_drum_pattern`), FX with presets, mixing, render (project, stems, time selection, regions),
   mastering (`apply_mastering_chain`, `apply_limiter`, `normalize_project`), analysis (loudness, dynamics,
@@ -36,7 +36,7 @@ that exchanges JSON files with the server.
 - **Quality:** about 47 test-related files, no CI workflow, 4 releases, last push 2026-10, no security notes.
   Needs REAPER 7 and Python 3.10.
 
-### xDarkzx/Reaper-MCP
+### P2
 
 - **Link:** file IPC with a lock file and heartbeat; static Lua dispatch (no `load`), conservative per-call limits.
 - **Tools:** 181 in 26 modules: transport, tracks, templates, project, items, takes, MIDI, quantize and
@@ -50,7 +50,7 @@ that exchanges JSON files with the server.
 - **Quality:** 53 test files, 2 workflows, 19 releases, 9 contributors, SECURITY.md, Apache-2.0, version 0.8.
   `script_run` runs scripts, so the "no eval" claim covers the bridge only.
 
-### TwelveTake-Studios/reaper-mcp
+### P3
 
 - **Link:** file IPC to `reaper_mcp_bridge.lua`; a JSFX analyzer; installs through ReaPack, `uvx`, Nix and
   the MCP registry; version 1.15.
@@ -68,7 +68,7 @@ that exchanges JSON files with the server.
 - **Quality:** the strongest of the field: 45 test files, "460 checks in REAPER 7.86" per release, 3
   workflows, 30 releases, ReaPack and registry listings. Two contributors.
 
-### dschuler36/reaper-mcp-server
+### P4
 
 - **Link:** none. It parses `.RPP` files from a directory and decodes audio files.
 - **Tools:** `find_reaper_projects`, `parse_reaper_project`, `list_installed_fx` (reads the plugin cache),
@@ -77,7 +77,7 @@ that exchanges JSON files with the server.
 - **Unique:** works with REAPER closed; read-only by design; honest labelling of what the numbers mean.
 - **Quality:** 10 test files, no CI, no releases, no changes since 2026-10. A small, careful tool.
 
-### shiehn/total-reaper-mcp
+### P5
 
 - **Link:** file IPC with a Lua bridge; a socket bridge exists but has no server.
 - **Tools:** "100% ReaScript coverage": 600+ generated tools grouped in profiles; the default profile has
@@ -87,16 +87,16 @@ that exchanges JSON files with the server.
 - **Quality:** 87 test files but the README says some tests "may fail"; a virtual environment is committed;
   no releases, no CI, no SECURITY.md; macOS first; last push 2026-08. Mass-generated tools trade quality for coverage.
 
-### wegitor/reaper-reapy-mcp
+### P6
 
-- **Link:** python-reapy.
+- **Link:** a Python remote-API library.
 - **Tools:** about 45: tracks, FX, tempo and time signature, markers and regions, render, master track,
   MIDI notes, audio items; positions as seconds or `measure:beat`.
 - **Unique:** HTTP mode for the MCP server.
 - **Quality:** one contributor, 22 test files, one release, downloads a sample file from a university web
   server for its tests. Last push 2026-07.
 
-### mthines/reaper-mcp
+### P7
 
 - **Link:** `Claude Code ⇄ MCP server (TypeScript) ⇄ file IPC ⇄ Lua bridge ⇄ ReaScript + JSFX meters`.
   A bridge window (web page) shows every call.
@@ -104,12 +104,12 @@ that exchanges JSON files with the server.
   `align`, `structure`, `voice-sketch`, `plugin-build` (it writes JSFX plugins), `plugin-research`.
 - **Unique:** measure, change, measure again as the working model; snapshots before and after each mix
   task for A/B; read-only switch and pause button; nine skills (`/mixer`, `/critique` that changes
-  nothing, `/mastering`, `/teach`); a plugin knowledge base (LoreKit) with user lessons; extensions per
+  nothing, `/mastering`, `/teach`); a plugin knowledge base (a knowledge store) with user lessons; extensions per
   plugin; genre loudness targets. The cost is large: 190 tool schemas take about 51k tokens (by its own FAQ).
 - **Quality:** 254 test-related files, 4 workflows, 30 releases, 5 contributors, MIT. **Sends pseudonymous
   usage telemetry by default** (asks at setup). Only Claude Code is tested.
 
-### wretcher207/reaper-daemon
+### P8
 
 - **Link:** the protocol is "drop a JSON file in a folder"; a Lua script runs it. A plain-Python stdio MCP
   server wraps the same files, no dependencies; works from any agent that can write files.
@@ -128,7 +128,7 @@ that exchanges JSON files with the server.
 Legend: ✓ present, ◐ partial, ✗ absent, — not applicable. Judged from the documentation, not by running
 the other servers.
 
-| Capability | Ours | bonfire | xDarkzx | TwelveTake | dschuler | total | reapy | mthines | daemon |
+| Capability | Ours | P1 | P2 | P3 | P4 | total | P6 | P7 | P8 |
 |---|---|---|---|---|---|---|---|---|---|
 | Works with REAPER closed (read `.RPP`) | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Tracks, folders, routing, sends | ✓ | ✓ | ✓ | ✓ | read | ✓ | ◐ | ✓ | ◐ |
@@ -178,7 +178,7 @@ the other servers.
 - **Behaviour on a real machine.** Render warnings on silent output and offline media; `busy` versus
   frozen; modal windows closed on request; several MCP clients taking turns; several REAPER instances.
 - **Tests.** Every tool runs against a real REAPER and CI fails when one does not; the fake ReaScript API
-  covers the rest. Only TwelveTake-Studios reports the same discipline.
+  covers the rest. Only P3 reports the same discipline.
 - **One static binary,** installers for three platforms and automatic release pull requests; the others
   need Python or Node and a virtual environment.
 - **Honest limits.** A written API coverage table and non-goals.
@@ -188,12 +188,12 @@ the other servers.
 Tool-count control and security switches (they cost the agent tokens and give the user no brake), musical
 helpers (MIDI theory edits, patterns, tabs), per-section measurement, silence and transient work, the
 measure-change-measure loop, item glue and reverse, distribution (ReaPack, registry), and the ability to
-read a project when REAPER is closed. See [ROADMAP.md](ROADMAP.md).
+read a project when REAPER is closed. See ROADMAP.md.
 
 ## What we leave alone
 
-- Running client Lua (daemon `run_script`, xDarkzx `script_run`): our non-goal.
-- Default usage telemetry (mthines): never.
-- A built-in "AI mix engineer" with genre presets in code (xDarkzx, mthines): the agent decides; we may
+- Running client Lua (P8 `run_script`, P2 `script_run`): our non-goal.
+- Default usage telemetry (P7): never.
+- A built-in "AI mix engineer" with genre presets in code (P2, P7): the agent decides; we may
   ship numbers as data for the skill.
-- Mass-generated wrappers of every ReaScript function (total-reaper-mcp).
+- Mass-generated wrappers of every ReaScript function (P5).
