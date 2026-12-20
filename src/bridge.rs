@@ -556,8 +556,15 @@ pub(crate) async fn bridge_tool_checked(
     .await
     .context("REAPER IPC worker stopped unexpectedly")
     .and_then(|result| result);
-    if let Some(forward) = forward {
-        let _ = forward.await;
+    if let Some(mut forward) = forward {
+        // The sender is gone, so the forwarder ends once it has sent what is queued; a client that
+        // stopped reading must not hold the result back.
+        if tokio::time::timeout(Duration::from_secs(1), &mut forward)
+            .await
+            .is_err()
+        {
+            forward.abort();
+        }
     }
     tool_result(result)
 }

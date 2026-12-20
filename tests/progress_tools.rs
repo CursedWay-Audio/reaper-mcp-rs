@@ -68,7 +68,7 @@ async fn progress_messages(tool: &str, arguments: Value) -> Vec<String> {
 async fn render_project_reports_progress_and_that_reaper_is_busy() {
     let messages = progress_messages(
         "render_project",
-        json!({"directory": "x", "name": "y", "timeout_seconds": 2}),
+        json!({"directory": "x", "name": "y", "timeout_seconds": 4}),
     )
     .await;
     assert!(!messages.is_empty(), "no progress notification");
@@ -79,8 +79,24 @@ async fn render_project_reports_progress_and_that_reaper_is_busy() {
 async fn render_stems_reports_progress() {
     let messages = progress_messages(
         "render_stems",
-        json!({"directory": "x", "tracks": [0], "timeout_seconds": 2}),
+        json!({"directory": "x", "tracks": [0], "timeout_seconds": 4}),
     )
     .await;
     assert!(!messages.is_empty());
+}
+
+#[tokio::test]
+async fn render_regions_and_variants_report_progress() {
+    let regions = progress_messages(
+        "render_regions",
+        json!({"directory": "x", "timeout_seconds": 4}),
+    )
+    .await;
+    assert!(!regions.is_empty());
+    let variants = progress_messages(
+        "render_variants",
+        json!({"directory": "x", "tracks": [0], "variants": [{"name": "a"}], "timeout_seconds": 4}),
+    )
+    .await;
+    assert!(!variants.is_empty());
 }
