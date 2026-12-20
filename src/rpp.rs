@@ -63,17 +63,13 @@ pub(crate) fn tokens(line: &str) -> Vec<String> {
         let mut token = String::new();
         if matches!(first, '"' | '\'' | '`') {
             chars.next();
-            // A backslash escapes the next character, so a name may hold its own quote mark.
-            while let Some(c) = chars.next() {
-                if c == '\\' {
-                    if let Some(escaped) = chars.next() {
-                        token.push(escaped);
-                    }
-                } else if c == first {
+            // REAPER does not escape: a name holding the quote is written with another quote
+            // character, so a token ends at the next one and a backslash is plain text.
+            for c in chars.by_ref() {
+                if c == first {
                     break;
-                } else {
-                    token.push(c);
                 }
+                token.push(c);
             }
         } else {
             while let Some(&c) = chars.peek() {

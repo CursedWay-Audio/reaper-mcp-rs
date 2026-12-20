@@ -83,10 +83,26 @@ fn sends_are_listed_on_their_source_track() {
 }
 
 #[test]
-fn a_backslash_escapes_a_quote_inside_a_quoted_token() {
+fn a_backslash_is_literal_and_a_trailing_one_does_not_swallow_the_quote() {
     assert_eq!(
-        tokens(r#"NAME "Say \"hi\" \\ now" next"#),
-        [r#"NAME"#, r#"Say "hi" \ now"#, "next"]
+        tokens(r#"NAME "C:\dir\" 5 "C:\Users\x""#),
+        ["NAME", r"C:\dir\", "5", r"C:\Users\x"]
+    );
+}
+
+#[test]
+fn a_name_with_a_double_quote_is_written_with_single_quotes() {
+    assert_eq!(
+        tokens(r#"NAME 'Say "hi" now' next"#),
+        ["NAME", r#"Say "hi" now"#, "next"]
+    );
+}
+
+#[test]
+fn a_backtick_token_may_hold_both_other_quotes() {
+    assert_eq!(
+        tokens(r#"NAME `it's "x"` next"#),
+        ["NAME", r#"it's "x""#, "next"]
     );
 }
 

@@ -73,7 +73,7 @@
     MAINSEND 1 0
   >
   <TRACK {66666666-6666-6666-6666-666666666666}
-    NAME "Reverb \"Hall\" Bus"
+    NAME 'Reverb "Hall" Bus'
     VOLPAN 1 0 -1 -1 1
     MUTESOLO 0 0 0
     IPHASE 0
