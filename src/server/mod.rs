@@ -1,12 +1,11 @@
 //! The MCP server: one tool per REAPER operation.
 
-use std::time::Duration;
-
 use anyhow::{anyhow, Result};
 use rmcp::{
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     model::CallToolResult,
-    tool, tool_handler, tool_router, ServerHandler,
+    service::RequestContext,
+    tool, tool_handler, tool_router, RoleServer, ServerHandler,
 };
 use serde_json::json;
 
@@ -23,6 +22,7 @@ mod midi;
 mod notes;
 mod outputs;
 mod regions;
+mod render;
 mod support;
 mod takes;
 mod transport;
@@ -32,7 +32,7 @@ pub(crate) use support::{round_json, run_blocking, tool_result};
 use crate::{
     args::*,
     bridge::{bridge_tool, bridge_tool_checked, bridge_tool_timeout, BridgeClient, LONG_TIMEOUT},
-    reaper_host, render_check,
+    reaper_host,
 };
 
 /// The MCP server. Tools that change a project go through the Lua bridge.
@@ -62,6 +62,7 @@ impl ReaperMcp {
             + Self::notes_router()
             + Self::actions_router()
             + Self::batch_router()
+            + Self::render_router()
             + Self::diagnostics_router()
     }
 }
@@ -201,8 +202,20 @@ impl ReaperMcp {
     #[tool(
         description = "Open an .rpp project in REAPER. Refuses when the current project has unsaved changes unless discard_unsaved is true. Loading can take minutes for heavy projects."
     )]
-    async fn open_project(&self, Parameters(args): Parameters<OpenProjectArgs>) -> CallToolResult {
-        bridge_tool_timeout(&self.bridge, "open_project", to_args(&args), LONG_TIMEOUT).await
+    async fn open_project(
+        &self,
+        Parameters(args): Parameters<OpenProjectArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        bridge_tool_checked(
+            &self.bridge,
+            "open_project",
+            to_args(&args),
+            LONG_TIMEOUT,
+            |_| {},
+            Some(&context),
+        )
+        .await
     }
 
     #[tool(
@@ -474,39 +487,6 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Render the whole project master mix to directory/name.<ext> using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline source (refuse_offline=true refuses instead). Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes."
-    )]
-    async fn render_project(
-        &self,
-        Parameters(args): Parameters<RenderProjectArgs>,
-    ) -> CallToolResult {
-        let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(1800));
-        bridge_tool_checked(
-            &self.bridge,
-            "render_project",
-            to_args(&args),
-            timeout,
-            render_check::check,
-        )
-        .await
-    }
-
-    #[tool(
-        description = "Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline source (refuse_offline=true refuses instead), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done."
-    )]
-    async fn render_stems(&self, Parameters(args): Parameters<RenderStemsArgs>) -> CallToolResult {
-        let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(3600));
-        bridge_tool_checked(
-            &self.bridge,
-            "render_stems",
-            to_args(&args),
-            timeout,
-            render_check::check,
-        )
-        .await
-    }
-
-    #[tool(
         description = "List open project tabs with path, dirty state and track count. All other tools act on the active tab."
     )]
     async fn list_projects(&self) -> CallToolResult {
@@ -706,17 +686,6 @@ impl ReaperMcp {
     )]
     async fn list_plugins(&self, Parameters(args): Parameters<ListPluginsArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "list_plugins", to_args(&args)).await
-    }
-
-    #[tool(
-        description = "Render the same tracks as stems several times with different tracks muted or unmuted per variant (for example live only, trigger only, both). Saves and reopens the project before each render and restores the original mutes at the end."
-    )]
-    async fn render_variants(
-        &self,
-        Parameters(args): Parameters<RenderVariantsArgs>,
-    ) -> CallToolResult {
-        let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(3600));
-        bridge_tool_timeout(&self.bridge, "render_variants", to_args(&args), timeout).await
     }
 
     #[tool(

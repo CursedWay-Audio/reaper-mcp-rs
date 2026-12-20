@@ -15,7 +15,11 @@ use std::{
 
 use anyhow::{anyhow, Context, Result};
 use directories::BaseDirs;
-use rmcp::model::CallToolResult;
+use rmcp::{
+    model::{CallToolResult, ProgressNotificationParam},
+    service::RequestContext,
+    RoleServer,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -501,29 +505,60 @@ pub(crate) async fn bridge_tool_timeout(
     args: Value,
     timeout: Duration,
 ) -> CallToolResult {
-    bridge_tool_checked(bridge, command, args, timeout, |_| {}).await
+    bridge_tool_checked(bridge, command, args, timeout, |_| {}, None).await
 }
 
 /// Like `bridge_tool_timeout`, then lets `check` look at (and add to) a successful result, on the
-/// worker thread because it may read files.
+/// worker thread because it may read files. With the request context of a client that sent a
+/// progress token, it sends `notifications/progress` every second while the call waits (see
+/// `BridgeClient::call_progress`).
 pub(crate) async fn bridge_tool_checked(
     bridge: &BridgeClient,
     command: &'static str,
     args: Value,
     timeout: Duration,
     check: fn(&mut Value),
+    context: Option<&RequestContext<RoleServer>>,
 ) -> CallToolResult {
     let bridge = bridge.clone();
     let command = command.to_owned();
-    let result = tokio::task::spawn_blocking(move || {
-        bridge.call(&command, args, timeout).map(|mut value| {
-            check(&mut value);
-            value
+    let token = context.and_then(|context| context.meta.get_progress_token());
+    let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let forward = context.zip(token).map(|(context, token)| {
+        let peer = context.peer.clone();
+        tokio::spawn(async move {
+            let mut step = 0.0;
+            while let Some(message) = receiver.recv().await {
+                step += 1.0;
+                let param =
+                    ProgressNotificationParam::new(token.clone(), step).with_message(message);
+                let _ = peer.notify_progress(param).await;
+            }
         })
+    });
+    let wants_progress = forward.is_some();
+    let result = tokio::task::spawn_blocking(move || {
+        let mut send = |message| {
+            let _ = sender.send(message);
+        };
+        let progress: Option<&mut dyn FnMut(String)> = if wants_progress {
+            Some(&mut send)
+        } else {
+            None
+        };
+        bridge
+            .call_progress(&command, args, timeout, progress)
+            .map(|mut value| {
+                check(&mut value);
+                value
+            })
     })
     .await
     .context("REAPER IPC worker stopped unexpectedly")
     .and_then(|result| result);
+    if let Some(forward) = forward {
+        let _ = forward.await;
+    }
     tool_result(result)
 }
 
