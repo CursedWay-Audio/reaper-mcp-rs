@@ -286,8 +286,15 @@ quiet. One call reads at most 30 minutes.
 `find_silence` (read only) lists the silent stretches of an item's active take: where the peak over
 all channels stays below `threshold_dbfs` (default -50) for at least `min_seconds` (default 0.25).
 `pad_seconds` keeps that much sound on each side of a span so a cut never clips an attack or a
-tail. The spans come in project seconds. It only reports: stripping the silence and splitting at
-transients are not tools yet (#154).
+tail. The spans come in project seconds.
+
+`strip_silence` cuts those stretches out of an item: it splits the item at each silence, deletes
+the silent piece and gives the pieces next to the cut a short fade (`fade_seconds`, default 10 ms).
+The fades lie inside the silence, so a cut removes `fade_seconds` less on each side and no sound is
+faded; a silence at the item's start or end is cut flush, and one shorter than twice the fade or
+covering the whole item is left alone. The pieces stay where they are (gaps remain). `dry_run` is
+on by default and only reports the cuts and the seconds they would remove; pass `dry_run: false`
+to apply them as one undo step. Splitting at transients is not a tool yet (#154).
 
 ## Batches and actions
 

@@ -135,6 +135,43 @@ pub fn find_silence(
     Ok(read)
 }
 
+/// Plans the removal of the silent stretches of an item (see [`silence::plan_cuts`]) and, unless
+/// `dry_run`, splits the item at them and deletes them through the bridge. The result lists the
+/// cuts in project seconds, what they remove and whether they were applied.
+pub fn strip_silence(
+    bridge: &BridgeClient,
+    args: Value,
+    find: (f64, f64, f64),
+    fade_seconds: f64,
+    dry_run: bool,
+) -> Result<Value> {
+    let (audio, mut result, start) = read(bridge, args.clone())?;
+    let end = start + audio.frames() as f64 / f64::from(audio.rate);
+    let spans: Vec<_> = silence::find_silence(&audio, find.0, find.1, find.2)
+        .into_iter()
+        .map(|s| silence::Span {
+            start_seconds: start + s.start_seconds,
+            end_seconds: start + s.end_seconds,
+            ..s
+        })
+        .collect();
+    let cuts = silence::plan_cuts(&spans, start, end, fade_seconds);
+    let removed: f64 = cuts.iter().map(|c| c.end_seconds - c.start_seconds).sum();
+    let apply = !dry_run && !cuts.is_empty();
+    if apply {
+        let cut = json!({"track": args["track"], "item": args["item"], "cuts": cuts});
+        bridge.call("cut_item", cut, LONG_TIMEOUT)?;
+    }
+    let fields = result
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("the bridge did not report an object"))?;
+    fields.insert("applied".into(), json!(apply));
+    fields.insert("removed_seconds".into(), json!(removed));
+    fields.insert("kept_seconds".into(), json!(end - start - removed));
+    fields.insert("cuts".into(), serde_json::to_value(&cuts)?);
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

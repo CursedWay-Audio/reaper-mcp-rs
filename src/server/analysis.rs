@@ -8,6 +8,7 @@ use crate::{args::*, reaper_audio};
 const PEAK_WINDOWS: usize = 20;
 const DEFAULT_THRESHOLD_DBFS: f64 = -50.0;
 const DEFAULT_MIN_SILENCE_SECONDS: f64 = 0.25;
+const DEFAULT_FADE_SECONDS: f64 = 0.01;
 
 #[tool_router(router = analysis_router, vis = "pub(crate)")]
 impl ReaperMcp {
@@ -44,6 +45,27 @@ impl ReaperMcp {
         );
         run_blocking(move || {
             reaper_audio::find_silence(&bridge, to_args(&args), threshold, min, pad)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Cut the silent stretches out of an item and delete them (finds them like find_silence: peak below threshold_dbfs, default -50, for at least min_seconds, default 0.25; pad_seconds of sound is kept on each side). The item is split at the silence and the pieces next to each cut get fade_seconds fades (default 0.01) that lie inside the silence, so sound is never faded; a silence at the item's start or end is cut flush, a silence shorter than twice the fade or covering the whole item is left alone. The pieces are not moved: gaps remain where the silence was. dry_run (default true) only reports the cuts, in project seconds, and what they would remove; set dry_run false to apply them (one undo step)."
+    )]
+    async fn strip_silence(
+        &self,
+        Parameters(args): Parameters<StripSilenceArgs>,
+    ) -> CallToolResult {
+        let bridge = self.bridge.clone();
+        let find = (
+            args.threshold_dbfs.unwrap_or(DEFAULT_THRESHOLD_DBFS),
+            args.min_seconds.unwrap_or(DEFAULT_MIN_SILENCE_SECONDS),
+            args.pad_seconds.unwrap_or(0.0),
+        );
+        let fade = args.fade_seconds.unwrap_or(DEFAULT_FADE_SECONDS);
+        let dry_run = args.dry_run.unwrap_or(true);
+        run_blocking(move || {
+            reaper_audio::strip_silence(&bridge, to_args(&args), find, fade, dry_run)
         })
         .await
     }

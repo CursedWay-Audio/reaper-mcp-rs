@@ -213,6 +213,28 @@ pub(crate) struct FindSilenceArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct StripSilenceArgs {
+    pub(crate) track: i32,
+    /// Item index on the track; its active take is read, with take FX, volume and pitch.
+    pub(crate) item: i32,
+    /// Peak level in dBFS below which audio counts as silent (default -50).
+    #[serde(skip_serializing)]
+    pub(crate) threshold_dbfs: Option<f64>,
+    /// Shortest silence to cut, in seconds (default 0.25).
+    #[serde(skip_serializing)]
+    pub(crate) min_seconds: Option<f64>,
+    /// Sound kept on each side of a silence, in seconds (default 0).
+    #[serde(skip_serializing)]
+    pub(crate) pad_seconds: Option<f64>,
+    /// Fade length in seconds on each side of a cut, kept inside the silence (default 0.01).
+    #[serde(skip_serializing)]
+    pub(crate) fade_seconds: Option<f64>,
+    /// true (the default) only reports the cuts; false splits the item and deletes the silence.
+    #[serde(skip_serializing)]
+    pub(crate) dry_run: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct AnalyzeTrackArgs {
     pub(crate) track: i32,
     /// Start in project seconds; default: the project start.

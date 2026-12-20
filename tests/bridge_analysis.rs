@@ -192,3 +192,90 @@ fn find_silence_of_an_item_with_sound_throughout_reports_no_spans() {
     assert_eq!(result["source"], "item");
     assert_eq!(result["spans"], json!([]));
 }
+
+/// The fake's "gap" sources are silent from 1 s to 2 s of the item: an item at 1 s has a gap at 2..3 s.
+fn gapped_item(reaper: &FakeReaper) {
+    reaper.tracks(&["Vox"]);
+    let path = reaper.dir.join("gap-vox.wav");
+    std::fs::write(&path, b"x").unwrap();
+    reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 1.0}),
+    );
+}
+
+fn strip(reaper: &FakeReaper, fade: f64, dry_run: bool) -> Value {
+    reaper_audio::strip_silence(
+        &reaper.client,
+        json!({"track": 0, "item": 0}),
+        (-50.0, 0.25, 0.0),
+        fade,
+        dry_run,
+    )
+    .unwrap()
+}
+
+#[test]
+fn strip_silence_dry_run_reports_the_cuts_and_changes_nothing() {
+    let reaper = reaper!();
+    gapped_item(&reaper);
+    let result = strip(&reaper, 0.01, true);
+    assert_eq!(result["applied"], false);
+    let cuts = result["cuts"].as_array().unwrap();
+    assert_eq!(cuts.len(), 1, "{result}");
+    assert!((number(&cuts[0]["start_seconds"]) - 2.01).abs() < 0.01);
+    assert!((number(&cuts[0]["end_seconds"]) - 2.99).abs() < 0.01);
+    assert!((number(&result["removed_seconds"]) - 0.98).abs() < 0.02);
+    assert_eq!(
+        reaper
+            .ok("list_items", json!({"track": 0}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn strip_silence_splits_deletes_the_silence_and_sets_the_fades() {
+    let reaper = reaper!();
+    gapped_item(&reaper);
+    let result = strip(&reaper, 0.01, false);
+    assert_eq!(result["applied"], true, "{result}");
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = items.as_array().unwrap();
+    assert_eq!(items.len(), 2, "{items:?}");
+    // The sound before the gap keeps its start and fades out into the silence left on it.
+    assert!((number(&items[0]["position"]) - 1.0).abs() < 1e-6);
+    assert!((number(&items[0]["length"]) - 1.01).abs() < 0.01);
+    assert!((number(&items[0]["fade_out"]) - 0.01).abs() < 1e-6);
+    // The sound after it fades in from the silence and ends where the item ended.
+    assert!((number(&items[1]["position"]) - 2.99).abs() < 0.01);
+    assert!((number(&items[1]["position"]) + number(&items[1]["length"]) - 3.5).abs() < 1e-6);
+    assert!((number(&items[1]["fade_in"]) - 0.01).abs() < 1e-6);
+}
+
+#[test]
+fn strip_silence_of_an_item_with_sound_throughout_changes_nothing() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    let result = strip(&reaper, 0.01, false);
+    assert_eq!(result["applied"], false);
+    assert_eq!(result["cuts"], json!([]));
+}
+
+#[test]
+fn cut_item_rejects_cuts_out_of_order_or_outside_the_item() {
+    let reaper = reaper!();
+    gapped_item(&reaper);
+    let cut = |a: f64, b: f64| json!({"start_seconds": a, "end_seconds": b});
+    for cuts in [
+        json!([]),
+        json!([cut(0.0, 1.5)]),
+        json!([cut(2.0, 9.0)]),
+        json!([cut(2.0, 3.0), cut(2.5, 3.2)]),
+    ] {
+        let error = reaper.call_err("cut_item", json!({"track": 0, "item": 0, "cuts": cuts}));
+        assert!(error.contains("cuts must be"), "{error}");
+    }
+}

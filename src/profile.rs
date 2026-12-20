@@ -125,6 +125,7 @@ const MIDI_TOOLS: &[&str] = &[
     "set_time_selection",
     "set_track",
     "split_items",
+    "strip_silence",
 ];
 
 const RENDER_TOOLS: &[&str] = &[

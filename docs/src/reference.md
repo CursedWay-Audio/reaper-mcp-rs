@@ -1,6 +1,6 @@
 # Tool reference
 
-All 149 tools with their arguments, generated from the tool definitions. To change a
+All 150 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -1517,6 +1517,20 @@ Split every item of the given tracks that crosses a position (seconds, or bar an
 | `beat` | number | Beat within the bar, starting at 1 (fractions allowed). Default 1. |
 | `seconds` | number | Split position in seconds. |
 | `tracks` (required) | array | Zero-based indexes of the tracks whose items are split. |
+
+## `strip_silence`
+
+Cut the silent stretches out of an item and delete them (finds them like find_silence: peak below threshold_dbfs, default -50, for at least min_seconds, default 0.25; pad_seconds of sound is kept on each side). The item is split at the silence and the pieces next to each cut get fade_seconds fades (default 0.01) that lie inside the silence, so sound is never faded; a silence at the item's start or end is cut flush, a silence shorter than twice the fade or covering the whole item is left alone. The pieces are not moved: gaps remain where the silence was. dry_run (default true) only reports the cuts, in project seconds, and what they would remove; set dry_run false to apply them (one undo step).
+
+| Argument | Type | Description |
+|---|---|---|
+| `dry_run` | boolean | true (the default) only reports the cuts; false splits the item and deletes the silence. |
+| `fade_seconds` | number | Fade length in seconds on each side of a cut, kept inside the silence (default 0.01). |
+| `item` (required) | integer | Item index on the track; its active take is read, with take FX, volume and pitch. |
+| `min_seconds` | number | Shortest silence to cut, in seconds (default 0.25). |
+| `pad_seconds` | number | Sound kept on each side of a silence, in seconds (default 0). |
+| `threshold_dbfs` | number | Peak level in dBFS below which audio counts as silent (default -50). |
+| `track` (required) | integer |  |
 
 ## `switch_project`
 
