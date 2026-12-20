@@ -128,6 +128,15 @@ jobs:
         with:
           command: check bans licenses sources
 
+  source-provenance:
+    name: no port of copyleft source
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: ansromanov/ci-workflows/source-provenance@d3da2f2cf86a39d101430328e4c9c56af7afe101 # v1.2.0
+
   secrets:
     name: no secrets in the history
     runs-on: ubuntu-latest
@@ -145,7 +154,7 @@ jobs:
   ok:
     name: CI passed
     if: always()
-    needs: [check, portable, tests-changed, issue-linked, deny, secrets]
+    needs: [check, portable, tests-changed, issue-linked, source-provenance, deny, secrets]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -154,4 +163,4 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           # These run only for pull requests, so they are skipped on a push.
-          allow-skipped: tests-changed,issue-linked
+          allow-skipped: tests-changed,issue-linked,source-provenance
