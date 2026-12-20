@@ -112,6 +112,8 @@ runs a fixed set of handlers: it never executes code sent by the client.
 
 The server lets an agent change and render your projects, open and save files, and run any REAPER
 action (`run_action`). Back up your projects, and connect it only to clients and agents you trust.
+`REAPER_MCP_ALLOWED_PATHS`, `REAPER_MCP_READ_ONLY=1` and `REAPER_MCP_ALLOW_ACTIONS=0` narrow that
+down: a path allow-list, a read-only tool set and no actions.
 See [Security](https://ansromanov.github.io/reaper-mcp-rs/security.html) and
 [SECURITY.md](SECURITY.md).
 

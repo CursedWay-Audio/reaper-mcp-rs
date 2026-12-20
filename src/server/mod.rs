@@ -1,14 +1,17 @@
 //! The MCP server: one tool per REAPER operation.
 
 use anyhow::{anyhow, Result};
+use std::sync::Arc;
+
 use rmcp::{
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::CallToolResult,
+    model::{CallToolRequestParams, CallToolResponse, CallToolResult},
     service::RequestContext,
     tool, tool_handler, tool_router, RoleServer, ServerHandler,
 };
 use serde_json::json;
 
+mod access;
 mod actions;
 mod analysis;
 mod automation;
@@ -32,6 +35,7 @@ pub(crate) use support::{round_json, run_blocking, tool_result};
 use crate::{
     args::*,
     bridge::{bridge_tool, bridge_tool_checked, bridge_tool_timeout, BridgeClient, LONG_TIMEOUT},
+    policy::Policy,
     reaper_host,
 };
 
@@ -39,11 +43,18 @@ use crate::{
 #[derive(Clone)]
 pub struct ReaperMcp {
     bridge: BridgeClient,
+    /// What the client may do (#152); checked before a call reaches its tool.
+    policy: Arc<Policy>,
+    /// The tools this policy offers.
+    router: ToolRouter<Self>,
+    /// The tools this policy hides, so a call to one gets the reason instead of "tool not found".
+    hidden: Arc<Vec<String>>,
 }
 
 impl ReaperMcp {
+    /// A server with the access rules of the environment (see `policy`).
     pub fn new(bridge: BridgeClient) -> Self {
-        Self { bridge }
+        Self::with_policy(bridge, Policy::from_env())
     }
 
     /// Every tool: the core set below and the areas kept in their own modules.
@@ -67,8 +78,16 @@ impl ReaperMcp {
     }
 }
 
-#[tool_handler(router = Self::tool_router())]
+#[tool_handler(router = self.router)]
 impl ServerHandler for ReaperMcp {
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, rmcp::ErrorData> {
+        self.checked_call(request, context).await
+    }
+
     fn get_info(&self) -> rmcp::model::ServerConfig {
         rmcp::model::ServerConfig::new(
             rmcp::model::ServerCapabilities::builder()
@@ -125,7 +144,11 @@ impl ReaperMcp {
         description = "Check whether the REAPER Lua bridge is running. Never waits for a running command: while one holds REAPER (a long render) it reports busy {command, seconds, limit_seconds, over_limit} and connected stays true even though the heartbeat stops; only busy past its limit looks frozen. With a stale heartbeat and nothing running it adds dialog: {title, text, buttons, process_id} when a modal REAPER dialog is open (Windows; never pressed), null when none, \"unknown\" elsewhere."
     )]
     async fn health(&self) -> CallToolResult {
-        tool_result(Ok(self.bridge.health()))
+        let mut health = self.bridge.health();
+        if let Some(object) = health.as_object_mut() {
+            object.insert("access".into(), self.policy.describe());
+        }
+        tool_result(Ok(health))
     }
 
     #[tool(
