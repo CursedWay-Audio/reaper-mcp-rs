@@ -274,17 +274,17 @@ impl BridgeClient {
 
     /// Sends one command and waits up to `timeout` for its response.
     pub fn call(&self, command: &str, args: Value, timeout: Duration) -> Result<Value> {
-        self.call_progress(command, args, timeout, &mut |_| {})
+        self.call_progress(command, args, timeout, None)
     }
 
-    /// Like `call`, and tells `progress` what the wait looks like at the start and then every
+    /// Like `call`, and tells `progress` (when given) what the wait looks like at the start and then every
     /// second: the step a `batch` has reached, and that REAPER is busy or a dialog is open.
     pub fn call_progress(
         &self,
         command: &str,
         args: Value,
         timeout: Duration,
-        progress: &mut dyn FnMut(String),
+        mut progress: Option<&mut dyn FnMut(String)>,
     ) -> Result<Value> {
         // Other server processes (other agents) may use the same REAPER: one request at a time.
         let _turn = self.wait_for_turn(command, timeout)?;
@@ -334,7 +334,10 @@ impl BridgeClient {
         let started = std::time::Instant::now();
         let mut next_progress = started;
         while std::time::Instant::now() < deadline {
-            if std::time::Instant::now() >= next_progress {
+            if let (Some(progress), true) = (
+                progress.as_mut(),
+                std::time::Instant::now() >= next_progress,
+            ) {
                 next_progress += Duration::from_secs(1);
                 progress(self.progress_message(command, started.elapsed()));
             }

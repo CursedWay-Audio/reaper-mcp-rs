@@ -579,13 +579,13 @@ fn batch_past_its_deadline_returns_the_done_results_and_an_error_for_the_rest() 
             {"tool": "create_track", "args": {"name": "A"}},
             {"tool": "create_track", "args": {"name": "B"}}]}),
     );
-    assert_eq!(result["completed"], 0);
+    // The first call always runs; the deadline is checked before each later one.
+    assert_eq!(result["completed"], 1);
     assert_eq!(result["total"], 2);
     assert_eq!(result["deadline_exceeded"], true);
     let results = result["results"].as_array().unwrap();
     assert_eq!(results.len(), 2);
-    for entry in results {
-        assert_eq!(entry["ok"], false);
-        assert!(entry["error"].as_str().unwrap().contains("deadline"));
-    }
+    assert_eq!(results[0]["ok"], true);
+    assert_eq!(results[1]["ok"], false);
+    assert!(results[1]["error"].as_str().unwrap().contains("deadline"));
 }

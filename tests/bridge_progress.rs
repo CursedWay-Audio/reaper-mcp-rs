@@ -39,7 +39,7 @@ fn a_waiting_call_reports_the_batch_step_and_that_reaper_is_busy() {
         "batch",
         json!({}),
         Duration::from_millis(2500),
-        &mut |message| messages.lock().unwrap().push(message),
+        Some(&mut |message| messages.lock().unwrap().push(message)),
     );
     writer.join().unwrap();
     assert!(result.is_err(), "nobody answers: the call must time out");

@@ -287,7 +287,9 @@ own. When the client sends a progress token, `batch` reports "n of m: tool" as e
 and every second says how long it has waited and whether REAPER is busy (no heartbeat) or a dialog
 is open. A total deadline (the sum of the calls' usual limits, at most `timeout_seconds`) is checked
 between calls: past it, the calls not started get an error and `deadline_exceeded` is true. One call
-that never returns is still cut by `timeout_seconds`. `run_action` runs a REAPER action by numeric ID or named command: a stop-gap until a feature
+that never returns is still cut by `timeout_seconds`.
+
+`run_action` runs a REAPER action by numeric ID or named command: a stop-gap until a feature
 gets its own tool.
 
 To find an action and use it safely, `search_actions` looks up REAPER's action list (main section)

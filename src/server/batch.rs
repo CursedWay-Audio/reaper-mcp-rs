@@ -13,20 +13,19 @@ use serde_json::json;
 use super::{support::tool_result, ReaperMcp};
 use crate::{
     args::*,
-    bridge::{BridgeClient, LONG_TIMEOUT, REQUEST_TIMEOUT},
+    bridge::{BridgeClient, LONG_TIMEOUT},
 };
 
 /// The longest a `batch` may run when its caller gives no `timeout_seconds`.
 const BATCH_CAP: Duration = Duration::from_secs(3600);
 
-/// Tools that wait longer than an ordinary call: their own limit in the server is `LONG_TIMEOUT`
-/// or more (a render takes as long as the cap).
+/// What one call may take: a render as long as the cap, any other call `LONG_TIMEOUT` (many tools
+/// run that long on a heavy project, so a smaller figure would skip calls that used to finish).
 fn call_limit(tool: &str) -> Duration {
-    match tool {
-        t if t.starts_with("render") => BATCH_CAP,
-        "open_project" | "save_project" | "switch_project" | "new_project_tab" | "add_fx"
-        | "set_fx_params" | "describe_track" | "run_action" | "audio_device" => LONG_TIMEOUT,
-        _ => REQUEST_TIMEOUT,
+    if tool.starts_with("render") {
+        BATCH_CAP
+    } else {
+        LONG_TIMEOUT
     }
 }
 
@@ -53,6 +52,7 @@ impl ReaperMcp {
         let mut bridge_args = serde_json::to_value(&args).unwrap_or_else(|_| json!({}));
         bridge_args["deadline_seconds"] = json!(deadline(&args.calls, cap).as_secs());
         let token = context.meta.get_progress_token();
+        let wants_progress = token.is_some();
         let peer = context.peer.clone();
         let bridge: BridgeClient = self.bridge.clone();
         let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel::<String>();
@@ -69,9 +69,15 @@ impl ReaperMcp {
             }
         });
         let result = tokio::task::spawn_blocking(move || {
-            bridge.call_progress("batch", bridge_args, cap, &mut |message| {
+            let mut send = |message| {
                 let _ = sender.send(message);
-            })
+            };
+            let progress: Option<&mut dyn FnMut(String)> = if wants_progress {
+                Some(&mut send)
+            } else {
+                None
+            };
+            bridge.call_progress("batch", bridge_args, cap, progress)
         })
         .await
         .map_err(|e| anyhow::anyhow!("REAPER IPC worker stopped unexpectedly: {e}"))
@@ -100,11 +106,11 @@ mod tests {
         let cap = Duration::from_secs(3600);
         assert_eq!(
             deadline(&calls(&["list_tracks"; 3]), cap),
-            Duration::from_secs(15)
+            Duration::from_secs(900)
         );
         assert_eq!(
-            deadline(&calls(&["open_project", "list_tracks"]), cap),
-            Duration::from_secs(305)
+            deadline(&calls(&["open_project"]), cap),
+            Duration::from_secs(300)
         );
         assert_eq!(
             deadline(&calls(&["render_stems", "render_project"]), cap),

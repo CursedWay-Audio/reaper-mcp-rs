@@ -485,17 +485,20 @@ handlers.batch = function(args)
   local progress_path = (os.getenv("REAPER_MCP_DIR") or (reaper.GetResourcePath() .. package.config:sub(1, 1) .. "reaper-mcp-bridge")) .. package.config:sub(1, 1) .. "progress.txt"
   local exceeded, completed = false, nil
   for i, call in ipairs(args.calls) do
-    if type(args.deadline_seconds) == "number" and reaper.time_precise() - started >= args.deadline_seconds then
+    if i > 1 and type(args.deadline_seconds) == "number" and reaper.time_precise() - started >= args.deadline_seconds then
       exceeded, completed = true, i - 1
       for j = i, #args.calls do
         results[j] = { tool = args.calls[j].tool, ok = false, error = "batch deadline of " .. args.deadline_seconds .. " s passed before this call started" }
       end
       break
     end
-    local file = io.open(progress_path, "wb")
+    -- Written aside and renamed, so that the server never reads half a line.
+    local file = io.open(progress_path .. ".tmp", "wb")
     if file then
       file:write(i .. " of " .. #args.calls .. ": " .. tostring(call.tool))
       file:close()
+      os.remove(progress_path)
+      os.rename(progress_path .. ".tmp", progress_path)
     end
     local handler = type(call.tool) == "string" and call.tool ~= "batch" and handlers[call.tool] or nil
     if not handler then
