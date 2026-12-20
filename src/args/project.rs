@@ -12,6 +12,12 @@ pub(crate) struct OpenProjectArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ReadProjectFileArgs {
+    /// Absolute path of the .rpp file to read.
+    pub(crate) path: String,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SaveProjectArgs {
     /// Save a copy to this path instead of saving in place.
     #[serde(skip_serializing_if = "Option::is_none")]

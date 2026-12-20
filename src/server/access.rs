@@ -32,6 +32,7 @@ impl ReaperMcp {
             + Self::batch_router()
             + Self::render_router()
             + Self::diagnostics_router()
+            + Self::project_file_router()
     }
 
     /// A server with the given access rules.

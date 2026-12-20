@@ -66,6 +66,7 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "list_track_envelopes",
     "list_tracks",
     "project_snapshot",
+    "read_project_file",
     "search_actions",
 ];
 
@@ -86,6 +87,7 @@ pub const PATH_ARGS: &[(&str, &[&str])] = &[
     ("insert_media", &["path"]),
     ("open_project", &["path"]),
     ("probe_instrument_outputs", &["directory"]),
+    ("read_project_file", &["path"]),
     ("render_project", &["directory"]),
     ("render_regions", &["directory"]),
     ("render_stems", &["directory"]),

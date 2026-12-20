@@ -92,6 +92,27 @@ parents = {t.get("name"): t.get("parent") for t in tracks}
 check("folders: Kick in DRUMS, DRUMS in MIX BUS, Reverb in RETURNS",
       parents.get("Kick") == INDEX["DRUMS"] and parents.get("DRUMS") == INDEX["MIX BUS"]
       and parents.get("Reverb") == INDEX["RETURNS"] and parents.get("RETURNS") is None, parents)
+# The saved file read without REAPER (#161) agrees with the live snapshot on names, folders and FX.
+from_file = ok("read_project_file", {"path": rpp}) or {}
+file_tracks = from_file.get("tracks", [])
+check("read_project_file: same track names and parents as project_snapshot",
+      [(t.get("name"), t.get("parent")) for t in file_tracks]
+      == [(t.get("name"), t.get("parent")) for t in tracks], file_tracks)
+check("read_project_file: same FX names and enabled state per track",
+      [[(f.get("name"), f.get("enabled")) for f in t.get("fx", [])] for t in file_tracks]
+      == [[(f.get("name"), f.get("enabled")) for f in t.get("fx", [])] for t in tracks],
+      [t.get("fx") for t in file_tracks])
+check("read_project_file: same send destinations per track",
+      [sorted(x.get("to") for x in t.get("sends", [])) for t in file_tracks]
+      == [sorted(x.get("to") for x in t.get("sends", [])) for t in tracks],
+      [t.get("sends") for t in file_tracks])
+meter = info.get("time_signature") or {}
+check("read_project_file: tempo, meter, sample rate and length as get_project_info",
+      abs((from_file.get("tempo_bpm") or 0) - (info.get("tempo_bpm") or 0)) < 0.01
+      and from_file.get("time_signature") == [meter.get("numerator"), meter.get("denominator")]
+      and from_file.get("sample_rate") == info.get("sample_rate")
+      and abs((from_file.get("length_seconds") or 0) - (info.get("length_seconds") or 0)) < 0.1,
+      {k: from_file.get(k) for k in ("tempo_bpm", "time_signature", "sample_rate", "length_seconds")})
 vox = ok("describe_track", {"track": INDEX["Lead Vox"]}) or {}
 destinations = sorted(s.get("other_name") for s in vox.get("sends", []))
 check("Lead Vox sends to Reverb and Delay", destinations == ["Delay", "Reverb"], vox.get("sends"))
