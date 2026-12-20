@@ -4,6 +4,21 @@
 use super::*;
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct CreateClickTrackArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// First project bar to click, starting at 1 (default 1).
+    #[serde(default = "default_start_bar")]
+    pub(crate) start_bar: u32,
+    /// Number of bars to click, from 1 to 512.
+    pub(crate) bars: u32,
+}
+
+fn default_start_bar() -> u32 {
+    1
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct NoteChange {
     /// Note index from `list_midi_notes`.
     pub(crate) index: u32,

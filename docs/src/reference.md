@@ -1,6 +1,6 @@
 # Tool reference
 
-All 151 tools with their arguments, generated from the tool definitions. To change a
+All 152 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -159,6 +159,16 @@ Copy items (MIDI and audio) from a track of one open project tab to a track of a
 | `offset_seconds` | number | Shift every copy by this many seconds (default 0: same position). |
 | `source_project` (required) | integer | Project tab to copy from (index from `list_projects`). |
 | `source_track` (required) | integer | Zero-based index of the track in that project. |
+
+## `create_click_track`
+
+Create a MIDI click source on a track from the project's tempo map and time signatures. The MIDI notes need an instrument to produce audio. Clicks use MIDI channel 10; downbeats use a higher pitch and velocity. start_bar is 1-based (1-100000) and defaults to 1; bars must be 1-512.
+
+| Argument | Type | Description |
+|---|---|---|
+| `bars` (required) | integer | Number of bars to click, from 1 to 512. |
+| `start_bar` | integer | First project bar to click, starting at 1 (default 1). |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `create_fx_container`
 

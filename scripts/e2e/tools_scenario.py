@@ -24,6 +24,12 @@ ok("new_project_tab")
 for name in ("Vox", "Verb", "Drums", "Guitar"):
     ok("create_track", {"name": name})
 VOX, VERB, DRUMS, GTR = 0, 1, 2, 3
+# A click source follows the project meter and starts on the requested bar.
+click = ok("create_click_track", {"track": DRUMS, "start_bar": 2, "bars": 1}) or {}
+click_notes = ok("list_midi_notes", {"track": DRUMS, "item": 0}) or {}
+check("create_click_track writes four MIDI notes on bar 2",
+      click.get("note_count") == 4 and click_notes.get("note_count") == 4
+      and abs(click.get("start_seconds", -1) - 2) < 0.01, (click, click_notes))
 # Project tab indexes are the ones list_projects gives; the tab made above is the active one.
 TAB = next(p["index"] for p in ok("list_projects") if p.get("active"))
 clip = os.path.join(audio, "Lead Vox.wav")

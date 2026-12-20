@@ -65,7 +65,7 @@ agent to call `health`, or to describe the open project.
 | FX | add, remove, move, enable, parameters by name and displayed value, presets, pins, FX chains and track templates, containers, LFO and sidechain modulation, parameter links; the same on take FX |
 | Routing | sends with channels, mode, level and phase; hardware outputs |
 | Items | insert media, move by bars and beats or grid, split, fades, play rate and pitch, takes, stretch and take markers, slip, gain, take pan, channel mode, normalization |
-| MIDI | create items; add, list, change and delete notes; transpose and snap notes to major or natural minor scales; CC, pitch bend, program, aftertouch, text and sysex events; quantize, humanize; copy items between open projects, export and import .mid files |
+| MIDI | create items and tempo-map click sources; add, list, change and delete notes; transpose and snap notes to major or natural minor scales; CC, pitch bend, program, aftertouch, text and sysex events; quantize, humanize; copy items between open projects, export and import .mid files |
 | Automation | track, FX parameter and take envelopes, automation items, deleting envelopes |
 | Render | project, stems, variants with different mutes, regions (master mix or the region render matrix) |
 | Analysis | loudness (LUFS), peaks, crest factor, stereo width and spectrum of WAV files, or of an item or a track without rendering; compare a mix to a reference |

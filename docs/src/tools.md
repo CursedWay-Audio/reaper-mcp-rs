@@ -202,7 +202,10 @@ around it, at the edit cursor by default.
 `create_midi_item`, `add_midi_notes` and `list_midi_notes` (start and end in project seconds,
 pitch, velocity, note count per pitch, `pitch` filter). `set_midi_notes` changes notes by index
 (pitch, velocity, channel, start, end, mute) and `delete_midi_notes` removes them by index, by pitch
-and time range, or all. MIDI channels are 0-15 in these tools.
+and time range, or all. `create_click_track` writes a playable MIDI click source on a track from
+the project tempo map and time signatures; `start_bar` is 1-100000 and `bars` is 1-512. The MIDI
+notes need an instrument to produce audio.
+MIDI channels are 0-15 in these tools.
 
 `list_midi_events`, `add_midi_events` and `delete_midi_events` handle everything that is not a
 note: CC (with the curve to the next point: `square`, `linear`, `slow`, `fast_start`, `fast_end`,

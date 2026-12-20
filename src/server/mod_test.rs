@@ -180,6 +180,7 @@ fn every_bridge_command_has_a_lua_handler() {
         include_str!("../../lua/handlers/transport.lua"),
         include_str!("../../lua/handlers/takes.lua"),
         include_str!("../../lua/handlers/midi.lua"),
+        include_str!("../../lua/handlers/recording.lua"),
         include_str!("../../lua/handlers/groups.lua"),
         include_str!("../../lua/handlers/outputs.lua"),
         include_str!("../../lua/handlers/containers.lua"),

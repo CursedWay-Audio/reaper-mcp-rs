@@ -31,6 +31,42 @@ fn with_notes(reaper: &FakeReaper) {
     );
 }
 
+#[test]
+fn create_click_track_builds_a_playable_midi_item_from_bars() {
+    let reaper = reaper!();
+    reaper.tracks(&["Click"]);
+    let created = reaper.ok(
+        "create_click_track",
+        json!({"track": 0, "start_bar": 2, "bars": 1}),
+    );
+    assert_eq!(created["start_bar"], 2);
+    assert_eq!(created["bars"], 1);
+    assert_eq!(created["note_count"], 4);
+    approx(&created["start_seconds"], 2.0);
+    approx(&created["end_seconds"], 4.0);
+    let notes = reaper.ok("list_midi_notes", json!({"track": 0, "item": 0}));
+    assert_eq!(notes["note_count"], 4);
+    let rows = notes["notes"].as_array().unwrap();
+    assert_eq!(rows[0]["pitch"], 76);
+    assert_eq!(rows[0]["channel"], 9);
+    assert_eq!(rows[1]["pitch"], 37);
+    approx(&rows[0]["start_seconds"], 2.0);
+    approx(&rows[1]["start_seconds"], 2.5);
+}
+
+#[test]
+fn create_click_track_uses_the_project_time_signature() {
+    let reaper = reaper!();
+    reaper.tracks(&["Click"]);
+    reaper.ok(
+        "set_tempo_map",
+        json!({"markers": [{"quarter_notes": 0, "bpm": 120, "numerator": 6, "denominator": 8}]}),
+    );
+    let created = reaper.ok("create_click_track", json!({"track": 0, "bars": 1}));
+    assert_eq!(created["note_count"], 6);
+    approx(&created["end_seconds"], 1.5);
+}
+
 fn list_notes(reaper: &FakeReaper) -> Vec<Value> {
     reaper.ok("list_midi_notes", json!({"track": 0, "item": 0}))["notes"]
         .as_array()
