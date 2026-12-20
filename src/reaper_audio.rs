@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::audio::{self, Audio};
 use crate::bridge::{BridgeClient, LONG_TIMEOUT};
+use crate::silence;
 
 /// A window quieter than this counts as silent in the peak overview.
 pub const SILENT_DBFS: f64 = -60.0;
@@ -61,8 +62,8 @@ pub fn peaks(audio: &Audio, windows: usize, start: f64) -> Vec<Peak> {
 }
 
 /// Reads the audio the arguments name (`track`, optional `item`, `start_seconds`, `end_seconds`)
-/// through the bridge and returns where it came from, its analysis and a peak overview.
-pub fn analyze(bridge: &BridgeClient, mut args: Value, peak_windows: usize) -> Result<Value> {
+/// through the bridge. The second value is what the bridge reported about it, without the file.
+fn read(bridge: &BridgeClient, mut args: Value) -> Result<(Audio, Value, f64)> {
     let file = bridge
         .dir()
         .join(format!("audio-{}.f32", uuid::Uuid::new_v4()));
@@ -81,13 +82,22 @@ pub fn analyze(bridge: &BridgeClient, mut args: Value, peak_windows: usize) -> R
     let channels = number("channels")? as usize;
     let start = number("start_seconds")?;
     let audio = from_f32le(&bytes, rate, channels);
+    if let Some(read) = read.as_object_mut() {
+        read.remove("file");
+        read.remove("frames");
+    }
+    Ok((audio, read, start))
+}
+
+/// Reads the audio the arguments name and returns where it came from, its analysis and a peak
+/// overview.
+pub fn analyze(bridge: &BridgeClient, args: Value, peak_windows: usize) -> Result<Value> {
+    let (audio, mut read, start) = read(bridge, args)?;
     let mut result = serde_json::to_value(audio::analyze(&audio))?;
     let fields = result
         .as_object_mut()
         .ok_or_else(|| anyhow!("analysis is not an object"))?;
     if let Some(read) = read.as_object_mut() {
-        read.remove("file");
-        read.remove("frames");
         fields.extend(std::mem::take(read));
     }
     fields.insert(
@@ -95,6 +105,34 @@ pub fn analyze(bridge: &BridgeClient, mut args: Value, peak_windows: usize) -> R
         serde_json::to_value(peaks(&audio, peak_windows, start))?,
     );
     Ok(result)
+}
+
+/// Reads the audio the arguments name and lists its silent stretches in project time (see
+/// [`silence::find_silence`]), with where it came from.
+pub fn find_silence(
+    bridge: &BridgeClient,
+    args: Value,
+    threshold_dbfs: f64,
+    min_seconds: f64,
+    pad_seconds: f64,
+) -> Result<Value> {
+    let (audio, mut read, start) = read(bridge, args)?;
+    let spans: Vec<_> = silence::find_silence(&audio, threshold_dbfs, min_seconds, pad_seconds)
+        .into_iter()
+        .map(|s| silence::Span {
+            start_seconds: start + s.start_seconds,
+            end_seconds: start + s.end_seconds,
+            ..s
+        })
+        .collect();
+    let fields = read
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("the bridge did not report an object"))?;
+    fields.insert("threshold_dbfs".into(), json!(threshold_dbfs));
+    fields.insert("min_seconds".into(), json!(min_seconds));
+    fields.insert("pad_seconds".into(), json!(pad_seconds));
+    fields.insert("spans".into(), serde_json::to_value(spans)?);
+    Ok(read)
 }
 
 #[cfg(test)]

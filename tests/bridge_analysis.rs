@@ -134,3 +134,61 @@ fn analyze_reads_through_the_bridge_and_reports_loudness_and_peaks() {
         .collect();
     assert!(left.is_empty(), "{left:?}");
 }
+
+#[test]
+fn find_silence_reports_the_gaps_around_an_item_in_project_time() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    // The sine plays from 1 s to 3.5 s: silent before it and, in a 5 s read, after it.
+    let result = reaper_audio::find_silence(
+        &reaper.client,
+        json!({"track": 0, "start_seconds": 0, "end_seconds": 5}),
+        -50.0,
+        0.25,
+        0.0,
+    )
+    .unwrap();
+    assert_eq!(result["source"], "track");
+    assert_eq!(result["threshold_dbfs"], -50.0);
+    let spans = result["spans"].as_array().unwrap();
+    assert_eq!(spans.len(), 2, "{result}");
+    assert!((number(&spans[0]["start_seconds"]) - 0.0).abs() < 0.01);
+    assert!((number(&spans[0]["end_seconds"]) - 1.0).abs() < 0.01);
+    assert!((number(&spans[1]["start_seconds"]) - 3.5).abs() < 0.01);
+    assert!((number(&spans[1]["end_seconds"]) - 5.0).abs() < 0.01);
+    assert!((number(&spans[1]["duration_seconds"]) - 1.5).abs() < 0.01);
+    // A pad keeps sound next to the item; the span at the very start still begins at 0.
+    let padded = reaper_audio::find_silence(
+        &reaper.client,
+        json!({"track": 0, "start_seconds": 0, "end_seconds": 5}),
+        -50.0,
+        0.25,
+        0.1,
+    )
+    .unwrap();
+    let spans = padded["spans"].as_array().unwrap();
+    assert!(
+        (number(&spans[0]["end_seconds"]) - 0.9).abs() < 0.01,
+        "{padded}"
+    );
+    assert!(
+        (number(&spans[1]["start_seconds"]) - 3.6).abs() < 0.01,
+        "{padded}"
+    );
+}
+
+#[test]
+fn find_silence_of_an_item_with_sound_throughout_reports_no_spans() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    let result = reaper_audio::find_silence(
+        &reaper.client,
+        json!({"track": 0, "item": 0}),
+        -50.0,
+        0.25,
+        0.0,
+    )
+    .unwrap();
+    assert_eq!(result["source"], "item");
+    assert_eq!(result["spans"], json!([]));
+}

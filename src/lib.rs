@@ -11,4 +11,5 @@ mod reaper_host;
 pub mod render_check;
 pub mod self_test;
 pub mod server;
+pub mod silence;
 pub mod track_templates;

@@ -6,6 +6,8 @@ use super::{run_blocking, ReaperMcp};
 use crate::{args::*, reaper_audio};
 
 const PEAK_WINDOWS: usize = 20;
+const DEFAULT_THRESHOLD_DBFS: f64 = -50.0;
+const DEFAULT_MIN_SILENCE_SECONDS: f64 = 0.25;
 
 #[tool_router(router = analysis_router, vis = "pub(crate)")]
 impl ReaperMcp {
@@ -28,5 +30,21 @@ impl ReaperMcp {
         let bridge = self.bridge.clone();
         let windows = args.peak_windows.unwrap_or(PEAK_WINDOWS);
         run_blocking(move || reaper_audio::analyze(&bridge, to_args(&args), windows)).await
+    }
+
+    #[tool(
+        description = "List the silent stretches of an item's active take (read only; REAPER's audio accessor, with take FX, take volume and pitch). A stretch is silent while its peak over all channels stays below threshold_dbfs (default -50) for at least min_seconds (default 0.25); pad_seconds of sound is kept on each side so a cut along a span never clips an attack or a tail. Returns the spans in project seconds with their durations; nothing is split or deleted."
+    )]
+    async fn find_silence(&self, Parameters(args): Parameters<FindSilenceArgs>) -> CallToolResult {
+        let bridge = self.bridge.clone();
+        let (threshold, min, pad) = (
+            args.threshold_dbfs.unwrap_or(DEFAULT_THRESHOLD_DBFS),
+            args.min_seconds.unwrap_or(DEFAULT_MIN_SILENCE_SECONDS),
+            args.pad_seconds.unwrap_or(0.0),
+        );
+        run_blocking(move || {
+            reaper_audio::find_silence(&bridge, to_args(&args), threshold, min, pad)
+        })
+        .await
     }
 }
