@@ -1,6 +1,6 @@
 # Tool reference
 
-All 150 tools with their arguments, generated from the tool definitions. To change a
+All 151 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -883,6 +883,14 @@ Quantize MIDI note starts to the project grid or a note value (1/1 to 1/64, trip
 | `pitch` | integer | Only notes of this pitch. |
 | `strength` | number | How far to move toward the grid, 0-100 percent (default 100). |
 | `track` (required) | integer | Zero-based track index. |
+
+## `read_project_file`
+
+Read a REAPER project file (.rpp) from disk without REAPER and without opening it: tempo, time signature, sample rate, length, and every track with folder depth and parent, fader (dB), pan, mute, solo, phase, master send, item count, FX (name and enabled) and sends (destination, level, mute, mode, channels), plus the master FX. The same shape as project_snapshot where the file holds the same facts; FX names are the plugin names as saved (a renamed FX shows its plugin name). Works while REAPER is closed or busy, for reviewing old projects.
+
+| Argument | Type | Description |
+|---|---|---|
+| `path` (required) | string | Absolute path of the .rpp file to read. |
 
 ## `redo`
 

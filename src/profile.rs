@@ -180,6 +180,7 @@ const ANALYSIS_TOOLS: &[&str] = &[
     "list_take_markers",
     "list_takes",
     "list_track_envelopes",
+    "read_project_file",
 ];
 
 /// A named subset of the tool set.
