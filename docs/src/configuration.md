@@ -6,6 +6,12 @@
 |---|---|---|
 | `REAPER_MCP_DIR` | server and bridge | IPC directory. Default: `<REAPER resource directory>/reaper-mcp-bridge`. Set the same value for both. |
 | `REAPER_MCP_CLOSE_DIALOGS` | server | `1` lets the server close REAPER's blocking windows while it waits (see below). Off by default. |
+| `REAPER_MCP_REAPER_EXE` | server | Path of `reaper.exe` (Windows). `restart_bridge` starts REAPER from it when the REAPER behind the IPC directory is not running. Never used while that REAPER runs. |
+
+The bridge writes its REAPER's process id, resource directory and the command id of its own script into the
+heartbeat (`health` shows `reaper_pid` and `resource_path`). It registers its script as an action for that, so
+the action list gains "Script: reaper_mcp_bridge.lua". With it `restart_bridge` and the dialog helpers act on
+that one REAPER only, also when other REAPERs run.
 
 The default REAPER resource directory is `~/.config/REAPER` on Linux, `%APPDATA%\REAPER` on
 Windows and `~/Library/Application Support/REAPER` on macOS. The installers also read the

@@ -24,6 +24,8 @@ ok("new_project_tab")
 for name in ("Vox", "Verb", "Drums", "Guitar"):
     ok("create_track", {"name": name})
 VOX, VERB, DRUMS, GTR = 0, 1, 2, 3
+# Project tab indexes are the ones list_projects gives; the tab made above is the active one.
+TAB = next(p["index"] for p in ok("list_projects") if p.get("active"))
 clip = os.path.join(audio, "Lead Vox.wav")
 ok("insert_media", {"track": VOX, "path": clip, "position": 0})
 ok("insert_media", {"track": GTR, "path": os.path.join(audio, "Gtr L.wav"), "position": 0})
@@ -146,7 +148,7 @@ ok("add_midi_notes", {"track": DRUMS, "item": 0, "notes": [
     {"start_seconds": b * 0.25, "end_seconds": b * 0.25 + 0.2, "pitch": pitch, "velocity": 110}
     for b, pitch in enumerate([36, 38, 42, 46, 36, 38, 42, 46])]})
 # MIDI between tabs and files: copy the drum item to another track, write it to a .mid file and read it back
-copied = ok("copy_items", {"source_project": 0, "source_track": DRUMS, "dest_project": 0, "dest_track": VERB}) or {}
+copied = ok("copy_items", {"source_project": TAB, "source_track": DRUMS, "dest_project": TAB, "dest_track": VERB}) or {}
 check("the drum item copied with its eight notes", [c.get("notes") for c in copied.get("copied", [])] == [8], copied)
 mid = os.path.join(work, "drums.mid")
 exported = ok("export_midi_item", {"track": DRUMS, "item": 0, "path": mid, "overwrite": True}) or {}
@@ -225,22 +227,7 @@ if sys.platform == "win32":
     ok("remove_fx", {"track": -1, "fx": master_fx.get("index", 0)})
     success, refused = call("close_reaper_fx_windows", {"title_prefix": ""})
     check("an empty title_prefix is refused", not success, refused)
-
-    # restart_bridge starts the bridge in "the" REAPER with a main window; with other REAPER instances
-    # open it could reach the wrong one, so it only runs when this is the only REAPER. It always loads
-    # the bridge installed in %APPDATA%\REAPER (and writes its startup wrapper there), so it also needs
-    # that install; a portable-only machine skips the step.
-    reaper_processes = (ok("inspect_reaper_windows") or {}).get("processes", [])
-    installed = os.path.join(os.environ.get("APPDATA", ""), "REAPER", "Scripts", "reaper-mcp", "reaper_mcp_bridge.lua")
-    if len(reaper_processes) != 1:
-        print(f"SKIP restart_bridge: {len(reaper_processes)} REAPER processes are running")
-    elif not os.path.isfile(installed):
-        print(f"SKIP restart_bridge: no bridge installed in {installed}")
-    else:
-        restarted = ok("restart_bridge") or {}
-        check("restart_bridge requested the launch", restarted.get("launch_requested") is True, restarted)
-        time.sleep(3)
-        check("the bridge answers after restart_bridge", (ok("health") or {}).get("connected") is True)
+    # restart_bridge runs in restart_scenario.py: it needs a second REAPER and one that is closed.
 
 # The self-test runs in a throwaway tab and leaves the tabs as they were.
 tabs_before = ok("list_projects")

@@ -987,7 +987,7 @@ Render the same tracks as stems several times with different tracks muted or unm
 
 ## `restart_bridge`
 
-Launch a fresh REAPER bridge instance using the installed fixed bridge loader. This only reports that launch was requested; it does not verify bridge recovery or terminate any process.
+Run the bridge script again in the REAPER behind this server's IPC directory (the process the heartbeat names, by posting the bridge's own action to its main window; another REAPER is left alone), then wait up to 60 s for the heartbeat: connected says whether it came. When that REAPER is not running it is started from the path in REAPER_MCP_REAPER_EXE (with the same resource directory); without the variable the call fails. With several REAPERs and a heartbeat that names none (an older bridge) nothing is touched. Never closes or kills a process. Windows only.
 
 No arguments.
 

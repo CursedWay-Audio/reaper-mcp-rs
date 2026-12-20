@@ -82,6 +82,22 @@ public static class E2eWin {
 }
 '@
 
+# Runs a scenario that may start a REAPER of its own, answering that REAPER's first-run dialogs while
+# the scenario waits for it.
+function Invoke-PythonWatching {
+    $prefix = @($python | Select-Object -Skip 1)
+    $arguments = (@($prefix) + @('-I') + $args | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $scenario = Start-Process -FilePath $python[0] -ArgumentList $arguments -NoNewWindow -PassThru
+    while (-not $scenario.HasExited) {
+        foreach ($p in Get-Process -Name reaper -ErrorAction SilentlyContinue) {
+            $path = $null; try { $path = $p.MainModule.FileName } catch {}
+            if ($path -eq $reaperExe) { $null = [E2eWin]::CloseDialogs([uint32]$p.Id) }
+        }
+        Start-Sleep -Seconds 1
+    }
+    return $scenario.ExitCode
+}
+
 function Wait-Bridge([string]$ipc, [System.Diagnostics.Process]$process) {
     $deadline = (Get-Date).AddSeconds($StartTimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
@@ -148,6 +164,34 @@ try {
     else { Write-Host 'FAIL the second REAPER instance did not start its bridge'; $status = 1 }
     Stop-Reaper $second
     $second = $null
+
+    Write-Host '== restart_bridge: two REAPERs, then none'
+    # The second REAPER runs from a copy of the executable with its own resource directory.
+    $other = Join-Path $work 'reaper-other'
+    New-Item -ItemType Directory -Force -Path $other | Out-Null
+    Copy-Item -LiteralPath $reaperExe -Destination (Join-Path $other 'reaper.exe')
+    New-Item -ItemType File -Force -Path (Join-Path $other 'reaper.ini') | Out-Null
+    & (Join-Path $repoRoot 'scripts\install-bridge.ps1') -ResourceDir $other -Startup | Out-Null
+    $ipcR = Join-Path $work 'ipc-r'
+    New-Item -ItemType Directory -Force -Path $ipcR | Out-Null
+    $env:REAPER_MCP_DIR = $ipcR
+    $second = Start-Process -FilePath (Join-Path $other 'reaper.exe') -WorkingDirectory $other -PassThru -ArgumentList @('-newinst', '-nosplash', '-new', '-cfgfile', ('"' + (Join-Path $other 'reaper.ini') + '"'))
+    $env:REAPER_MCP_DIR = $ipc
+    if (Wait-Bridge $ipcR $second) {
+        if ((Invoke-Python (Join-Path $scenarios 'restart_scenario.py') $server $ipc $ipcR running $reaper.Id $second.Id) -ne 0) { $status = 1 }
+    }
+    else { Write-Host 'FAIL the other REAPER did not start its bridge'; $status = 1 }
+    Stop-Reaper $second
+    $second = $null
+    Stop-Reaper $reaper
+    $reaper = $null
+    $startedFile = Join-Path $work 'started.pid'
+    if ((Invoke-PythonWatching (Join-Path $scenarios 'restart_scenario.py') $server $ipc $ipcR closed $reaperExe $startedFile) -ne 0) { $status = 1 }
+    # The REAPER the tool started is not a child of this script: find it by its pid.
+    if (Test-Path -LiteralPath $startedFile) {
+        $startedPid = (Get-Content -LiteralPath $startedFile -Raw).Trim()
+        if ($startedPid) { $reaper = Get-Process -Id ([int]$startedPid) -ErrorAction SilentlyContinue }
+    }
 
     if ($Samples) {
         Write-Host '== Cockos sample projects'

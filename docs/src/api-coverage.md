@@ -2,7 +2,7 @@
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
 (734 functions, not counting the EEL2, Lua and Python built-ins); counts are checked by
-`scripts/check-api-coverage.py` in CI. The Lua bridge calls 246 of them, about 33%. The function count understates what the tools can do: REAPER exposes most track, item, take,
+`scripts/check-api-coverage.py` in CI. The Lua bridge calls 248 of them, about 33%. The function count understates what the tools can do: REAPER exposes most track, item, take,
 send and project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. Audio analysis reads rendered WAV files in Rust and needs no API
 calls at all.
@@ -22,7 +22,7 @@ calls at all.
 | Actions | 5 / 16 | `run_action` by command ID or named command; search the action list, read and set toggle states | sections other than the main one, shortcuts |
 | ExtState and config | 9 / 12 | resource path, version, ExtState and project ExtState | config variables |
 | Control surfaces (`CSurf_*`) | 1 / 52 | starting a recording (`CSurf_OnRecord`) | not planned: an MCP client is not a control surface |
-| UI, themes, docking, other | 19 / 140 | refresh after edits; window inspection on Windows (without the API) | mostly out of scope for an MCP server |
+| UI, themes, docking, other | 21 / 140 | refresh after edits; window inspection on Windows (without the API) | mostly out of scope for an MCP server |
 
 Extension APIs such as SWS, js_ReaScriptAPI and ReaImGui are not used. The order in which the gaps get
 closed is in the [roadmap](roadmap.md).

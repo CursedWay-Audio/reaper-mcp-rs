@@ -34,10 +34,13 @@ fn powershell_with_env(script: &str, env: &[(&str, &str)]) -> Result<Value> {
     serde_json::from_slice(&output.stdout).context("PowerShell returned invalid JSON")
 }
 
-/// The first owned modal dialog (class `#32770`) in the output of `inspect_reaper_windows`:
-/// `{title, text, buttons, process_id}`, or null when there is none.
-pub(crate) fn first_dialog(inspection: &Value) -> Value {
+/// The first owned modal dialog (class `#32770`) in the output of `inspect_reaper_windows`, of the
+/// process `pid` only when given: `{title, text, buttons, process_id}`, or null when there is none.
+pub(crate) fn first_dialog(inspection: &Value, pid: Option<u32>) -> Value {
     for process in inspection["processes"].as_array().into_iter().flatten() {
+        if pid.is_some_and(|pid| process["pid"] != pid) {
+            continue;
+        }
         for window in process["windows"].as_array().into_iter().flatten() {
             if window["owned"] != true || window["class"] != "#32770" {
                 continue;
@@ -65,9 +68,9 @@ pub(crate) fn first_dialog(inspection: &Value) -> Value {
 
 /// Looks for a modal REAPER dialog; never presses a button. "unknown" where windows cannot be
 /// inspected (not Windows) or the inspection failed.
-pub fn find_modal_dialog() -> Value {
+pub fn find_modal_dialog(pid: Option<u32>) -> Value {
     match inspect_reaper_windows() {
-        Ok(inspection) => first_dialog(&inspection),
+        Ok(inspection) => first_dialog(&inspection, pid),
         Err(_) => Value::String("unknown".into()),
     }
 }
@@ -156,6 +159,7 @@ $prefix = $env:REAPER_MCP_TITLE_PREFIX
 $exact = @(($env:REAPER_MCP_TITLES -split '\|') | Where-Object { $_ -ne '' })
 $posted = [System.Collections.Generic.List[object]]::new()
 $reaperProcesses = @(Get-Process -Name reaper -ErrorAction SilentlyContinue)
+if ($env:REAPER_MCP_PID) { $reaperProcesses = @($reaperProcesses | Where-Object { $_.Id -eq [int]$env:REAPER_MCP_PID }) }
 foreach ($process in $reaperProcesses) {
   $processId = [uint32]$process.Id
   $callback = [ReaperFxWindowCloser+EnumWindowsProc]{ param($hwnd,$unused)
@@ -186,6 +190,7 @@ pub fn close_reaper_fx_windows(title_prefix: &str) -> Result<Value> {
         &[
             ("REAPER_MCP_TITLE_PREFIX", title_prefix),
             ("REAPER_MCP_TITLES", ""),
+            ("REAPER_MCP_PID", ""),
         ],
     )
 }
@@ -204,18 +209,87 @@ pub fn close_reaper_fx_windows(_title_prefix: &str) -> Result<Value> {
     ))
 }
 
-/// Ask an already-installed REAPER executable to load the known bridge script.
-/// This intentionally reports the launch request only; it never kills REAPER or
-/// claims that a potentially blocked process recovered.
+/// Loads the bridge into the REAPER behind this client's IPC directory, or starts REAPER when it is
+/// not running. Never closes or kills a process.
+///
+/// The target is the REAPER process the heartbeat names. The bridge also reports the command id of
+/// its own script; posting it to that process's main window runs the script there and nowhere else
+/// (REAPER hands a command line to whichever instance it picks, so that is not used while two
+/// REAPERs run). A heartbeat without them (an older bridge) is trusted only when exactly one REAPER
+/// runs. When the process is gone, or none is running, REAPER is started from
+/// `REAPER_MCP_REAPER_EXE` (with `-cfgfile` of the known resource directory, so it cannot take over a
+/// session); without the variable the call fails and says so. It then waits for the heartbeat.
+pub fn restart_bridge(bridge: &crate::bridge::BridgeClient) -> Result<Value> {
+    let instance = bridge.reaper_instance();
+    let mut result = launch_bridge(&instance)?;
+    let connected = wait_for_heartbeat(bridge, std::time::Duration::from_secs(60));
+    if let Some(object) = result.as_object_mut() {
+        object.insert("verified_recovery".into(), Value::Bool(connected));
+        object.insert("connected".into(), Value::Bool(connected));
+    }
+    Ok(result)
+}
+
+/// Polls the heartbeat until the bridge reports connected after a launch.
+fn wait_for_heartbeat(bridge: &crate::bridge::BridgeClient, limit: std::time::Duration) -> bool {
+    let start = std::time::Instant::now();
+    while start.elapsed() < limit {
+        if bridge.health()["connected"] == true {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    false
+}
+
 #[cfg(windows)]
-pub fn restart_bridge() -> Result<Value> {
+fn launch_bridge(instance: &crate::bridge::Instance) -> Result<Value> {
     const SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-$proc = Get-Process -Name reaper -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-if (-not $proc) { throw 'No REAPER process with a main window was found.' }
-$exe = $proc.MainModule.FileName
-$root = Join-Path $env:APPDATA 'REAPER\Scripts\reaper-mcp'
+$wanted = $env:REAPER_MCP_PID
+$action = $env:REAPER_MCP_ACTION
+$resource = $env:REAPER_MCP_RESOURCE
+$all = @(Get-Process -Name reaper -ErrorAction SilentlyContinue)
+if ($wanted) { $proc = $all | Where-Object { $_.Id -eq [int]$wanted } | Select-Object -First 1 }
+elseif ($all.Count -eq 1) { $proc = $all[0] }
+elseif ($all.Count -gt 1) { throw 'Several REAPER processes run and the heartbeat does not say which one serves this IPC directory (an older bridge): none was touched. Reload the bridge by hand in the right one.' }
+if ($proc -and $wanted -and $action) {
+  Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class ReaperMainWindow {
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static bool Run(uint pid, int command) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      uint owner; GetWindowThreadProcessId(h, out owner);
+      var cls = new StringBuilder(64); GetClassName(h, cls, 64);
+      if (owner == pid && cls.ToString() == "REAPERwnd") { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found != IntPtr.Zero && PostMessage(found, 0x111, (IntPtr)command, IntPtr.Zero);
+  }
+}
+'@
+  if (-not [ReaperMainWindow]::Run([uint32]$proc.Id, [int]$action)) { throw "REAPER (pid $($proc.Id)) has no main window to post the bridge action to." }
+  ConvertTo-Json -InputObject ([pscustomobject]@{launch_requested=$true;started_reaper=$false;method='action';existing_reaper_pid=$proc.Id;action=[int]$action}) -Compress
+  return
+}
+if ($proc) { $exe = $proc.MainModule.FileName } else { $exe = $env:REAPER_MCP_REAPER_EXE }
+if (-not $proc) {
+  if (-not $exe) { throw 'REAPER is not running; set REAPER_MCP_REAPER_EXE to the path of reaper.exe so it can be started.' }
+  if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "REAPER_MCP_REAPER_EXE does not exist: $exe" }
+  if ($all.Count -gt 0 -and -not $resource) { throw 'The REAPER behind this IPC directory is gone and its resource path is unknown; other REAPER processes are running, so none is started.' }
+}
+if (-not $resource) { $resource = Join-Path $env:APPDATA 'REAPER' }
+$root = Join-Path $resource 'Scripts\reaper-mcp'
 $loader = Join-Path $root 'reaper_mcp_bridge.lua'
 if (-not (Test-Path -LiteralPath $loader -PathType Leaf)) { throw "Installed bridge loader not found: $loader" }
 $wrapper = Join-Path $root 'reaper_mcp_codex_startup.lua'
@@ -225,18 +299,39 @@ if (Test-Path -LiteralPath $wrapper -PathType Leaf) {
 } else {
   [IO.File]::WriteAllText($wrapper,$expected,[Text.UTF8Encoding]::new($false))
 }
-$child = Start-Process -FilePath $exe -ArgumentList @('-nonewinst', ('"' + $wrapper + '"')) -WindowStyle Hidden -PassThru
-ConvertTo-Json -InputObject ([pscustomobject]@{launch_requested=$true;verified_recovery=$false;existing_reaper_pid=$proc.Id;executable=$exe;loader=$loader;wrapper=$wrapper;helper_pid=$child.Id;note='Launch requested only; verify bridge heartbeat separately.'}) -Compress
+# Here at most one REAPER runs (or none), so the command line cannot reach the wrong one.
+if ($proc) { $arguments = @('-nonewinst', ('"' + $wrapper + '"')); $style = 'Hidden' }
+else {
+  $arguments = @('-nosplash')
+  if ($all.Count -gt 0 -or $env:REAPER_MCP_RESOURCE) { $arguments += @('-newinst', '-cfgfile', ('"' + (Join-Path $resource 'reaper.ini') + '"')) }
+  $arguments += ('"' + $wrapper + '"')
+  $style = 'Normal'
+}
+$child = Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle $style -PassThru
+ConvertTo-Json -InputObject ([pscustomobject]@{launch_requested=$true;started_reaper=(-not $proc);method='command line';existing_reaper_pid=$(if ($proc) { $proc.Id } else { $null });executable=$exe;loader=$loader;wrapper=$wrapper;helper_pid=$child.Id}) -Compress
 "#;
-    let mut result = powershell(SCRIPT)?;
-    if let Some(object) = result.as_object_mut() {
-        object.insert("verified_recovery".into(), Value::Bool(false));
-    }
-    Ok(result)
+    let text = |value: Option<String>| value.unwrap_or_default();
+    powershell_with_env(
+        SCRIPT,
+        &[
+            (
+                "REAPER_MCP_PID",
+                &text(instance.pid.map(|pid| pid.to_string())),
+            ),
+            (
+                "REAPER_MCP_ACTION",
+                &text(instance.restart_action.map(|id| id.to_string())),
+            ),
+            (
+                "REAPER_MCP_RESOURCE",
+                instance.resource.as_deref().unwrap_or(""),
+            ),
+        ],
+    )
 }
 
 #[cfg(not(windows))]
-pub fn restart_bridge() -> Result<Value> {
+fn launch_bridge(_instance: &crate::bridge::Instance) -> Result<Value> {
     Err(anyhow!(
         "Launching the REAPER bridge is available only on Windows"
     ))
@@ -250,13 +345,15 @@ pub const BLOCKING_DIALOGS: [&str; 2] = ["Project Load Warning", "Project Settin
 /// Closes REAPER's blocking windows (OK on the load warning, Cancel on project settings) and returns
 /// the titles it closed. Used when `REAPER_MCP_CLOSE_DIALOGS` is on.
 #[cfg(windows)]
-pub fn close_blocking_dialogs() -> Vec<String> {
+pub fn close_blocking_dialogs(pid: Option<u32>) -> Vec<String> {
     let titles = BLOCKING_DIALOGS.join("|");
+    let pid = pid.map(|pid| pid.to_string()).unwrap_or_default();
     let Ok(result) = powershell_with_env(
         CLOSE_DIALOGS_SCRIPT,
         &[
             ("REAPER_MCP_TITLE_PREFIX", ""),
             ("REAPER_MCP_TITLES", &titles),
+            ("REAPER_MCP_PID", &pid),
         ],
     ) else {
         return Vec::new();
@@ -277,7 +374,7 @@ pub fn close_blocking_dialogs() -> Vec<String> {
 /// window message that answers these dialogs. The button positions are measured from the window's
 /// bottom right corner, as REAPER lays them out.
 #[cfg(target_os = "linux")]
-pub fn close_blocking_dialogs() -> Vec<String> {
+pub fn close_blocking_dialogs(_pid: Option<u32>) -> Vec<String> {
     use std::process::Command;
     let xdotool = |args: &[&str]| {
         Command::new("xdotool")
@@ -325,7 +422,7 @@ pub fn close_blocking_dialogs() -> Vec<String> {
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
-pub fn close_blocking_dialogs() -> Vec<String> {
+pub fn close_blocking_dialogs(_pid: Option<u32>) -> Vec<String> {
     Vec::new()
 }
 
@@ -342,7 +439,7 @@ mod tests {
             {"title": "REAPER", "class": "#32770", "owned": true, "static_children": [
                 {"class": "Static", "text": "File already exists. Overwrite?"},
                 {"class": "Button", "text": "&Yes"}, {"class": "Button", "text": "&No"}]}]}]});
-        let dialog = first_dialog(&inspection);
+        let dialog = first_dialog(&inspection, None);
         assert_eq!(dialog["title"], "REAPER");
         assert_eq!(dialog["text"], "File already exists. Overwrite?");
         assert_eq!(dialog["buttons"], json!(["Yes", "No"]));
@@ -350,10 +447,19 @@ mod tests {
     }
 
     #[test]
+    fn first_dialog_looks_only_at_the_given_process() {
+        let dialog = |pid: u32| json!({"pid": pid, "windows": [{"title": "REAPER", "class": "#32770", "owned": true, "static_children": []}]});
+        let inspection = json!({"processes": [dialog(1), dialog(2)]});
+        assert_eq!(first_dialog(&inspection, None)["process_id"], 1);
+        assert_eq!(first_dialog(&inspection, Some(2))["process_id"], 2);
+        assert!(first_dialog(&inspection, Some(3)).is_null());
+    }
+
+    #[test]
     fn first_dialog_is_null_without_an_owned_dialog() {
         let inspection = json!({"processes": [{"pid": 1, "windows": [
             {"title": "REAPER", "class": "REAPERwnd", "owned": false, "static_children": []}]}]});
-        assert!(first_dialog(&inspection).is_null());
-        assert!(first_dialog(&json!({"processes": []})).is_null());
+        assert!(first_dialog(&inspection, None).is_null());
+        assert!(first_dialog(&json!({"processes": []}), None).is_null());
     }
 }

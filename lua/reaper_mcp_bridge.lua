@@ -61,9 +61,39 @@ local function write_response(response)
   return os.rename(temporary, response_path)
 end
 
+-- The REAPER process id, so a server can find the process behind this IPC directory. Lua has no
+-- call for it: on Windows the parent of a child process is REAPER itself. Looked up once; "" when
+-- it fails (other systems, no PowerShell).
+local process_id
+local function find_process_id()
+  if process_id then return process_id end
+  process_id = ""
+  if separator == "\\" then
+    local command = 'powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_Process -Filter (\'ProcessId=\' + $PID)).ParentProcessId"'
+    local output = reaper.ExecProcess(command, 8000) or ""
+    process_id = output:match("^0%s+(%d+)") or ""
+  end
+  return process_id
+end
+
+-- The command id of this script as an action. A server posts it to this REAPER's main window to
+-- start the bridge again when it has stopped, without a command line that REAPER may hand to any
+-- other running instance. Registering the script adds it to the action list. "" when it fails.
+local restart_action
+local function find_restart_action()
+  if restart_action then return restart_action end
+  restart_action = ""
+  local ok, id = pcall(reaper.AddRemoveReaScript, true, 0, script_path, true)
+  if ok and type(id) == "number" and id > 0 then restart_action = string.format("%d", id) end
+  return restart_action
+end
+
+-- Line 1 is the time (older servers read only that), then the process id, the resource path and
+-- the restart action.
 local function write_heartbeat()
   local temporary = heartbeat_path .. ".tmp"
-  if write_text(temporary, tostring(os.time())) then
+  local text = os.time() .. "\n" .. find_process_id() .. "\n" .. reaper.GetResourcePath() .. "\n" .. find_restart_action()
+  if write_text(temporary, text) then
     os.remove(heartbeat_path)
     os.rename(temporary, heartbeat_path)
   end
