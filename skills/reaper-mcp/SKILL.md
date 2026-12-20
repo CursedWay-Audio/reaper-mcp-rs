@@ -21,6 +21,7 @@ Always call `health()` first; `tools` in its reply names the active profile (`RE
 ## Render the master and check it
 1. `get_render_settings()`, then `render_project()` to a new file name (never overwrite).
 2. `analyze_audio()` on the file for peak, loudness and clipping; `compare_audio()` against a reference.
+3. Compare integrated loudness and true peak with the targets in the resource `reaper-mcp://loudness-targets` (the same data as `loudness-targets.json` next to this skill): the platform the user names, or the genre range as a starting point. A master louder than a platform's level is turned down there, so do not push past it; keep true peak at or below the listed maximum.
 
 ## Build a project from stems
 1. `new_project_tab()` (or `get_project_info()` for the open one), `create_track()` per stem.

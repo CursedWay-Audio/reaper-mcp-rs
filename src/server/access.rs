@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use anyhow::anyhow;
 use rmcp::{
-    handler::server::tool::ToolCallContext,
+    handler::server::{router::tool::ToolRouter, tool::ToolCallContext},
     model::{CallToolRequestParams, CallToolResponse},
     service::RequestContext,
     RoleServer,
@@ -14,6 +14,27 @@ use super::{tool_result, ReaperMcp};
 use crate::{bridge::BridgeClient, policy::Policy};
 
 impl ReaperMcp {
+    /// Every tool: the core set below and the areas kept in their own modules.
+    pub(crate) fn tool_router() -> ToolRouter<Self> {
+        Self::core_router()
+            + Self::transport_router()
+            + Self::takes_router()
+            + Self::markers_router()
+            + Self::midi_router()
+            + Self::automation_router()
+            + Self::groups_router()
+            + Self::outputs_router()
+            + Self::regions_router()
+            + Self::containers_router()
+            + Self::analysis_router()
+            + Self::notes_router()
+            + Self::actions_router()
+            + Self::batch_router()
+            + Self::render_router()
+            + Self::diagnostics_router()
+            + Self::project_file_router()
+    }
+
     /// A server with the given access rules.
     pub fn with_policy(bridge: BridgeClient, policy: Policy) -> Self {
         let mut router = Self::tool_router();

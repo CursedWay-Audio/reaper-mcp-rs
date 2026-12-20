@@ -27,6 +27,7 @@ mod outputs;
 mod project_file;
 mod regions;
 mod render;
+mod resources;
 mod support;
 mod takes;
 mod transport;
@@ -57,27 +58,6 @@ impl ReaperMcp {
     pub fn new(bridge: BridgeClient) -> Self {
         Self::with_policy(bridge, Policy::from_env())
     }
-
-    /// Every tool: the core set below and the areas kept in their own modules.
-    pub(crate) fn tool_router() -> ToolRouter<Self> {
-        Self::core_router()
-            + Self::transport_router()
-            + Self::takes_router()
-            + Self::markers_router()
-            + Self::midi_router()
-            + Self::automation_router()
-            + Self::groups_router()
-            + Self::outputs_router()
-            + Self::regions_router()
-            + Self::containers_router()
-            + Self::analysis_router()
-            + Self::notes_router()
-            + Self::actions_router()
-            + Self::batch_router()
-            + Self::render_router()
-            + Self::diagnostics_router()
-            + Self::project_file_router()
-    }
 }
 
 #[tool_handler(router = self.router)]
@@ -90,10 +70,27 @@ impl ServerHandler for ReaperMcp {
         self.checked_call(request, context).await
     }
 
+    async fn list_resources(
+        &self,
+        _request: Option<rmcp::model::PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::ListResourcesResult, rmcp::ErrorData> {
+        Ok(resources::list())
+    }
+
+    async fn read_resource(
+        &self,
+        request: rmcp::model::ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::ReadResourceResponse, rmcp::ErrorData> {
+        resources::read(&request.uri).map(Into::into)
+    }
+
     fn get_info(&self) -> rmcp::model::ServerConfig {
         rmcp::model::ServerConfig::new(
             rmcp::model::ServerCapabilities::builder()
                 .enable_tools()
+                .enable_resources()
                 .build(),
         )
         .with_server_info(rmcp::model::Implementation::from_build_env())
