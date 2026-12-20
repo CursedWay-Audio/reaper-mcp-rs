@@ -36,6 +36,22 @@ impl Run<'_> {
         result.ok()
     }
 
+    /// True while the throwaway tab is still the active one; otherwise records it and stops the run,
+    /// so nothing is changed in a tab the user switched to.
+    fn still_ours(&mut self, tab: u64, tabs_before: usize) -> Result<bool> {
+        let (tabs, active) = self.tabs()?;
+        let ours = tabs == tabs_before + 1 && active == Some(tab);
+        if !ours {
+            self.record(
+                "the throwaway tab is still the active one",
+                &Err(anyhow!(
+                    "the active tab changed; stopped without changing more"
+                )),
+            );
+        }
+        Ok(ours)
+    }
+
     fn tabs(&self) -> Result<(usize, Option<u64>)> {
         let tabs = self
             .bridge
@@ -62,10 +78,8 @@ pub fn run(bridge: &BridgeClient) -> Result<Value> {
     fs::create_dir_all(work.join("out"))?;
     let outcome = exercise(&mut run, &work, tabs_before, active_before);
     let cleaned = fs::remove_dir_all(&work);
-    run.record(
-        "temporary files removed",
-        &outcome.and(cleaned.map_err(Into::into)),
-    );
+    run.record("the run finished", &outcome);
+    run.record("temporary files removed", &cleaned.map_err(Into::into));
     let passed = run.checks.iter().all(|check| check["ok"] == true);
     Ok(json!({"passed": passed, "checks": run.checks}))
 }
@@ -96,18 +110,27 @@ fn exercise(
         );
         return Ok(());
     };
+    if !run.still_ours(tab, tabs_before)? {
+        return Ok(());
+    }
     run.step(
         "create_track",
         "create_track",
         json!({"name": "self-test"}),
         REQUEST_TIMEOUT,
     );
+    if !run.still_ours(tab, tabs_before)? {
+        return Ok(());
+    }
     run.step(
         "add_fx",
         "add_fx",
         json!({"track": 0, "name": "ReaEQ"}),
         REQUEST_TIMEOUT,
     );
+    if !run.still_ours(tab, tabs_before)? {
+        return Ok(());
+    }
     let inserted = run.step(
         "insert_media",
         "insert_media",
@@ -115,6 +138,9 @@ fn exercise(
         LONG_TIMEOUT,
     );
     if inserted.is_some() {
+        if !run.still_ours(tab, tabs_before)? {
+            return Ok(());
+        }
         run.step(
             "render_project",
             "render_project",
@@ -133,6 +159,9 @@ fn exercise(
         );
     }
     // The tab has unsaved edits and close_project_tab refuses those: open an empty project in it first.
+    if !run.still_ours(tab, tabs_before)? {
+        return Ok(());
+    }
     run.step(
         "discard the throwaway project",
         "open_project",

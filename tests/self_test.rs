@@ -54,13 +54,15 @@ impl Scripted {
                 let _ = fs::remove_file(thread_dir.join("request.json"));
                 let command = request["command"].as_str().unwrap().to_string();
                 thread_commands.lock().unwrap().push(command.clone());
-                let mut ok = command != fail;
+                let ok = command != fail;
                 let mut result = json!({});
                 match command.as_str() {
                     "new_project_tab" => {
                         tabs.push(json!({"index": tabs.len()}));
                         active = tabs.len() - 1;
                     }
+                    // The user clicks another tab while the test runs.
+                    "create_track" if fail == "switch_tab" => active = 0,
                     "close_project_tab" => {
                         tabs.pop();
                         active = 0;
@@ -81,7 +83,6 @@ impl Scripted {
                 }
                 if !ok {
                     result = json!(null);
-                    ok = false;
                 }
                 let response = json!({"id": request["id"], "ok": ok, "result": result, "error": "scripted failure"});
                 fs::write(thread_dir.join("response.json"), response.to_string()).unwrap();
@@ -136,6 +137,19 @@ fn a_failing_step_is_reported_and_the_tab_is_still_closed() {
         .lock()
         .unwrap()
         .contains(&"close_project_tab".to_string()));
+}
+
+#[test]
+fn a_tab_switch_stops_the_run_before_anything_is_discarded() {
+    let bridge = Scripted::start("switch_tab");
+    let report = self_test::run(&bridge.client()).unwrap();
+    assert_eq!(report["passed"], false, "{report}");
+    let commands = bridge.commands.lock().unwrap().clone();
+    assert!(
+        !commands.contains(&"open_project".to_string()),
+        "{commands:?}"
+    );
+    assert!(!commands.contains(&"add_fx".to_string()), "{commands:?}");
 }
 
 #[test]
