@@ -83,7 +83,7 @@ The bridge tests use a fake ReaScript API. To check the tools against a real REA
 ```sh
 mkdir -p ~/opt/reaper-test && tar -xJf reaper*_linux_x86_64.tar.xz -C ~/opt/reaper-test
 touch ~/opt/reaper-test/reaper_linux_x86_64/REAPER/reaper.ini   # portable: leaves ~/.config/REAPER alone
-scripts/e2e-reaper.sh [--samples] ~/opt/reaper-test/reaper_linux_x86_64/REAPER
+scripts/e2e-reaper.sh [--samples] [--stems ~/multitracks/some-song] ~/opt/reaper-test/reaper_linux_x86_64/REAPER
 ```
 
 The script builds the server, installs the bridge from the checkout into that REAPER, starts it with
@@ -96,6 +96,15 @@ an empty project on its own virtual X display (Xvnc or Xvfb) and runs the scenar
   ReaSynth part, song sections as regions. It then checks the structure, normalizes, renders the
   mix, group stems, variants and sections, compares the mix with a reference, exports and applies
   mix templates and FX chains, and saves and reopens the project.
+- With `--stems <folder>`, `scripts/e2e/stems_scenario.py` builds a project from a real multitrack: it
+  searches the folder for `.wav` files, groups them into folders by file name (kick, snare, oh ... to
+  DRUMS; bass; gtr; keys or piano; vox or bv; the rest to OTHER), inserts each stem in place with a
+  ReaEQ, pans `_L`/`_R` stems, saves and reopens the project, and then checks what the realistic
+  project scenario checks: structure, normalization, mix render and loudness, group stems, and the
+  reopened project. Nothing from the folder is copied or stored in this repository. The Cambridge
+  Music Technology multitrack library (<https://www.cambridge-mt.com/ms/mtk/>) is a good source; it
+  has to be downloaded by hand (the site blocks scripts). Without a real recording, any folder of
+  WAV files named like that works, for example one generated with a small script.
 - `scripts/e2e/tools_scenario.py` covers the tools the others do not reach: FX parameters, choices,
   presets, pins and envelopes, sends, a multi-output instrument (ReaSynDr), item and track moves, media
   offline, project settings, actions and reloading the bridge.
@@ -127,7 +136,7 @@ mode. Run it before a release and after changing a handler; extend a scenario wh
 ```powershell
 Copy-Item 'C:\Program Files\REAPER (x64)' C:\opt\reaper-test -Recurse
 New-Item C:\opt\reaper-test\reaper.ini -ItemType File     # portable: leaves %APPDATA%\REAPER alone
-scripts\e2e-reaper.ps1 [-Samples] [-KeepWork] -ReaperDir C:\opt\reaper-test
+scripts\e2e-reaper.ps1 [-Samples] [-Stems C:\multitracks\some-song] [-KeepWork] -ReaperDir C:\opt\reaper-test
 ```
 
 The script does the same on Windows: it builds the server, installs the bridge into the copy

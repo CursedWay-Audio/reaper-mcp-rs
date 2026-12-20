@@ -66,7 +66,7 @@ for name, path, title in CASES:
     print(f"-- {name} without the flag")
     success, text = without.call("open_project", {"path": path, "discard_unsaved": True})
     check(f"{name}: open_project times out and names REAPER_MCP_CLOSE_DIALOGS=1",
-          not success and "REAPER_MCP_CLOSE_DIALOGS=1" in text, text[:200])
+          not success and "REAPER_MCP_CLOSE_DIALOGS=1" in text, str(text)[:200])
     windows = without.ok("inspect_reaper_windows") or {}
     check(f"{name}: the {title} window is still open", title in str(windows), windows)
     # Close it the way a user would so the bridge answers again.

@@ -3,10 +3,13 @@
 # this checkout into a portable REAPER, starts REAPER with an empty project on its own virtual X
 # display, runs scripts/e2e/scenario.py over MCP, and stops REAPER again.
 #
-#   scripts/e2e-reaper.sh [--samples] <REAPER directory>
+#   scripts/e2e-reaper.sh [--samples] [--stems <folder of WAV stems>] <REAPER directory>
 #
 # --samples also runs the old sample projects Cockos publishes (downloaded once into
 # ${XDG_CACHE_HOME:-~/.cache}/reaper-mcp-e2e/samples; they are not part of this repository).
+#
+# --stems builds a project from a multitrack (a folder of WAV stems, searched recursively) with
+# scripts/e2e/stems_scenario.py and checks it; the files are used in place, nothing is copied.
 #
 # The directory is the one with the `reaper` binary, from the official Linux tarball, and must hold
 # a reaper.ini (a portable install), so the run never touches ~/.config/REAPER. Use a copy kept for
@@ -15,11 +18,15 @@
 set -euo pipefail
 
 samples=false
-if [[ "${1:-}" == "--samples" ]]; then
-  samples=true
-  shift
-fi
-reaper_dir="${1:?usage: scripts/e2e-reaper.sh [--samples] <REAPER directory>}"
+stems=""
+while [[ "${1:-}" == --* ]]; do
+  case "$1" in
+    --samples) samples=true; shift ;;
+    --stems) stems="$(cd "${2:?--stems needs a folder}" && pwd)"; shift 2 ;;
+    *) echo "unknown option $1" >&2; exit 1 ;;
+  esac
+done
+reaper_dir="${1:?usage: scripts/e2e-reaper.sh [--samples] [--stems <folder>] <REAPER directory>}"
 reaper_dir="$(cd "$reaper_dir" && pwd)"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ -x "$reaper_dir/reaper" ]] || { echo "no reaper binary in $reaper_dir" >&2; exit 1; }
@@ -80,6 +87,11 @@ python3 -I "$repo_root/scripts/e2e/scenario.py" "$server" "$work/ipc" "$work/out
 echo "== realistic project scenario"
 mkdir -p "$work/project"
 python3 -I "$repo_root/scripts/e2e/project_scenario.py" "$server" "$work/ipc" "$work/project" || status=1
+if [[ -n "$stems" ]]; then
+  echo "== project built from stems"
+  mkdir -p "$work/stems"
+  python3 -I "$repo_root/scripts/e2e/stems_scenario.py" "$server" "$work/ipc" "$work/stems" "$stems" || status=1
+fi
 echo "== remaining tools scenario"
 mkdir -p "$work/tools"
 python3 -I "$repo_root/scripts/e2e/tools_scenario.py" "$server" "$work/ipc" "$work/tools" || status=1

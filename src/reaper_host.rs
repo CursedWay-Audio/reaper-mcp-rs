@@ -179,9 +179,10 @@ ConvertTo-Json -InputObject ([pscustomobject]@{target_title_prefix=$prefix;targe
 "#;
 
 /// Post WM_CLOSE only to owned REAPER dialogs whose title starts exactly with
-/// `title_prefix`. The result records posted messages, not closure.
+/// `title_prefix`, in the REAPER process `pid` when given (the one behind the IPC directory; with
+/// none every REAPER process is searched). The result records posted messages, not closure.
 #[cfg(windows)]
-pub fn close_reaper_fx_windows(title_prefix: &str) -> Result<Value> {
+pub fn close_reaper_fx_windows(title_prefix: &str, pid: Option<u32>) -> Result<Value> {
     if title_prefix.trim().is_empty() {
         return Err(anyhow!("title_prefix must not be empty"));
     }
@@ -190,7 +191,10 @@ pub fn close_reaper_fx_windows(title_prefix: &str) -> Result<Value> {
         &[
             ("REAPER_MCP_TITLE_PREFIX", title_prefix),
             ("REAPER_MCP_TITLES", ""),
-            ("REAPER_MCP_PID", ""),
+            (
+                "REAPER_MCP_PID",
+                &pid.map(|pid| pid.to_string()).unwrap_or_default(),
+            ),
         ],
     )
 }
@@ -203,7 +207,7 @@ pub fn inspect_reaper_windows() -> Result<Value> {
 }
 
 #[cfg(not(windows))]
-pub fn close_reaper_fx_windows(_title_prefix: &str) -> Result<Value> {
+pub fn close_reaper_fx_windows(_title_prefix: &str, _pid: Option<u32>) -> Result<Value> {
     Err(anyhow!(
         "REAPER window control is available only on Windows"
     ))

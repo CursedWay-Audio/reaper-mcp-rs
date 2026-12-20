@@ -5,10 +5,14 @@ Usage: python3 -I samples_scenario.py <reaper-mcp-rs binary> <IPC directory> <wo
 
 Downloads the projects into the cache directory on first use; they are copyrighted by their authors,
 so they are never stored in this repository. Each project is opened, read with every read-only tool,
-checked against what its .rpp file says, rendered and analysed.
+checked against what its .rpp file says, rendered and analysed. Only the downloaded .zip stays in the
+cache: the project is unpacked into the work directory for every run, because REAPER saves a project
+after a render (the tab is made clean again) and a saved copy no longer has the old tokens that make
+REAPER show its "Project Load Warning" (#148).
 """
 import os
 import re
+import shutil
 import sys
 import urllib.request
 import zipfile
@@ -26,15 +30,16 @@ server, ipc, work, cache = sys.argv[1:5]
 
 
 def fetch(name):
-    """The first .rpp of a sample project, downloading and unpacking it into the cache if needed."""
-    folder = os.path.join(cache, "x", name)
-    if not os.path.isdir(folder):
-        os.makedirs(cache, exist_ok=True)
-        archive = os.path.join(cache, name + ".zip")
-        if not os.path.exists(archive):
-            urllib.request.urlretrieve(URL.format(name), archive)
-        with zipfile.ZipFile(archive) as z:
-            z.extractall(folder)
+    """The first .rpp of a sample project: a fresh unpacked copy in the work directory (the .zip is
+    downloaded into the cache if needed)."""
+    folder = os.path.join(work, "x", name)
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(cache, exist_ok=True)
+    archive = os.path.join(cache, name + ".zip")
+    if not os.path.exists(archive):
+        urllib.request.urlretrieve(URL.format(name), archive)
+    with zipfile.ZipFile(archive) as z:
+        z.extractall(folder)
     projects = sorted(os.path.join(root, f) for root, _, files in os.walk(folder) for f in files
                       if f.lower().endswith(".rpp"))
     return projects[0]
