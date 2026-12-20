@@ -279,3 +279,59 @@ fn cut_item_rejects_cuts_out_of_order_or_outside_the_item() {
         assert!(error.contains("cuts must be"), "{error}");
     }
 }
+
+#[test]
+fn cut_item_tolerates_rounding_at_the_item_ends_and_snaps_to_them() {
+    let reaper = reaper!();
+    gapped_item(&reaper);
+    // The item runs 1.0..3.5; a flush cut off the decoded length can overshoot by a hair.
+    let cuts = json!([{"start_seconds": 2.0, "end_seconds": 3.5 + 1e-5, "fade_out_seconds": 0.0}]);
+    reaper.ok("cut_item", json!({"track": 0, "item": 0, "cuts": cuts}));
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = items.as_array().unwrap();
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert!((number(&items[0]["length"]) - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn cut_item_tolerates_a_start_a_hair_before_the_item() {
+    let reaper = reaper!();
+    gapped_item(&reaper);
+    let cuts = json!([{"start_seconds": 1.0 - 1e-5, "end_seconds": 2.0}]);
+    reaper.ok("cut_item", json!({"track": 0, "item": 0, "cuts": cuts}));
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = items.as_array().unwrap();
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert!((number(&items[0]["position"]) - 2.0).abs() < 1e-6);
+}
+
+#[test]
+fn read_audio_of_an_item_reports_the_items_position_and_length() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    let file = reaper.dir.join("bounds.f32");
+    let read = reaper.ok(
+        "read_audio",
+        json!({"track": 0, "item": 0, "file": file.to_str().unwrap(), "sample_rate": 8000, "end_seconds": 1.0}),
+    );
+    assert!((number(&read["item_position"]) - 1.0).abs() < 1e-9);
+    assert!((number(&read["item_length"]) - 2.5).abs() < 1e-9);
+}
+
+#[test]
+fn strip_silence_refuses_when_the_read_covers_less_than_the_item() {
+    let reaper = reaper!();
+    gapped_item(&reaper);
+    let error = reaper_audio::strip_silence(
+        &reaper.client,
+        json!({"track": 0, "item": 0, "end_seconds": 2.0}),
+        (-50.0, 0.25, 0.0),
+        0.01,
+        false,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("does not cover the whole item"), "{error}");
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert_eq!(items.as_array().unwrap().len(), 1);
+}

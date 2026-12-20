@@ -1,7 +1,7 @@
 //! Analysis of an item or a track without rendering: the bridge reads the audio through REAPER's
 //! audio accessors into a file of 32-bit floats in the IPC directory, the server analyses it.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -135,6 +135,31 @@ pub fn find_silence(
     Ok(read)
 }
 
+/// How far the decoded audio may fall short of the item (rounding to a frame) before a read
+/// counts as partial.
+const READ_TOLERANCE: f64 = 1e-3;
+
+/// The item's real `(start, end)` in project seconds, from what the bridge reported, if the read
+/// audio `start..audio_end` covers all of it. A read cut short (the 30 minute cap, or a range)
+/// is refused: cutting from it could delete sound that was never analysed.
+fn item_bounds(read: &Value, start: f64, audio_end: f64) -> Result<(f64, f64)> {
+    let number = |key: &str| {
+        read.get(key)
+            .and_then(Value::as_f64)
+            .ok_or_else(|| anyhow!("the bridge did not report {key}"))
+    };
+    let (position, length) = (number("item_position")?, number("item_length")?);
+    let end = position + length;
+    if start > position + READ_TOLERANCE || audio_end < end - READ_TOLERANCE {
+        bail!(
+            "the audio read ({start:.3}..{audio_end:.3} s) does not cover the whole item \
+             ({position:.3}..{end:.3} s), so it cannot be stripped safely: pass no \
+             start_seconds/end_seconds, and note a single read is capped at 30 minutes"
+        );
+    }
+    Ok((position, end))
+}
+
 /// Plans the removal of the silent stretches of an item (see [`silence::plan_cuts`]) and, unless
 /// `dry_run`, splits the item at them and deletes them through the bridge. The result lists the
 /// cuts in project seconds, what they remove and whether they were applied.
@@ -146,7 +171,11 @@ pub fn strip_silence(
     dry_run: bool,
 ) -> Result<Value> {
     let (audio, mut result, start) = read(bridge, args.clone())?;
-    let end = start + audio.frames() as f64 / f64::from(audio.rate);
+    let (start, end) = item_bounds(
+        &result,
+        start,
+        start + audio.frames() as f64 / f64::from(audio.rate),
+    )?;
     let spans: Vec<_> = silence::find_silence(&audio, find.0, find.1, find.2)
         .into_iter()
         .map(|s| silence::Span {
@@ -185,6 +214,19 @@ mod tests {
         let audio = from_f32le(&bytes(&[0.1, -0.1, 0.2, -0.2, 0.3]), 8000, 2);
         assert_eq!(audio.channels, vec![vec![0.1, 0.2], vec![-0.1, -0.2]]);
         assert!(!audio.integer);
+    }
+
+    #[test]
+    fn item_bounds_come_from_the_item_and_refuse_a_partial_read() {
+        let read = json!({"item_position": 1.0, "item_length": 2.5});
+        // Decoded audio rounded up past the item end: the item's own bounds win.
+        assert_eq!(item_bounds(&read, 1.0, 3.5000004).unwrap(), (1.0, 3.5));
+        assert_eq!(item_bounds(&read, 1.0, 3.5).unwrap(), (1.0, 3.5));
+        // Read capped or ranged short of the item end or start.
+        assert!(item_bounds(&read, 1.0, 3.0).is_err());
+        assert!(item_bounds(&read, 1.5, 3.5).is_err());
+        // The bridge reported no item: not an item read.
+        assert!(item_bounds(&json!({}), 0.0, 1.0).is_err());
     }
 
     #[test]

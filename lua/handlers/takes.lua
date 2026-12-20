@@ -58,18 +58,21 @@ end
 -- Cuts ranges out of one item: splits at both ends of every range, deletes what lies between and
 -- sets the fades of the pieces next to it (#154). args: track, item, cuts = list of
 -- { start_seconds, end_seconds, fade_out_seconds, fade_in_seconds } in project time, in order and
--- inside the item. Cuts are made from the last to the first, so the item stays valid.
+-- inside the item (a hair outside is snapped to the item's ends). Cuts are made from the last to the first, so the item stays valid.
 handlers.cut_item = function(args)
   local item, track = resolve_item(args), resolve_track(args.track)
   if type(args.cuts) ~= "table" or #args.cuts == 0 then error("cuts must be a non-empty list", 0) end
   local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
   local stop = position + reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
   local previous = position
+  local EPS = 1e-4
   for _, cut in ipairs(args.cuts) do
     if type(cut) ~= "table" or type(cut.start_seconds) ~= "number" or type(cut.end_seconds) ~= "number" then
       error("every cut needs start_seconds and end_seconds", 0)
     end
-    if cut.start_seconds < previous or cut.end_seconds <= cut.start_seconds or cut.end_seconds > stop then
+    if math.abs(cut.start_seconds - position) < EPS then cut.start_seconds = position end
+    if math.abs(cut.end_seconds - stop) < EPS then cut.end_seconds = stop end
+    if cut.start_seconds < previous - EPS or cut.end_seconds <= cut.start_seconds or cut.end_seconds > stop then
       error("cuts must be in order, inside the item and not overlap", 0)
     end
     for _, key in ipairs({ "fade_out_seconds", "fade_in_seconds" }) do
@@ -83,9 +86,9 @@ handlers.cut_item = function(args)
     local removed = 0
     for i = #args.cuts, 1, -1 do
       local cut = args.cuts[i]
-      local right = cut.end_seconds < stop and reaper.SplitMediaItem(item, cut.end_seconds) or nil
+      local right = cut.end_seconds < stop - EPS and reaper.SplitMediaItem(item, cut.end_seconds) or nil
       local middle = item
-      if cut.start_seconds > position then middle = reaper.SplitMediaItem(item, cut.start_seconds) end
+      if cut.start_seconds > position + EPS then middle = reaper.SplitMediaItem(item, cut.start_seconds) end
       if not middle then error("REAPER could not split the item", 0) end
       if not reaper.DeleteTrackMediaItem(track, middle) then
         error("REAPER could not delete the cut piece", 0)
