@@ -114,6 +114,16 @@ deleted = ok("delete_midi_notes", {"track": 0, "item": 0, "pitch": 90}) or {}
 check("extra note deleted", deleted.get("deleted") == 1 and deleted.get("note_count") == 8, deleted)
 deleted = ok("delete_midi_events", {"track": 0, "item": 0, "all": True}) or {}
 check("all events deleted", deleted.get("deleted") == 5, deleted)
+# Transpose all notes, then snap an added chromatic note to C major.
+done = ok("transpose_midi", {"track": 0, "item": 0, "semitones": 2}) or {}
+transposed = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
+check("transpose_midi shifts eight notes", done.get("transposed") == 8 and transposed[0].get("pitch") == 50, done)
+ok("transpose_midi", {"track": 0, "item": 0, "semitones": -2})
+ok("add_midi_notes", {"track": 0, "item": 0, "notes": [{"start_seconds": 3.8, "end_seconds": 4, "pitch": 61}]})
+done = ok("snap_midi_to_scale", {"track": 0, "item": 0, "root": 0, "scale": "major"}) or {}
+snapped = (ok("list_midi_notes", {"track": 0, "item": 0, "pitch": 60}) or {}).get("notes", [])
+check("snap_midi_to_scale puts C-sharp on lower C", done.get("snapped") == 9 and bool(snapped), done)
+ok("delete_midi_notes", {"track": 0, "item": 0, "pitch": 60, "start_seconds": 3.8})
 # Humanize (#56): within the ranges, the same seed gives the same notes, and undo restores them.
 straight = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
 HUMANIZE = {"track": 0, "item": 0, "timing_ms": 15, "length_percent": 10, "velocity": 12, "seed": 5}

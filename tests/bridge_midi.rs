@@ -391,3 +391,67 @@ fn humanize_midi_keeps_values_valid_and_checks_its_arguments() {
     );
     assert!(error.contains("length_percent"), "{error}");
 }
+
+#[test]
+fn transpose_midi_shifts_every_pitch_and_rejects_out_of_range_results() {
+    let reaper = reaper!();
+    with_notes(&reaper);
+    let result = reaper.ok(
+        "transpose_midi",
+        json!({"track": 0, "item": 0, "semitones": 2}),
+    );
+    assert_eq!(result["transposed"], 4);
+    let pitches: Vec<_> = list_notes(&reaper)
+        .iter()
+        .map(|n| n["pitch"].clone())
+        .collect();
+    assert_eq!(pitches, [json!(62), json!(64), json!(66), json!(62)]);
+
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 0.0, "end_seconds": 1.0}),
+    );
+    reaper.ok(
+        "add_midi_notes",
+        json!({"track": 0, "item": 0, "notes": [
+            {"start_seconds": 0.0, "end_seconds": 0.5, "pitch": 127}
+        ]}),
+    );
+    let error = reaper.call_err(
+        "transpose_midi",
+        json!({"track": 0, "item": 0, "semitones": 1}),
+    );
+    assert!(error.contains("pitch would be outside 0-127"), "{error}");
+    assert_eq!(list_notes(&reaper)[0]["pitch"], 127);
+}
+
+#[test]
+fn snap_midi_to_scale_uses_nearest_pitch_and_lower_pitch_on_ties() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 0.0, "end_seconds": 4.0}),
+    );
+    reaper.ok(
+        "add_midi_notes",
+        json!({"track": 0, "item": 0, "notes": [
+            {"start_seconds": 0.0, "end_seconds": 0.4, "pitch": 61},
+            {"start_seconds": 0.5, "end_seconds": 0.9, "pitch": 63},
+            {"start_seconds": 1.0, "end_seconds": 1.4, "pitch": 65},
+            {"start_seconds": 1.5, "end_seconds": 1.9, "pitch": 66}
+        ]}),
+    );
+    let result = reaper.ok(
+        "snap_midi_to_scale",
+        json!({"track": 0, "item": 0, "root": 0, "scale": "major"}),
+    );
+    assert_eq!(result["snapped"], 4);
+    let pitches: Vec<_> = list_notes(&reaper)
+        .iter()
+        .map(|n| n["pitch"].clone())
+        .collect();
+    assert_eq!(pitches, [json!(60), json!(62), json!(65), json!(65)]);
+}

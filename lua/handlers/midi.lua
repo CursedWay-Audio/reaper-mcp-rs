@@ -351,3 +351,60 @@ handlers.humanize_midi = function(args)
       velocity = velocity }
   end)
 end
+
+handlers.transpose_midi = function(args)
+  local take = midi_take(args)
+  local semitones = require_int(args.semitones, "semitones", -127)
+  if semitones > 127 then error("semitones must be from -127 to 127", 0) end
+  local count, pitches = note_count(take), {}
+  for i = 0, count - 1 do
+    local _, _, _, _, _, _, pitch = reaper.MIDI_GetNote(take, i)
+    local shifted = pitch + semitones
+    if shifted < 0 or shifted > 127 then error("transposed pitch would be outside 0-127", 0) end
+    pitches[i] = shifted
+  end
+  return undo("transpose MIDI", function()
+    for i = 0, count - 1 do reaper.MIDI_SetNote(take, i, nil, nil, nil, nil, nil, pitches[i], nil, true) end
+    reaper.MIDI_Sort(take)
+    return { transposed = count, semitones = semitones }
+  end)
+end
+
+local SCALE_STEPS = {
+  major = { 0, 2, 4, 5, 7, 9, 11 },
+  minor = { 0, 2, 3, 5, 7, 8, 10 },
+}
+
+-- Pure pitch mapping: nearest MIDI pitch with a scale pitch class; ties choose lower pitch.
+local function scale_pitch(pitch, root, steps)
+  local best, distance
+  for candidate = 0, 127 do
+    local step = (candidate - root) % 12
+    local in_scale = false
+    for _, allowed in ipairs(steps) do
+      if step == allowed then in_scale = true; break end
+    end
+    local delta = math.abs(candidate - pitch)
+    if in_scale and (distance == nil or delta < distance or (delta == distance and candidate < best)) then
+      best, distance = candidate, delta
+    end
+  end
+  return best
+end
+
+handlers.snap_midi_to_scale = function(args)
+  local take = midi_take(args)
+  local root = byte_range(args.root, "root", 0, 11, "")
+  local steps = SCALE_STEPS[args.scale]
+  if not steps then error("scale must be major or minor", 0) end
+  local count, pitches = note_count(take), {}
+  for i = 0, count - 1 do
+    local _, _, _, _, _, _, pitch = reaper.MIDI_GetNote(take, i)
+    pitches[i] = scale_pitch(pitch, root, steps)
+  end
+  return undo("snap MIDI to scale", function()
+    for i = 0, count - 1 do reaper.MIDI_SetNote(take, i, nil, nil, nil, nil, nil, pitches[i], nil, true) end
+    reaper.MIDI_Sort(take)
+    return { snapped = count, root = root, scale = args.scale }
+  end)
+end

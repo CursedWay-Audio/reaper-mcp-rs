@@ -213,6 +213,10 @@ no note moves before the item start. The random numbers come from `seed`: the sa
 notes gives the same result, and the result reports the seed used. `pitch` and a range of note
 starts (`start_seconds`, `end_seconds`) limit which notes change.
 
+`transpose_midi` adds `semitones` to every note and rejects the whole edit if any pitch would leave
+0-127. `snap_midi_to_scale` moves every note to the nearest pitch in `major` or natural `minor`,
+with `root` set to a pitch class from 0 (C) to 11 (B). Equal-distance choices use the lower pitch.
+
 `copy_items` copies items (MIDI and audio) from a track of one open project tab to a track of another,
 by tab index (`list_projects`), without switching tabs: position, length, takes, notes, CC, fades and
 time base are kept. Notes are stored in quarter notes, so when the tempos differ the copy sounds at other

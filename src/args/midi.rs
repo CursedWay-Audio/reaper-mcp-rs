@@ -214,3 +214,32 @@ pub(crate) struct HumanizeMidiArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) end_seconds: Option<f64>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct TransposeMidiArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// Semitones to add to every note, from -127 to 127.
+    pub(crate) semitones: i32,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum MidiScale {
+    Major,
+    Minor,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SnapMidiToScaleArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// Scale tonic as a MIDI pitch class, 0 = C through 11 = B.
+    pub(crate) root: i32,
+    /// The major or natural minor scale.
+    pub(crate) scale: MidiScale,
+}

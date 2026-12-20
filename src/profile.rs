@@ -112,6 +112,8 @@ const MIDI_TOOLS: &[&str] = &[
     "list_plugins",
     "move_items",
     "quantize_midi",
+    "snap_midi_to_scale",
+    "transpose_midi",
     "rename_track",
     "set_edit_cursor",
     "set_fx_param",
