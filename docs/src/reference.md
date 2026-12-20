@@ -128,7 +128,7 @@ Close the project tab with the given index (see list_projects). The index is req
 
 ## `close_reaper_fx_windows`
 
-Post WM_CLOSE only to visible, owned REAPER #32770 dialogs whose title starts exactly with title_prefix (for example 'VST3: MyPlugin (Vendor) - Track '). Reports messages posted, not verified closure; never targets REAPER's main window or other dialogs. Windows only.
+Post WM_CLOSE only to visible, owned #32770 dialogs of the REAPER behind this server's IPC directory (the process the heartbeat names; another REAPER is left alone; a heartbeat that names none closes nothing) whose title starts exactly with title_prefix (for example 'VST3: MyPlugin (Vendor) - Track '). Reports messages posted, not verified closure; never targets REAPER's main window or other dialogs. Windows only.
 
 | Argument | Type | Description |
 |---|---|---|

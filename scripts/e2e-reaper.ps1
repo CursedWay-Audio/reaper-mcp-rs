@@ -2,10 +2,13 @@
 # this checkout into a portable REAPER, starts REAPER, runs the scenarios in scripts\e2e over MCP and
 # closes REAPER again. The Windows counterpart of scripts/e2e-reaper.sh.
 #
-#   scripts\e2e-reaper.ps1 [-Samples] [-KeepWork] -ReaperDir <REAPER directory>
+#   scripts\e2e-reaper.ps1 [-Samples] [-Stems <folder of WAV stems>] [-KeepWork] -ReaperDir <REAPER directory>
 #
 # -Samples also runs the old sample projects Cockos publishes (downloaded once into
 # %LOCALAPPDATA%\reaper-mcp-e2e\samples, or REAPER_MCP_E2E_SAMPLES when set; they are not part of this repository).
+#
+# -Stems builds a project from a multitrack (a folder of WAV stems, searched recursively) with
+# scripts\e2e\stems_scenario.py and checks it; the files are used in place, nothing is copied.
 #
 # The directory is the one with reaper.exe and a reaper.ini (a portable install), so the run leaves
 # %APPDATA%\REAPER alone (only the optional restart_bridge step uses the bridge installed there). Use a copy kept for testing: the bridge is installed into it and starts
@@ -13,12 +16,14 @@
 param(
     [Parameter(Mandatory)][string]$ReaperDir,
     [switch]$Samples,
+    [string]$Stems,
     [switch]$KeepWork,
     [int]$StartTimeoutSeconds = 120
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $ReaperDir = (Resolve-Path -LiteralPath $ReaperDir).Path
+if ($Stems) { $Stems = (Resolve-Path -LiteralPath $Stems).Path }
 $reaperExe = Join-Path $ReaperDir 'reaper.exe'
 if (-not (Test-Path -LiteralPath $reaperExe)) { throw "no reaper.exe in $ReaperDir" }
 if (-not (Test-Path -LiteralPath (Join-Path $ReaperDir 'reaper.ini'))) {
@@ -88,6 +93,8 @@ function Invoke-PythonWatching {
     $prefix = @($python | Select-Object -Skip 1)
     $arguments = (@($prefix) + @('-I') + $args | ForEach-Object { '"' + $_ + '"' }) -join ' '
     $scenario = Start-Process -FilePath $python[0] -ArgumentList $arguments -NoNewWindow -PassThru
+    # Reading the handle keeps the exit code: without it ExitCode can read as empty after the process ends.
+    $null = $scenario.Handle
     while (-not $scenario.HasExited) {
         foreach ($p in Get-Process -Name reaper -ErrorAction SilentlyContinue) {
             $path = $null; try { $path = $p.MainModule.FileName } catch {}
@@ -135,7 +142,7 @@ if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('reaper-mcp-e2e ' + [char]0x00FC + [char]0x00E9 + ' ' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $ipc = Join-Path $work 'ipc'
 $ipcB = Join-Path $work 'ipc-b'
-New-Item -ItemType Directory -Force -Path $ipc, $ipcB, (Join-Path $work 'out'), (Join-Path $work 'project'), (Join-Path $work 'tools'), (Join-Path $work 'samples') | Out-Null
+New-Item -ItemType Directory -Force -Path $ipc, $ipcB, (Join-Path $work 'out'), (Join-Path $work 'project'), (Join-Path $work 'tools'), (Join-Path $work 'samples'), (Join-Path $work 'stems') | Out-Null
 $server = Join-Path $repoRoot 'target\release\reaper-mcp-rs.exe'
 $scenarios = Join-Path $repoRoot 'scripts\e2e'
 $status = 0
@@ -150,6 +157,10 @@ try {
     if ((Invoke-Python (Join-Path $scenarios 'scenario.py') $server $ipc (Join-Path $work 'out')) -ne 0) { $status = 1 }
     Write-Host '== realistic project scenario'
     if ((Invoke-Python (Join-Path $scenarios 'project_scenario.py') $server $ipc (Join-Path $work 'project')) -ne 0) { $status = 1 }
+    if ($Stems) {
+        Write-Host '== project built from stems'
+        if ((Invoke-Python (Join-Path $scenarios 'stems_scenario.py') $server $ipc (Join-Path $work 'stems') $Stems) -ne 0) { $status = 1 }
+    }
     Write-Host '== remaining tools scenario'
     if ((Invoke-Python (Join-Path $scenarios 'tools_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
 

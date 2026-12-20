@@ -93,13 +93,17 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Post WM_CLOSE only to visible, owned REAPER #32770 dialogs whose title starts exactly with title_prefix (for example 'VST3: MyPlugin (Vendor) - Track '). Reports messages posted, not verified closure; never targets REAPER's main window or other dialogs. Windows only."
+        description = "Post WM_CLOSE only to visible, owned #32770 dialogs of the REAPER behind this server's IPC directory (the process the heartbeat names; another REAPER is left alone; a heartbeat that names none closes nothing) whose title starts exactly with title_prefix (for example 'VST3: MyPlugin (Vendor) - Track '). Reports messages posted, not verified closure; never targets REAPER's main window or other dialogs. Windows only."
     )]
     async fn close_reaper_fx_windows(
         &self,
         Parameters(CloseFxWindowsArgs { title_prefix }): Parameters<CloseFxWindowsArgs>,
     ) -> CallToolResult {
-        run_blocking(move || reaper_host::close_reaper_fx_windows(&title_prefix)).await
+        let pid = self.bridge.reaper_instance().pid;
+        run_blocking(move || {
+            reaper_host::close_reaper_fx_windows(&title_prefix, reaper_host::close_target(pid)?)
+        })
+        .await
     }
 
     #[tool(
