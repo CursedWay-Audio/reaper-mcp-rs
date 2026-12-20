@@ -569,3 +569,23 @@ fn get_project_info_reports_the_play_rate() {
     let info = reaper.ok("get_project_info", json!({}));
     approx(&info["play_rate"], 1.0);
 }
+
+#[test]
+fn batch_past_its_deadline_returns_the_done_results_and_an_error_for_the_rest() {
+    let reaper = reaper!();
+    let result = reaper.ok(
+        "batch",
+        json!({"deadline_seconds": 0, "calls": [
+            {"tool": "create_track", "args": {"name": "A"}},
+            {"tool": "create_track", "args": {"name": "B"}}]}),
+    );
+    // The first call always runs; the deadline is checked before each later one.
+    assert_eq!(result["completed"], 1);
+    assert_eq!(result["total"], 2);
+    assert_eq!(result["deadline_exceeded"], true);
+    let results = result["results"].as_array().unwrap();
+    assert_eq!(results.len(), 2);
+    assert_eq!(results[0]["ok"], true);
+    assert_eq!(results[1]["ok"], false);
+    assert!(results[1]["error"].as_str().unwrap().contains("deadline"));
+}

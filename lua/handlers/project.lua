@@ -475,11 +475,31 @@ end
 
 -- Batch ---------------------------------------------------------------------------------------
 -- Runs several handlers in one call: calls = [{ tool, args }]. Stops at the first error unless
--- continue_on_error is true. Each call keeps its own undo step.
+-- continue_on_error is true. Each call keeps its own undo step. Before each call it writes
+-- "n of m: tool" to progress.txt in the IPC directory, which the server turns into progress
+-- notifications. Once deadline_seconds have passed, the calls not yet started get an error.
 handlers.batch = function(args)
   if type(args.calls) ~= "table" or #args.calls == 0 then error("calls must be a non-empty list") end
   local results = {}
+  local started = reaper.time_precise()
+  local progress_path = (os.getenv("REAPER_MCP_DIR") or (reaper.GetResourcePath() .. package.config:sub(1, 1) .. "reaper-mcp-bridge")) .. package.config:sub(1, 1) .. "progress.txt"
+  local exceeded, completed = false, nil
   for i, call in ipairs(args.calls) do
+    if i > 1 and type(args.deadline_seconds) == "number" and reaper.time_precise() - started >= args.deadline_seconds then
+      exceeded, completed = true, i - 1
+      for j = i, #args.calls do
+        results[j] = { tool = args.calls[j].tool, ok = false, error = "batch deadline of " .. args.deadline_seconds .. " s passed before this call started" }
+      end
+      break
+    end
+    -- Written aside and renamed, so that the server never reads half a line.
+    local file = io.open(progress_path .. ".tmp", "wb")
+    if file then
+      file:write(i .. " of " .. #args.calls .. ": " .. tostring(call.tool))
+      file:close()
+      os.remove(progress_path)
+      os.rename(progress_path .. ".tmp", progress_path)
+    end
     local handler = type(call.tool) == "string" and call.tool ~= "batch" and handlers[call.tool] or nil
     if not handler then
       results[i] = { tool = call.tool, ok = false, error = "unknown tool in batch: " .. tostring(call.tool) }
@@ -489,7 +509,7 @@ handlers.batch = function(args)
     end
     if not results[i].ok and not args.continue_on_error then break end
   end
-  return { results = results, completed = #results, total = #args.calls }
+  return { results = results, completed = completed or #results, total = #args.calls, deadline_exceeded = exceeded or nil }
 end
 
 -- Project tempo and grid, to see what "one grid step" means before moving anything.
