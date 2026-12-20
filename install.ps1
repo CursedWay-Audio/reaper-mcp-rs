@@ -45,6 +45,7 @@ try {
         $skillDir = Join-Path $HOME '.claude\skills\reaper-mcp'
         New-Item -ItemType Directory -Force -Path $skillDir | Out-Null
         Copy-Item -Force (Join-Path $work 'reaper-mcp-rs\skills\reaper-mcp\SKILL.md') (Join-Path $skillDir 'SKILL.md')
+        Copy-Item -Force (Join-Path $work 'reaper-mcp-rs\skills\reaper-mcp\loudness-targets.json') (Join-Path $skillDir 'loudness-targets.json')
         Write-Host "Installed the agent skill to $skillDir"
     }
 

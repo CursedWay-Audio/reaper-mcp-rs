@@ -66,6 +66,7 @@ if [ "${REAPER_MCP_SKILL:-0}" = "1" ]; then
   skill_dir="$HOME/.claude/skills/reaper-mcp"
   mkdir -p "$skill_dir"
   cp "$work/reaper-mcp-rs/skills/reaper-mcp/SKILL.md" "$skill_dir/SKILL.md"
+  cp "$work/reaper-mcp-rs/skills/reaper-mcp/loudness-targets.json" "$skill_dir/loudness-targets.json"
   echo "Installed the agent skill to $skill_dir"
 fi
 
