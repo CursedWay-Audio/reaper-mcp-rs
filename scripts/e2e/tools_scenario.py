@@ -242,6 +242,12 @@ if sys.platform == "win32":
         time.sleep(3)
         check("the bridge answers after restart_bridge", (ok("health") or {}).get("connected") is True)
 
+# The self-test runs in a throwaway tab and leaves the tabs as they were.
+tabs_before = ok("list_projects")
+report = ok("self_test") or {}
+check("self_test passes every check", report.get("passed") is True, report)
+check("self_test leaves the project tabs as they were", ok("list_projects") == tabs_before)
+
 projects = ok("list_projects") or {}
 tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects
 active = next((p.get("index") for p in tabs if p.get("active")), None)

@@ -14,6 +14,7 @@ mod actions;
 mod analysis;
 mod automation;
 mod containers;
+mod diagnostics;
 mod groups;
 mod handlers;
 mod markers;
@@ -59,6 +60,7 @@ impl ReaperMcp {
             + Self::analysis_router()
             + Self::notes_router()
             + Self::actions_router()
+            + Self::diagnostics_router()
     }
 }
 

@@ -59,4 +59,3 @@ the platforms that have never run end to end.
 
 - The plugin version REAPER has actually loaded, not only the one on disk ([#58](https://github.com/ansromanov/reaper-mcp-rs/issues/58)).
 - Track visibility, heights and layouts.
-- A self-test that runs the project-changing tools in a throwaway project tab and closes it.
