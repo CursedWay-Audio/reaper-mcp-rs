@@ -172,6 +172,7 @@ impl Policy {
     pub fn with_tools(mut self, profile: Profile, disabled: Vec<String>) -> Self {
         self.profile = profile;
         self.disabled = disabled;
+        self.profile_error = None;
         self
     }
 

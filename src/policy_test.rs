@@ -182,3 +182,11 @@ fn a_missing_list_entry_allows_nothing_and_is_reported() {
         json!(missing.display().to_string())
     );
 }
+
+#[test]
+fn with_tools_clears_a_stale_profile_error() {
+    let mut policy = Policy::open();
+    policy.profile_error = Some("unknown profile".to_string());
+    let policy = policy.with_tools(Profile::default(), Vec::new());
+    assert!(policy.describe_tools(0)["profile_error"].is_null());
+}
