@@ -1,6 +1,6 @@
 # Tool reference
 
-All 147 tools with their arguments, generated from the tool definitions. To change a
+All 149 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -1496,6 +1496,17 @@ Add a track to a track group (1-64) for some parameters (volume, pan, mute, solo
 | `role` | GroupRole | `lead` (changes on this track move the group), `follow`, or `both` (default). |
 | `track` (required) | integer | Zero-based track index. |
 
+## `snap_midi_to_scale`
+
+Snap every note in a MIDI item to the nearest pitch in a major or natural minor scale. Ties choose the lower pitch.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `root` (required) | integer | Scale tonic as a MIDI pitch class, 0 = C through 11 = B. |
+| `scale` (required) | MidiScale | The major or natural minor scale. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `split_items`
 
 Split every item of the given tracks that crosses a position (seconds, or bar and beat). The right part plays on from where the left part stops. Returns how many items were split.
@@ -1523,6 +1534,16 @@ Play, stop, pause or record, and/or turn repeat on or off. Record starts recordi
 |---|---|---|
 | `action` | TransportAction | `play`, `stop`, `pause` (toggles pause) or `record` (starts recording on armed tracks). |
 | `repeat` | boolean | Turn repeat (loop playback) on or off. |
+
+## `transpose_midi`
+
+Transpose every note in a MIDI item by semitones. Rejects changes that would put a pitch outside 0-127.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `semitones` (required) | integer | Semitones to add to every note, from -127 to 127. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `undo`
 

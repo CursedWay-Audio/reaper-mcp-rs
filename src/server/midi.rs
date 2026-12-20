@@ -76,4 +76,24 @@ impl ReaperMcp {
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "humanize_midi", to_args(&args)).await
     }
+
+    #[tool(
+        description = "Transpose every note in a MIDI item by semitones. Rejects changes that would put a pitch outside 0-127."
+    )]
+    async fn transpose_midi(
+        &self,
+        Parameters(args): Parameters<TransposeMidiArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "transpose_midi", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Snap every note in a MIDI item to the nearest pitch in a major or natural minor scale. Ties choose the lower pitch."
+    )]
+    async fn snap_midi_to_scale(
+        &self,
+        Parameters(args): Parameters<SnapMidiToScaleArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "snap_midi_to_scale", to_args(&args)).await
+    }
 }
