@@ -93,6 +93,8 @@ function Invoke-PythonWatching {
     $prefix = @($python | Select-Object -Skip 1)
     $arguments = (@($prefix) + @('-I') + $args | ForEach-Object { '"' + $_ + '"' }) -join ' '
     $scenario = Start-Process -FilePath $python[0] -ArgumentList $arguments -NoNewWindow -PassThru
+    # Reading the handle keeps the exit code: without it ExitCode can read as empty after the process ends.
+    $null = $scenario.Handle
     while (-not $scenario.HasExited) {
         foreach ($p in Get-Process -Name reaper -ErrorAction SilentlyContinue) {
             $path = $null; try { $path = $p.MainModule.FileName } catch {}
