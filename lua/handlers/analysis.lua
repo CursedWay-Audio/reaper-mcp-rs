@@ -55,6 +55,8 @@ handlers.read_audio = function(args)
     channels = math.max(1, math.min(2, source and reaper.GetMediaSourceNumChannels(source) or 2))
     accessor = reaper.CreateTakeAudioAccessor(take)
     offset = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    result.item_position = offset
+    result.item_length = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
     result.source = "item"
   else
     channels = 2

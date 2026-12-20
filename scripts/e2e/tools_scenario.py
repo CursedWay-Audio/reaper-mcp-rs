@@ -52,6 +52,15 @@ spans = silence.get("spans", [])
 check("find_silence reports the silent lead-in of the item in project time",
       bool(spans) and abs(spans[0].get("start_seconds", -1) - 2) < 0.05
       and 3.5 < spans[0].get("end_seconds", 0) - 0 < 6.1, spans)
+# strip_silence reports first (dry run is the default), then cuts the lead-in off the item.
+plan = ok("strip_silence", {"track": VERB, "item": 0, "min_seconds": 1}) or {}
+check("strip_silence dry run lists the lead-in as a cut and changes nothing",
+      plan.get("applied") is False and len(plan.get("cuts", [])) >= 1
+      and len(ok("list_items", {"track": VERB}) or []) == 1, plan)
+done = ok("strip_silence", {"track": VERB, "item": 0, "min_seconds": 1, "dry_run": False}) or {}
+items = ok("list_items", {"track": VERB}) or []
+check("strip_silence removes the lead-in: the first item now starts later",
+      done.get("applied") is True and len(items) >= 1 and items[0].get("position", 0) > 3.5, items)
 ok("delete_item", {"track": VERB, "item": 0})
 
 # Project settings and the render settings ------------------------------------------------------

@@ -761,7 +761,12 @@ fake = {
   end,
   GetAudioAccessorSamples = function(accessor, rate, channels, start, count, buffer)
     local function playing(time)
-      if accessor.take then return time >= 0 and time < accessor.take.item.info.D_LENGTH end
+      if accessor.take then
+        -- A source whose file name starts with "gap" is silent from 1 s to 2 s of the item.
+        local name = accessor.take.source and accessor.take.source.path:match("[^/]*$") or ""
+        if name:find("^gap") and time >= 1 and time < 2 then return false end
+        return time >= 0 and time < accessor.take.item.info.D_LENGTH
+      end
       for _, item in ipairs(accessor.track.items) do
         local take = item.active or item.takes[1]
         if take and not take.midi and time >= item.info.D_POSITION
