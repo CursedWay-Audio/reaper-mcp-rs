@@ -63,11 +63,17 @@ pub(crate) fn tokens(line: &str) -> Vec<String> {
         let mut token = String::new();
         if matches!(first, '"' | '\'' | '`') {
             chars.next();
-            for c in chars.by_ref() {
-                if c == first {
+            // A backslash escapes the next character, so a name may hold its own quote mark.
+            while let Some(c) = chars.next() {
+                if c == '\\' {
+                    if let Some(escaped) = chars.next() {
+                        token.push(escaped);
+                    }
+                } else if c == first {
                     break;
+                } else {
+                    token.push(c);
                 }
-                token.push(c);
             }
         } else {
             while let Some(&c) = chars.peek() {
@@ -187,7 +193,11 @@ pub fn summarize(text: &str) -> Result<Value, String> {
     // Sends are stored as receives (AUXRECV) on the destination track; list them on the source.
     let mut sends: Vec<Vec<Value>> = vec![Vec::new(); track_chunks.len()];
     for (dest, track) in track_chunks.iter().enumerate() {
-        for recv in track.lines("AUXRECV") {
+        // Older files write a receive as a line, newer ones as an `<AUXRECV ...>` chunk.
+        let receives = track
+            .lines("AUXRECV")
+            .chain(track.children("AUXRECV").map(|chunk| &chunk.header[1..]));
+        for recv in receives {
             let Some(source) = int(Some(recv), 0).and_then(|s| usize::try_from(s).ok()) else {
                 continue;
             };

@@ -27,7 +27,7 @@ fn reads_tracks_with_folders_fader_and_state() {
     let project = fixture();
     let tracks = project["tracks"].as_array().unwrap();
     let names: Vec<&str> = tracks.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["Drums", "Kick In", "Snare", "Reverb Bus"]);
+    assert_eq!(names, ["Drums", "Kick In", "Snare", r#"Reverb "Hall" Bus"#]);
     assert_eq!(tracks[0]["folder_depth"], json!(1));
     assert_eq!(tracks[0]["parent"], json!(null));
     assert_eq!(tracks[1]["parent"], json!(0));
@@ -71,15 +71,36 @@ fn sends_are_listed_on_their_source_track() {
     let project = fixture();
     assert_eq!(
         project["tracks"][1]["sends"],
-        json!([{"to": "Reverb Bus", "to_index": 3, "volume_db": -12.04, "mute": true,
+        json!([{"to": r#"Reverb "Hall" Bus"#, "to_index": 3, "volume_db": -12.04, "mute": true,
             "mode": 3, "source_channel": 0, "dest_channel": 0}])
     );
     assert_eq!(
         project["tracks"][2]["sends"],
-        json!([{"to": "Reverb Bus", "to_index": 3, "volume_db": 0.0, "mute": false,
+        json!([{"to": r#"Reverb "Hall" Bus"#, "to_index": 3, "volume_db": 0.0, "mute": false,
             "mode": 0, "source_channel": 2, "dest_channel": 0}])
     );
     assert_eq!(project["tracks"][3]["sends"], json!([]));
+}
+
+#[test]
+fn a_backslash_escapes_a_quote_inside_a_quoted_token() {
+    assert_eq!(
+        tokens(r#"NAME "Say \"hi\" \\ now" next"#),
+        [r#"NAME"#, r#"Say "hi" \ now"#, "next"]
+    );
+}
+
+#[test]
+fn folder_children_keep_their_parent_until_the_folder_closes() {
+    // Kick In (depth 0) sits inside Drums; Snare (depth -1) is the last child and closes it.
+    let project = fixture();
+    let parents: Vec<Value> = project["tracks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["parent"].clone())
+        .collect();
+    assert_eq!(parents, [json!(null), json!(0), json!(0), json!(null)]);
 }
 
 #[test]

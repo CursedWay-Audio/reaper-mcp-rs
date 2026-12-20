@@ -60,7 +60,10 @@ async fn reads_the_fixture_project_without_reaper() {
     assert_eq!(project["path"], json!(path));
     assert_eq!(project["track_count"], json!(4));
     assert_eq!(project["tracks"][1]["name"], json!("Kick In"));
-    assert_eq!(project["tracks"][1]["sends"][0]["to"], json!("Reverb Bus"));
+    assert_eq!(
+        project["tracks"][1]["sends"][0]["to"],
+        json!(r#"Reverb "Hall" Bus"#)
+    );
     assert_eq!(
         project["master_fx"][0]["name"],
         json!("VST: ReaLimit (Cockos)")

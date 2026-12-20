@@ -73,13 +73,14 @@
     MAINSEND 1 0
   >
   <TRACK {66666666-6666-6666-6666-666666666666}
-    NAME "Reverb Bus"
+    NAME "Reverb \"Hall\" Bus"
     VOLPAN 1 0 -1 -1 1
     MUTESOLO 0 0 0
     IPHASE 0
     ISBUS 0 0
     MAINSEND 0 0
     AUXRECV 1 3 0.25 0 1 0 0 0 0 -1:U 0 -1 ''
-    AUXRECV 2 0 1 0 0 0 0 2 0 -1:U 0 -1 ''
+    <AUXRECV 2 0 1 0 0 0 0 2 0 -1:U 0 -1 ''
+    >
   >
 >
