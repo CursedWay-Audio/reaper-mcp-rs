@@ -106,6 +106,9 @@ an empty project on its own virtual X display (Xvnc or Xvfb) and runs the scenar
   on Linux it needs `xdotool`, and `--samples` exercises the same dialogs on the Cockos projects too.
 - `scripts/e2e/multi_scenario.py` starts a second REAPER (`-newinst`) on its own IPC directory, checks
   that each server reaches only its own instance, and runs two server processes on one REAPER at once.
+- `scripts/e2e/restart_scenario.py` (Windows script only) runs `restart_bridge` with two REAPERs on different
+  `reaper.exe` copies (only the one behind the IPC directory is reloaded), then with that REAPER closed and
+  `REAPER_MCP_REAPER_EXE` set (REAPER is started and the heartbeat comes back).
 - With `--samples`, `scripts/e2e/samples_scenario.py` opens eight of the old sample projects
   Cockos publishes (recorded audio, REAPER 0.x to 2.x), reads every track with the read-only tools,
   checks the track and item counts against the `.rpp` files, renders and analyses each mix. The
@@ -141,10 +144,8 @@ The script does the same on Windows: it builds the server, installs the bridge i
   characters are exercised on every run.
 - The REAPER it started is closed through its window (a "Save changes?" prompt gets "No") and never
   killed; if it stays open the script says so.
-- `tools_scenario.py` opens a track FX window, checks `inspect_reaper_windows`, closes it with
-  `close_reaper_fx_windows`, and runs `restart_bridge` when it is the only REAPER process and a bridge is
-  installed in `%APPDATA%\REAPER` (the tool always restarts the first REAPER it finds and loads that
-  install, so otherwise the step is skipped, and when it runs it writes its startup wrapper there).
+- `tools_scenario.py` opens a track FX window, checks `inspect_reaper_windows` and closes it with
+  `close_reaper_fx_windows`.
 - `-Samples` runs the Cockos sample projects with `REAPER_MCP_CLOSE_DIALOGS=1` (no `xdotool` needed);
   the zips are cached in `%LOCALAPPDATA%\reaper-mcp-e2e\samples`.
 

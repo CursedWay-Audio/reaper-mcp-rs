@@ -159,6 +159,9 @@ fake = {
   -- Script environment.
   GetResourcePath = function() return ipc_dir end,
   RecursiveCreateDirectory = function() return 1 end,
+  -- The bridge registers itself as an action and asks for its process id (Windows only).
+  AddRemoveReaScript = function() return 0 end,
+  ExecProcess = function() return "" end,
   time_precise = function() return os.time() end,
   defer = function(fn) deferred = fn end,
   GetAppVersion = function() return "7.0/fake" end,

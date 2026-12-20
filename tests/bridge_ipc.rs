@@ -280,7 +280,7 @@ fn a_blocked_command_closes_the_dialog_when_closing_is_on() {
     let (counter, answer_dir) = (calls.clone(), dir.clone());
     let client = BridgeClient::with_dir(&dir)
         .unwrap()
-        .with_dialog_closer(Arc::new(move || {
+        .with_dialog_closer(Arc::new(move |_| {
             counter.fetch_add(1, Ordering::SeqCst);
             let request: serde_json::Value =
                 serde_json::from_slice(&fs::read(answer_dir.join("request.json")).unwrap())
@@ -300,5 +300,45 @@ fn a_blocked_command_closes_the_dialog_when_closing_is_on() {
     assert_eq!(result["path"], "/song.rpp");
     assert_eq!(result["closed_dialogs"], json!(["Project Load Warning"]));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_heartbeat_names_the_resource_path() {
+    let reaper = reaper!();
+    let health = reaper.client.health();
+    assert_eq!(health["connected"], true, "{health}");
+    assert_eq!(
+        health["resource_path"],
+        reaper.dir.to_string_lossy().as_ref()
+    );
+    // The fake has no Windows process lookup, so no id is reported.
+    assert!(health.get("reaper_pid").is_none(), "{health}");
+}
+
+#[test]
+fn the_heartbeat_process_id_reaches_health_and_the_dialog_helpers() {
+    let dir = std::env::temp_dir().join(format!("reaper-mcp-test-{}", uuid::Uuid::new_v4()));
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let finder_seen = seen.clone();
+    let client = BridgeClient::with_dir(&dir)
+        .unwrap()
+        .with_dialog_finder(std::sync::Arc::new(move |pid| {
+            finder_seen.lock().unwrap().push(pid);
+            serde_json::Value::Null
+        }));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    fs::write(
+        dir.join("heartbeat"),
+        format!("{}\n4242\nC:\\Portable\\REAPER", now - 60),
+    )
+    .unwrap();
+    let health = client.health();
+    assert_eq!(health["reaper_pid"], 4242, "{health}");
+    assert_eq!(health["resource_path"], "C:\\Portable\\REAPER");
+    assert_eq!(*seen.lock().unwrap(), [Some(4242)]);
     let _ = fs::remove_dir_all(&dir);
 }

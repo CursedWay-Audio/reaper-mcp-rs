@@ -339,7 +339,10 @@ os.makedirs(regions_dir, exist_ok=True)
 result = ok("render_regions", {"directory": regions_dir, "format": "float32"}) or {}
 names = sorted(os.path.basename(f["path"]) for f in result.get("files", []))
 check("one file per region", names == ["Chorus.wav", "Outro.wav"], result)
-check("region files written", not result.get("warnings"), result.get("warnings"))
+# Nothing plays in the Outro region (6-8 s), and render safety (#122) says so.
+silent = result.get("warnings") or []
+check("only the empty Outro region is reported silent", len(silent) == 1 and "Outro" in silent[0]
+      and "silent" in silent[0], silent)
 result = ok("render_regions", {"directory": regions_dir, "use_matrix": True}) or {}
 check("matrix render wrote its files", bool(result.get("files")) and not result.get("warnings"), result)
 check("old region files replaced, not numbered", not os.path.exists(os.path.join(regions_dir, "Chorus-001.wav")),

@@ -34,6 +34,17 @@ pub struct BridgeClient {
     finder: Option<DialogFinder>,
 }
 
+/// What the bridge says about its REAPER in the heartbeat; a field is None when it did not write it.
+#[derive(Debug, Default, PartialEq)]
+pub struct Instance {
+    /// The process id.
+    pub pid: Option<u32>,
+    /// REAPER's resource directory.
+    pub resource: Option<String>,
+    /// The command id that runs the bridge script again, to post to the main window.
+    pub restart_action: Option<u32>,
+}
+
 /// The turn: held while one command runs. `busy.json` next to the lock file names the command, so
 /// that a caller who has to wait (and `health`) can say what REAPER is busy with.
 struct Turn<'a> {
@@ -56,11 +67,14 @@ struct Busy {
 }
 
 /// Closes the modal windows that block REAPER and returns their titles.
-pub type DialogCloser = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
+/// It gets the id of the REAPER process behind this IPC directory when the heartbeat names it, and then
+/// must leave the windows of other REAPER processes alone.
+pub type DialogCloser = Arc<dyn Fn(Option<u32>) -> Vec<String> + Send + Sync>;
 
 /// Looks for a modal dialog that blocks REAPER, without touching it: a `{title, text, buttons,
 /// process_id}` object, null when none is open, or the string "unknown" where this cannot be told.
-pub type DialogFinder = Arc<dyn Fn() -> Value + Send + Sync>;
+/// With the REAPER process id from the heartbeat it looks at that process only.
+pub type DialogFinder = Arc<dyn Fn(Option<u32>) -> Value + Send + Sync>;
 
 /// `REAPER_MCP_CLOSE_DIALOGS=1` (or `true`, `yes`) lets the server close REAPER's blocking windows.
 fn close_dialogs_enabled(value: Option<std::ffi::OsString>) -> bool {
@@ -144,11 +158,28 @@ impl BridgeClient {
         let value = fs::read_to_string(&path)
             .with_context(|| format!("bridge heartbeat missing at {}", path.display()))?;
         let timestamp: u64 = value
+            .lines()
+            .next()
+            .unwrap_or_default()
             .trim()
             .parse()
             .context("bridge heartbeat has invalid timestamp")?;
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
         Ok(Duration::from_secs(now.saturating_sub(timestamp)))
+    }
+
+    /// The REAPER behind this IPC directory as its bridge last reported it in the heartbeat.
+    pub fn reaper_instance(&self) -> Instance {
+        let text = fs::read_to_string(self.dir.join("heartbeat")).unwrap_or_default();
+        let mut lines = text.lines().skip(1).map(str::trim);
+        let pid = lines.next().and_then(|line| line.parse().ok());
+        let resource = lines.next().filter(|line| !line.is_empty());
+        let restart_action = lines.next().and_then(|line| line.parse().ok());
+        Instance {
+            pid,
+            resource: resource.map(str::to_string),
+            restart_action,
+        }
     }
 
     /// Takes the turn: first this process's lock, then the IPC directory's lock file, so that
@@ -292,7 +323,7 @@ impl BridgeClient {
                 if std::time::Instant::now() >= next_dialog_check {
                     next_dialog_check = std::time::Instant::now() + Duration::from_secs(1);
                     if matches!(self.heartbeat_age(), Ok(age) if age > HEARTBEAT_TIMEOUT) {
-                        for title in closer() {
+                        for title in closer(self.reaper_instance().pid) {
                             if !closed.contains(&title) {
                                 closed.push(title);
                             }
@@ -360,7 +391,8 @@ impl BridgeClient {
 
     /// The blocking dialog the finder sees, null without a finder or without a dialog.
     fn find_dialog(&self) -> Value {
-        self.finder.as_ref().map_or(Value::Null, |find| find())
+        let pid = self.reaper_instance().pid;
+        self.finder.as_ref().map_or(Value::Null, |find| find(pid))
     }
 
     /// Reports whether the bridge is alive, without waiting for the turn. While a command runs
@@ -392,6 +424,15 @@ impl BridgeClient {
                 "ipc_directory": self.dir,
             }),
         };
+        if let Value::Object(map) = &mut state {
+            let Instance { pid, resource, .. } = self.reaper_instance();
+            if let Some(pid) = pid {
+                map.insert("reaper_pid".into(), pid.into());
+            }
+            if let Some(resource) = resource {
+                map.insert("resource_path".into(), resource.into());
+            }
+        }
         if let (Some(busy), Value::Object(map)) = (busy, &mut state) {
             map.insert("busy".into(), busy);
         }

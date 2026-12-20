@@ -17,8 +17,9 @@ and MIDI devices.
 On Windows, three tools work even when REAPER's Lua thread is stuck, because they do not go
 through the bridge: `inspect_reaper_windows` reports REAPER processes, visible windows, owned
 dialog text and whether the main window responds; `close_reaper_fx_windows` posts `WM_CLOSE` to
-visible owned dialogs whose title starts with the given `title_prefix`; `restart_bridge` asks the
-installed REAPER to load the bridge again. None of them terminates REAPER.
+visible owned dialogs whose title starts with the given `title_prefix`; `restart_bridge` runs the
+bridge script again in the REAPER behind the IPC directory (the process the heartbeat names), or
+starts that REAPER from `REAPER_MCP_REAPER_EXE` when it is not running. None of them terminates REAPER.
 
 ## Projects and tabs
 
