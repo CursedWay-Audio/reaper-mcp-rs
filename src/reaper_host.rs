@@ -221,8 +221,13 @@ pub fn close_reaper_fx_windows(_title_prefix: &str) -> Result<Value> {
 /// session); without the variable the call fails and says so. It then waits for the heartbeat.
 pub fn restart_bridge(bridge: &crate::bridge::BridgeClient) -> Result<Value> {
     let instance = bridge.reaper_instance();
+    let generation = || std::fs::read_to_string(bridge.dir().join("generation")).ok();
+    let before = generation();
     let mut result = launch_bridge(&instance)?;
-    let connected = wait_for_heartbeat(bridge, std::time::Duration::from_secs(60));
+    // A live bridge keeps a fresh heartbeat until it is replaced: wait for a new generation too.
+    let connected = wait_for_heartbeat(bridge, std::time::Duration::from_secs(60), || {
+        generation() != before
+    });
     if let Some(object) = result.as_object_mut() {
         object.insert("verified_recovery".into(), Value::Bool(connected));
         object.insert("connected".into(), Value::Bool(connected));
@@ -230,11 +235,15 @@ pub fn restart_bridge(bridge: &crate::bridge::BridgeClient) -> Result<Value> {
     Ok(result)
 }
 
-/// Polls the heartbeat until the bridge reports connected after a launch.
-fn wait_for_heartbeat(bridge: &crate::bridge::BridgeClient, limit: std::time::Duration) -> bool {
+/// Polls until the bridge was replaced (`replaced`) and reports connected.
+fn wait_for_heartbeat(
+    bridge: &crate::bridge::BridgeClient,
+    limit: std::time::Duration,
+    replaced: impl Fn() -> bool,
+) -> bool {
     let start = std::time::Instant::now();
     while start.elapsed() < limit {
-        if bridge.health()["connected"] == true {
+        if replaced() && bridge.health()["connected"] == true {
             return true;
         }
         std::thread::sleep(std::time::Duration::from_millis(500));
@@ -300,6 +309,7 @@ if (Test-Path -LiteralPath $wrapper -PathType Leaf) {
   [IO.File]::WriteAllText($wrapper,$expected,[Text.UTF8Encoding]::new($false))
 }
 # Here at most one REAPER runs (or none), so the command line cannot reach the wrong one.
+if ($proc -and $all.Count -gt 1) { throw 'No bridge action is known for this REAPER and other REAPER processes run: a command line could reach the wrong one, so none was touched. Reload the bridge by hand.' }
 if ($proc) { $arguments = @('-nonewinst', ('"' + $wrapper + '"')); $style = 'Hidden' }
 else {
   $arguments = @('-nosplash')
