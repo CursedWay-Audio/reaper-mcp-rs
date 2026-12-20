@@ -1,6 +1,6 @@
 # Tool reference
 
-All 146 tools with their arguments, generated from the tool definitions. To change a
+All 147 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -355,6 +355,20 @@ Export item-free REAPER track templates for named mix groups (default: DRUMS, BA
 | `directory` (required) | string | Destination directory for the .RTrackTemplate files. |
 | `groups` | array | Optional track groups. Defaults to DRUMS, BASS, GUITARS, VOCALS, MIX BUS, RETURNS. |
 | `include_master_chain` | boolean | Whether to also write the active project's master FX chain to master.RfxChain (defaults to true). |
+
+## `find_silence`
+
+List the silent stretches of an item's active take (read only; REAPER's audio accessor, with take FX, take volume and pitch). A stretch is silent while its peak over all channels stays below threshold_dbfs (default -50) for at least min_seconds (default 0.25); pad_seconds of sound is kept on each side so a cut along a span never clips an attack or a tail. Returns the spans in project seconds with their durations; nothing is split or deleted.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end_seconds` | number | End in seconds from the item start; default: the item end. |
+| `item` (required) | integer | Item index on the track; its active take is read, with take FX, volume and pitch. |
+| `min_seconds` | number | Shortest silence to report, in seconds (default 0.25). |
+| `pad_seconds` | number | Sound kept on each side of a silence, in seconds, so a cut never clips an attack or a tail (default 0). |
+| `start_seconds` | number | Start in seconds from the item start; default: the item start. |
+| `threshold_dbfs` | number | Peak level in dBFS below which audio counts as silent (default -50). |
+| `track` (required) | integer |  |
 
 ## `format_fx_param`
 

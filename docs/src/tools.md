@@ -279,6 +279,12 @@ start; a track is read in project time as its items play, before track FX, sends
 project time with the peak of each and `silent` below -60 dBFS, to find where something is loud or
 quiet. One call reads at most 30 minutes.
 
+`find_silence` (read only) lists the silent stretches of an item's active take: where the peak over
+all channels stays below `threshold_dbfs` (default -50) for at least `min_seconds` (default 0.25).
+`pad_seconds` keeps that much sound on each side of a span so a cut never clips an attack or a
+tail. The spans come in project seconds. It only reports: stripping the silence and splitting at
+transients are not tools yet (#154).
+
 ## Batches and actions
 
 `batch` runs a list of `{tool, args}` in one call and stops at the first error

@@ -24,6 +24,7 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "analyze_track",
     "compare_audio",
     "describe_track",
+    "find_silence",
     "format_fx_param",
     "get_action_state",
     "get_ext_state",

@@ -46,6 +46,12 @@ check("the analysis left no temporary audio file in the IPC directory",
 peaks = track.get("peaks", [])
 check("analyze_track reads from the project start: silent until the vocal sings at 6 s",
       [p.get("silent") for p in peaks] == [True, True, True, False] and peaks[0].get("start_seconds") == 0, peaks)
+# The vocal sings 4 s into its file, so the item has a silent lead-in the tool reports.
+silence = ok("find_silence", {"track": VERB, "item": 0, "min_seconds": 1}) or {}
+spans = silence.get("spans", [])
+check("find_silence reports the silent lead-in of the item in project time",
+      bool(spans) and abs(spans[0].get("start_seconds", -1) - 2) < 0.05
+      and 3.5 < spans[0].get("end_seconds", 0) - 0 < 6.1, spans)
 ok("delete_item", {"track": VERB, "item": 0})
 
 # Project settings and the render settings ------------------------------------------------------
