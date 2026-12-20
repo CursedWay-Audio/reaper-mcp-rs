@@ -92,6 +92,16 @@ parents = {t.get("name"): t.get("parent") for t in tracks}
 check("folders: Kick in DRUMS, DRUMS in MIX BUS, Reverb in RETURNS",
       parents.get("Kick") == INDEX["DRUMS"] and parents.get("DRUMS") == INDEX["MIX BUS"]
       and parents.get("Reverb") == INDEX["RETURNS"] and parents.get("RETURNS") is None, parents)
+# The saved file read without REAPER (#161) agrees with the live snapshot on names, folders and FX.
+from_file = ok("read_project_file", {"path": rpp}) or {}
+file_tracks = from_file.get("tracks", [])
+check("read_project_file: same track names and parents as project_snapshot",
+      [(t.get("name"), t.get("parent")) for t in file_tracks]
+      == [(t.get("name"), t.get("parent")) for t in tracks], file_tracks)
+check("read_project_file: same FX names and enabled state per track",
+      [[(f.get("name"), f.get("enabled")) for f in t.get("fx", [])] for t in file_tracks]
+      == [[(f.get("name"), f.get("enabled")) for f in t.get("fx", [])] for t in tracks],
+      [t.get("fx") for t in file_tracks])
 vox = ok("describe_track", {"track": INDEX["Lead Vox"]}) or {}
 destinations = sorted(s.get("other_name") for s in vox.get("sends", []))
 check("Lead Vox sends to Reverb and Delay", destinations == ["Delay", "Reverb"], vox.get("sends"))

@@ -41,7 +41,11 @@ a section; REAPER keeps project keys in upper case and finds them in any case. S
 kept by REAPER for every project, until it quits or, with `persist`, for good; it cannot be listed.
 
 `project_snapshot` returns the whole project in one call: tracks, folders, faders, FX, sends, item
-counts and master FX. Compare two snapshots to see what changed. `list_plugins` lists the plugins
+counts and master FX. Compare two snapshots to see what changed. `read_project_file` reads the same
+facts from a saved `.rpp` file without REAPER, so it works while REAPER is closed or busy and on
+old projects. It reads the file as saved: unsaved changes are missing, an FX shows its plugin name
+and not a name it was renamed to, and sends are listed on their source track from the receives the
+file stores. `list_plugins` lists the plugins
 in use with their instance count and the VST3 version on disk. REAPER keeps an old DLL loaded
 after an update, so a newer version on disk needs a REAPER restart.
 

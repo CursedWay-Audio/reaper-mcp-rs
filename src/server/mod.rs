@@ -24,6 +24,7 @@ mod markers;
 mod midi;
 mod notes;
 mod outputs;
+mod project_file;
 mod regions;
 mod render;
 mod support;
@@ -75,6 +76,7 @@ impl ReaperMcp {
             + Self::batch_router()
             + Self::render_router()
             + Self::diagnostics_router()
+            + Self::project_file_router()
     }
 }
 
