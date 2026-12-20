@@ -1,6 +1,6 @@
 # Tool reference
 
-All 145 tools with their arguments, generated from the tool definitions. To change a
+All 146 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -1034,6 +1034,12 @@ Select tracks (replacing the selection, or adding with add=true); an empty list 
 |---|---|---|
 | `add` | boolean | Add to the current selection instead of replacing it. |
 | `tracks` (required) | array | Zero-based track indexes to select; an empty list clears the selection. |
+
+## `self_test`
+
+Run a self-test against this REAPER: open a throwaway project tab, create a track, add ReaEQ, insert a generated tone, render one second, discard the project and close the tab, then report each check and whether your own tabs are as they were. Leaves no project or file behind. Stops without changing anything when the new tab cannot be told from yours.
+
+No arguments.
 
 ## `set_action_state`
 
