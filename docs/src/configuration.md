@@ -7,6 +7,9 @@
 | `REAPER_MCP_DIR` | server and bridge | IPC directory. Default: `<REAPER resource directory>/reaper-mcp-bridge`. Set the same value for both. |
 | `REAPER_MCP_CLOSE_DIALOGS` | server | `1` lets the server close REAPER's blocking windows while it waits (see below). Off by default. |
 | `REAPER_MCP_REAPER_EXE` | server | Path of `reaper.exe` (Windows). `restart_bridge` starts REAPER from it when the REAPER behind the IPC directory is not running. Never used while that REAPER runs. |
+| `REAPER_MCP_ALLOWED_PATHS` | server | Directories every path argument must stay inside, separated like `PATH` (`:` on Linux and macOS, `;` on Windows). Unset: no limit. See [Security](security.md#limiting-what-the-agent-can-do). |
+| `REAPER_MCP_READ_ONLY` | server | `1` offers only the tools that change nothing (lists, reads, analysis). Off by default. |
+| `REAPER_MCP_ALLOW_ACTIONS` | server | `0` hides and refuses `run_action` and `set_action_state`. On by default. |
 
 The bridge writes its REAPER's process id, resource directory and the command id of its own script into the
 heartbeat (`health` shows `reaper_pid` and `resource_path`). It registers its script as an action for that, so

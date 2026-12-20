@@ -20,6 +20,31 @@ your keyboard while REAPER is in front.
 - Reach the network: the server talks only to its MCP client over stdio and to the bridge through
   local files.
 
+## Limiting what the agent can do
+
+Three variables in the server's environment narrow what a client can do. The server checks them
+before a call reaches REAPER, so a client cannot get around them, and `health` reports them under
+`access`.
+
+| Variable | Effect |
+|---|---|
+| `REAPER_MCP_ALLOWED_PATHS` | Every path argument (projects to open or save, media, `.mid` and `.RfxChain` files, render and template directories, files to analyse) must resolve inside one of these directories, separated like `PATH` (`:` on Linux and macOS, `;` on Windows). Symlinks are followed, so a link inside the list that points outside is refused. A path must be absolute and may not contain `..`; a file that does not exist yet is checked by its deepest existing folder. Render file names and patterns may not climb out of their directory. A listed directory that does not exist allows nothing and shows under `missing_allowed_paths` in `health`. |
+| `REAPER_MCP_READ_ONLY=1` | Only tools that change nothing are offered: lists, reads, `project_snapshot`, analysis and `health`. `batch` stays, but only with such calls. Every other tool is hidden from the tool list and refused. |
+| `REAPER_MCP_ALLOW_ACTIONS=0` | `run_action` and `set_action_state` are hidden and refused, also inside `batch`. |
+
+For example, in an MCP client configuration:
+
+```json
+"env": {
+  "REAPER_MCP_ALLOWED_PATHS": "/home/me/Music/projects:/home/me/Music/renders",
+  "REAPER_MCP_ALLOW_ACTIONS": "0"
+}
+```
+
+What these do not cover: REAPER itself still reads the media and plugins a project already uses,
+and a render without a directory argument (for example one started through an action) writes where
+the project's render settings say. With `REAPER_MCP_ALLOW_ACTIONS=0` the agent cannot start one.
+
 ## Recommendations
 
 - Back up projects before letting an agent work on them, or work on a copy.
