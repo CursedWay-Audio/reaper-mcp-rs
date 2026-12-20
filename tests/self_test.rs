@@ -91,7 +91,10 @@ impl Scripted {
                     result = json!(null);
                 }
                 let response = json!({"id": request["id"], "ok": ok, "result": result, "error": "scripted failure"});
-                fs::write(thread_dir.join("response.json"), response.to_string()).unwrap();
+                // Rename keeps the client from reading a half-written response.
+                let temporary = thread_dir.join("response.tmp");
+                fs::write(&temporary, response.to_string()).unwrap();
+                fs::rename(&temporary, thread_dir.join("response.json")).unwrap();
             }
         });
         Self {
