@@ -171,8 +171,10 @@ try {
         Write-Host '== Cockos sample projects'
         $cache = if ($env:REAPER_MCP_E2E_SAMPLES) { $env:REAPER_MCP_E2E_SAMPLES } else { Join-Path $env:LOCALAPPDATA 'reaper-mcp-e2e\samples' }
         $env:REAPER_MCP_CLOSE_DIALOGS = '1'
-        if ((Invoke-Python (Join-Path $scenarios 'samples_scenario.py') $server $ipc (Join-Path $work 'samples') $cache) -ne 0) { $status = 1 }
-        Remove-Item Env:\REAPER_MCP_CLOSE_DIALOGS -ErrorAction SilentlyContinue
+        try {
+            if ((Invoke-Python (Join-Path $scenarios 'samples_scenario.py') $server $ipc (Join-Path $work 'samples') $cache) -ne 0) { $status = 1 }
+        }
+        finally { Remove-Item Env:\REAPER_MCP_CLOSE_DIALOGS -ErrorAction SilentlyContinue }
     }
 
     Write-Host '== restart_bridge: two REAPERs, then none'
@@ -202,7 +204,6 @@ try {
         $startedPid = (Get-Content -LiteralPath $startedFile -Raw).Trim()
         if ($startedPid) { $reaper = Get-Process -Id ([int]$startedPid) -ErrorAction SilentlyContinue }
     }
-
 }
 catch { Write-Host "FAIL $($_.Exception.Message)"; $status = 1 }
 finally {
