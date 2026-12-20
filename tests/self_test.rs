@@ -38,12 +38,18 @@ impl Scripted {
         thread::spawn(move || {
             let mut tabs = vec![json!({"index": 0, "active": true})];
             let mut active = 0;
+            let mut beat = std::time::Instant::now();
             while !thread_stop.load(Ordering::SeqCst) {
-                let now = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_secs();
-                let _ = fs::write(thread_dir.join("heartbeat"), now.to_string());
+                // Rewriting the file truncates it, and a client reading in between sees no
+                // heartbeat; a test lasts well under the timeout, so refresh only rarely.
+                if beat.elapsed() > Duration::from_secs(2) {
+                    beat = std::time::Instant::now();
+                    let now = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .unwrap()
+                        .as_secs();
+                    let _ = fs::write(thread_dir.join("heartbeat"), now.to_string());
+                }
                 let Ok(bytes) = fs::read(thread_dir.join("request.json")) else {
                     thread::sleep(Duration::from_millis(10));
                     continue;
