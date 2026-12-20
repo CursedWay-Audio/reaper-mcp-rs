@@ -19,14 +19,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mcp_client import check, finish, ok, start  # noqa: E402
 
-# Folder name -> prefixes of the lower-case name parts that put a stem in it. The first group that
-# matches wins, so "Gtr_Lead" is a guitar and "Vox_Lead" a vocal.
+# Folder name -> words that put a stem in it: a name part equal to the word, or (for words of four
+# letters or more) starting with it. The first group that matches wins, so "Gtr_Lead" is a guitar
+# and "Vox_Lead" a vocal.
 GROUPS = [
-    ("DRUMS", ["kick", "kik", "bd", "snare", "sn", "hat", "hh", "tom", "oh", "ovh", "overhead", "room", "drum",
-               "cymbal", "ride", "crash", "perc", "shaker"]),
+    ("DRUMS", ["kick", "kik", "bd", "snare", "sn", "hat", "hats", "hh", "tom", "toms", "oh", "ovh", "overhead",
+               "room", "drum", "cymbal", "ride", "crash", "perc", "shaker"]),
     ("BASS", ["bass", "bs", "sub"]),
-    ("GUITARS", ["gtr", "guitar", "git", "gt"]),
-    ("KEYS", ["key", "piano", "pno", "organ", "synth", "pad", "rhodes", "wurli"]),
+    ("GUITARS", ["gtr", "gtrs", "guitar", "git", "gt"]),
+    ("KEYS", ["keys", "keyboard", "piano", "pno", "organ", "synth", "pad", "rhodes", "wurli"]),
     ("VOCALS", ["vox", "vocal", "voc", "vx", "bv", "bgv", "lead", "choir", "harmony", "backing"]),
 ]
 LEFT, RIGHT = {"l", "left"}, {"r", "right"}
@@ -39,9 +40,9 @@ def words(name):
 
 
 def group_of(name):
-    parts = words(name)
-    for group, prefixes in GROUPS:
-        if any(part.startswith(prefix) for part in parts for prefix in prefixes):
+    parts = [part.rstrip("0123456789") for part in words(name)]  # Tom1 is a tom
+    for group, names in GROUPS:
+        if any(part == word or (len(word) > 3 and part.startswith(word)) for part in parts for word in names):
             return group
     return "OTHER"
 
@@ -63,7 +64,8 @@ def seconds_of(path):
 # Self-check of the name rules, so a changed table cannot silently move stems.
 for _name, _group in [("Kick_In.wav", "DRUMS"), ("01 OH L.wav", "DRUMS"), ("KickIn.wav", "DRUMS"),
                       ("Bass_DI.wav", "BASS"), ("Gtr_Lead.wav", "GUITARS"), ("Vox_Lead.wav", "VOCALS"),
-                      ("Piano_R.wav", "KEYS"), ("Click.wav", "OTHER")]:
+                      ("Piano_R.wav", "KEYS"), ("Click.wav", "OTHER"), ("Tom1.wav", "DRUMS"),
+                      ("Snap.wav", "OTHER"), ("Tomorrow.wav", "OTHER")]:
     assert group_of(_name) == _group, (_name, group_of(_name))
 assert pan_of("Gtr_L.wav") < 0 < pan_of("OH_R.wav") and pan_of("Gtr_Lead.wav") == 0
 
@@ -87,7 +89,7 @@ if __name__ == "__main__":
     for group in order:
         tracks.append((group, None, group))
         tracks.extend((name, path, group) for name, path in stems[group])
-    folder_of = {name: i for i, (name, path, _) in enumerate(tracks) if not path}
+    folder_of = {group: i for i, (_, path, group) in enumerate(tracks) if not path}
     track_of = {path: i for i, (_, path, _) in enumerate(tracks) if path}
     for i, (name, path, group) in enumerate(tracks):
         ok("create_track", {"name": name})
@@ -135,9 +137,11 @@ if __name__ == "__main__":
               and abs(item.get("length", -1) - lengths[path]) < 0.1, listed)
 
     # Editing ---------------------------------------------------------------------------------
-    would = ok("normalize_items", {"tracks": list(track_of.values()), "target_db": -6, "dry_run": True}) or {}
-    check("normalizing every stem would touch every item", len(would.get("items", [])) == len(files), would)
     live = [p for p in files if (analyses[p].get("peak_dbfs") or -150) > -60]
+    would = ok("normalize_items", {"tracks": list(track_of.values()), "target_db": -6, "dry_run": True}) or {}
+    # A silent stem (an unused click, say) may be skipped, a loud one never.
+    check("normalizing would touch every stem that is not silent", len(live) <= len(would.get("items", [])) <= len(files),
+          (len(live), would))
     check("at least one stem is not silent", bool(live), "all stems are silent")
     if live:
         loudest = max(live, key=lambda p: analyses[p]["peak_dbfs"])
@@ -178,9 +182,11 @@ if __name__ == "__main__":
     after = ok("project_snapshot") or {}
     check("the reopened project matches the saved one", before.get("tracks") == after.get("tracks"),
           [t.get("name") for t in after.get("tracks", [])])
-    reopened = ok("list_items", {"track": next(iter(track_of.values()))}) or []
-    check("the reopened project still points at the stem file",
-          len(reopened) == 1 and os.path.exists(files[0]), reopened)
+    for path, i in track_of.items():
+        takes = ok("list_takes", {"track": i, "item": 0}) or []
+        sources = [os.path.normcase(os.path.normpath(t.get("source") or t.get("file") or "")) for t in takes]
+        check(f"{os.path.basename(path)}: the reopened item plays the stem file",
+              sources == [os.path.normcase(os.path.normpath(path))], takes)
 
     projects = ok("list_projects") or {}
     tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects

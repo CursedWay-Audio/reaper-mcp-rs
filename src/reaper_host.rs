@@ -178,11 +178,21 @@ foreach ($process in $reaperProcesses) {
 ConvertTo-Json -InputObject ([pscustomobject]@{target_title_prefix=$prefix;target_window_class='#32770';post_message='WM_CLOSE';posted_count=$posted.Count;posted_windows=@($posted.ToArray());closed_verified=$false}) -Depth 5 -Compress
 "#;
 
-/// Post WM_CLOSE only to owned REAPER dialogs whose title starts exactly with
-/// `title_prefix`, in the REAPER process `pid` when given (the one behind the IPC directory; with
-/// none every REAPER process is searched). The result records posted messages, not closure.
+/// The REAPER process `close_reaper_fx_windows` may touch: the one the heartbeat names. Without it
+/// (no heartbeat, or an older bridge) nothing is closed, so a dialog of another REAPER is never hit.
+pub(crate) fn close_target(pid: Option<u32>) -> Result<u32> {
+    pid.ok_or_else(|| {
+        anyhow!(
+            "the heartbeat names no REAPER process, so no window is closed: reload the bridge \
+             (restart_bridge) or close the dialog by hand"
+        )
+    })
+}
+
+/// Post WM_CLOSE only to owned dialogs of the REAPER process `pid` whose title starts exactly
+/// with `title_prefix`. The result records posted messages, not closure.
 #[cfg(windows)]
-pub fn close_reaper_fx_windows(title_prefix: &str, pid: Option<u32>) -> Result<Value> {
+pub fn close_reaper_fx_windows(title_prefix: &str, pid: u32) -> Result<Value> {
     if title_prefix.trim().is_empty() {
         return Err(anyhow!("title_prefix must not be empty"));
     }
@@ -191,10 +201,7 @@ pub fn close_reaper_fx_windows(title_prefix: &str, pid: Option<u32>) -> Result<V
         &[
             ("REAPER_MCP_TITLE_PREFIX", title_prefix),
             ("REAPER_MCP_TITLES", ""),
-            (
-                "REAPER_MCP_PID",
-                &pid.map(|pid| pid.to_string()).unwrap_or_default(),
-            ),
+            ("REAPER_MCP_PID", &pid.to_string()),
         ],
     )
 }
@@ -207,7 +214,7 @@ pub fn inspect_reaper_windows() -> Result<Value> {
 }
 
 #[cfg(not(windows))]
-pub fn close_reaper_fx_windows(_title_prefix: &str, _pid: Option<u32>) -> Result<Value> {
+pub fn close_reaper_fx_windows(_title_prefix: &str, _pid: u32) -> Result<Value> {
     Err(anyhow!(
         "REAPER window control is available only on Windows"
     ))
@@ -444,7 +451,14 @@ pub fn close_blocking_dialogs(_pid: Option<u32>) -> Vec<String> {
 mod tests {
     use serde_json::json;
 
-    use super::first_dialog;
+    use super::{close_target, first_dialog};
+
+    #[test]
+    fn close_target_is_the_heartbeat_pid_and_refuses_without_one() {
+        assert_eq!(close_target(Some(7)).unwrap(), 7);
+        let error = close_target(None).unwrap_err().to_string();
+        assert!(error.contains("names no REAPER process"), "{error}");
+    }
 
     #[test]
     fn first_dialog_reports_the_owned_modal_window_with_its_text_and_buttons() {

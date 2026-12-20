@@ -7,6 +7,7 @@ directory. Checks that each server reaches only its own REAPER, and that two ser
 work on one REAPER at the same time.
 """
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -56,16 +57,21 @@ check("B was not touched", [t.get("name") for t in b.ok("list_tracks") or []] ==
 # close_reaper_fx_windows closes a dialog only in the REAPER behind its own IPC directory (#148):
 # with a window open in A, server B posts nothing, and server A closes it.
 if sys.platform == "win32":
-    notes = os.path.join(tempfile.mkdtemp(prefix="reaper-mcp-e2e-"), "shows-notes.rpp")
+    folder = tempfile.mkdtemp(prefix="reaper-mcp-e2e-")
+    notes = os.path.join(folder, "shows-notes.rpp")
     with open(notes, "w", encoding="utf-8", newline="\n") as f:
         f.write('<REAPER_PROJECT 0.1 "7.0/win64" 1700000000\n  <NOTES 1 2\n    |shown\n  >\n  TEMPO 120 4 4\n>\n')
     opened = {}
-    opener = threading.Thread(target=lambda: opened.update(r=a.call("open_project", {"path": notes, "discard_unsaved": True})))
+    opener = threading.Thread(target=lambda: opened.update(r=a.call("open_project", {"path": notes, "discard_unsaved": True})),
+                              daemon=True)
     opener.start()
-    for _ in range(30):  # the window is up once the open has not returned and a dialog is listed
+    shown = False
+    for _ in range(30):  # the window is up once a dialog is listed
         time.sleep(1)
-        if "Project Settings" in str(second.call("inspect_reaper_windows")[1]):
+        shown = "Project Settings" in str(second.call("inspect_reaper_windows")[1])
+        if shown:
             break
+    check("REAPER A shows its Project Settings window", shown)
     posted_b = (b.ok("close_reaper_fx_windows", {"title_prefix": "Project Settings"}) or {}).get("posted_count")
     check("server B posts WM_CLOSE to nothing: the window belongs to REAPER A", posted_b == 0, posted_b)
     check("the window in A is still open", "Project Settings" in str(second.call("inspect_reaper_windows")[1]))
@@ -73,7 +79,7 @@ if sys.platform == "win32":
     check("server A closes it", posted_a == 1, posted_a)
     opener.join()
     check("the open in A finished after its window was closed", (opened.get("r") or [False])[0], opened.get("r"))
-    os.remove(notes)
+    shutil.rmtree(folder, ignore_errors=True)
 
 second.close()
 b.close()
