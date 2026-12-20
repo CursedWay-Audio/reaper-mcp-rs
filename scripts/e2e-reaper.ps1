@@ -5,7 +5,7 @@
 #   scripts\e2e-reaper.ps1 [-Samples] [-KeepWork] -ReaperDir <REAPER directory>
 #
 # -Samples also runs the old sample projects Cockos publishes (downloaded once into
-# %LOCALAPPDATA%\reaper-mcp-e2e\samples; they are not part of this repository).
+# %LOCALAPPDATA%\reaper-mcp-e2e\samples, or REAPER_MCP_E2E_SAMPLES when set; they are not part of this repository).
 #
 # The directory is the one with reaper.exe and a reaper.ini (a portable install), so the run leaves
 # %APPDATA%\REAPER alone (only the optional restart_bridge step uses the bridge installed there). Use a copy kept for testing: the bridge is installed into it and starts
@@ -95,6 +95,8 @@ function Invoke-PythonWatching {
         }
         Start-Sleep -Seconds 1
     }
+    # Without WaitForExit the exit code of a process started with -PassThru can read as empty.
+    $scenario.WaitForExit()
     return $scenario.ExitCode
 }
 
@@ -165,6 +167,14 @@ try {
     Stop-Reaper $second
     $second = $null
 
+    if ($Samples) {
+        Write-Host '== Cockos sample projects'
+        $cache = if ($env:REAPER_MCP_E2E_SAMPLES) { $env:REAPER_MCP_E2E_SAMPLES } else { Join-Path $env:LOCALAPPDATA 'reaper-mcp-e2e\samples' }
+        $env:REAPER_MCP_CLOSE_DIALOGS = '1'
+        if ((Invoke-Python (Join-Path $scenarios 'samples_scenario.py') $server $ipc (Join-Path $work 'samples') $cache) -ne 0) { $status = 1 }
+        Remove-Item Env:\REAPER_MCP_CLOSE_DIALOGS -ErrorAction SilentlyContinue
+    }
+
     Write-Host '== restart_bridge: two REAPERs, then none'
     # The second REAPER runs from a copy of the executable with its own resource directory.
     $other = Join-Path $work 'reaper-other'
@@ -193,13 +203,6 @@ try {
         if ($startedPid) { $reaper = Get-Process -Id ([int]$startedPid) -ErrorAction SilentlyContinue }
     }
 
-    if ($Samples) {
-        Write-Host '== Cockos sample projects'
-        $cache = Join-Path $env:LOCALAPPDATA 'reaper-mcp-e2e\samples'
-        $env:REAPER_MCP_CLOSE_DIALOGS = '1'
-        if ((Invoke-Python (Join-Path $scenarios 'samples_scenario.py') $server $ipc (Join-Path $work 'samples') $cache) -ne 0) { $status = 1 }
-        Remove-Item Env:\REAPER_MCP_CLOSE_DIALOGS -ErrorAction SilentlyContinue
-    }
 }
 catch { Write-Host "FAIL $($_.Exception.Message)"; $status = 1 }
 finally {
