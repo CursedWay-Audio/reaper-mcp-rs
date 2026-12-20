@@ -147,6 +147,8 @@ impl ReaperMcp {
         let mut health = self.bridge.health();
         if let Some(object) = health.as_object_mut() {
             object.insert("access".into(), self.policy.describe());
+            let offered = self.router.list_all().len();
+            object.insert("tools".into(), self.policy.describe_tools(offered));
         }
         tool_result(Ok(health))
     }

@@ -10,6 +10,11 @@
 | `REAPER_MCP_ALLOWED_PATHS` | server | Directories every path argument must stay inside, separated like `PATH` (`:` on Linux and macOS, `;` on Windows). Unset: no limit. See [Security](security.md#limiting-what-the-agent-can-do). |
 | `REAPER_MCP_READ_ONLY` | server | `1` offers only the tools that change nothing (lists, reads, analysis). Off by default. |
 | `REAPER_MCP_ALLOW_ACTIONS` | server | `0` hides and refuses `run_action` and `set_action_state`. On by default. |
+| `REAPER_MCP_PROFILE` | server | `mixing`, `midi`, `render`, `analysis` or `full` (default). A profile offers a core set (`health`, `batch`, `list_tracks`, `undo`, ...) and the tools of its area; the rest are not registered, so their schemas cost no tokens. An unknown name falls back to `full`; `health` reports it as `tools.profile_error`. |
+| `REAPER_MCP_DISABLED_TOOLS` | server | Tool names separated by commas, hidden on top of the profile (for example `run_action,render_project`). |
+
+`health` reports the active profile, the disabled tools and the number of tools offered under `tools`. A call to a
+hidden tool is refused with the variable that hid it and never reaches REAPER. The tool reference stays generated for the full set.
 
 The bridge writes its REAPER's process id, resource directory and the command id of its own script into the
 heartbeat (`health` shows `reaper_pid` and `resource_path`). It registers its script as an action for that, so

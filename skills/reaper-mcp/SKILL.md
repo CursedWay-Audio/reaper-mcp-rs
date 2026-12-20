@@ -5,7 +5,7 @@ description: Work on a real REAPER project through the reaper-mcp-rs tools: expo
 
 # reaper-mcp recipes
 
-Always call `health()` first. Never close, quit or kill REAPER. Track arguments are zero-based; -1 is master.
+Always call `health()` first; `tools` in its reply names the active profile (`REAPER_MCP_PROFILE`) and the tools the user switched off (`REAPER_MCP_DISABLED_TOOLS`): a tool that is not listed is hidden on purpose, so ask the user instead of looking for a way around it. Never close, quit or kill REAPER. Track arguments are zero-based; -1 is master.
 
 ## Recover when REAPER is busy or a dialog is open
 1. `health()`: busy means a long command is running; wait and call `health()` again.

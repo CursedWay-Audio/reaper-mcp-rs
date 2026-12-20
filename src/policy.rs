@@ -14,6 +14,8 @@ use std::{
 
 use serde_json::Value;
 
+use crate::profile::{parse_disabled, Profile};
+
 /// Tools that read REAPER, a project or a file and change nothing. A tool missing here is treated
 /// as one that changes something, so a new tool is hidden in read-only mode until it is listed.
 pub const READ_ONLY_TOOLS: &[&str] = &[
@@ -130,6 +132,12 @@ pub struct Policy {
     allowed_paths: Option<Vec<PathBuf>>,
     /// Allow-list entries that do not exist, so they allow nothing (reported by `health`).
     missing_paths: Vec<PathBuf>,
+    /// The tool subset of `REAPER_MCP_PROFILE` (#151).
+    profile: Profile,
+    /// Tools named in `REAPER_MCP_DISABLED_TOOLS`.
+    disabled: Vec<String>,
+    /// Why `REAPER_MCP_PROFILE` was not applied (an unknown name), reported by `health`.
+    profile_error: Option<String>,
 }
 
 impl Policy {
@@ -141,13 +149,31 @@ impl Policy {
         }
     }
 
-    /// From `REAPER_MCP_READ_ONLY`, `REAPER_MCP_ALLOW_ACTIONS` and `REAPER_MCP_ALLOWED_PATHS`.
+    /// From `REAPER_MCP_READ_ONLY`, `REAPER_MCP_ALLOW_ACTIONS`, `REAPER_MCP_ALLOWED_PATHS`,
+    /// `REAPER_MCP_PROFILE` and `REAPER_MCP_DISABLED_TOOLS`.
     pub fn from_env() -> Self {
-        Self::from_vars(
+        let mut policy = Self::from_vars(
             std::env::var_os("REAPER_MCP_READ_ONLY"),
             std::env::var_os("REAPER_MCP_ALLOW_ACTIONS"),
             std::env::var_os("REAPER_MCP_ALLOWED_PATHS"),
-        )
+        );
+        let profile = std::env::var("REAPER_MCP_PROFILE").unwrap_or_default();
+        let disabled = std::env::var("REAPER_MCP_DISABLED_TOOLS").unwrap_or_default();
+        // An unknown profile must not silently hide tools: fall back to `full` and say so.
+        match Profile::parse(&profile) {
+            Ok(profile) => policy.profile = profile,
+            Err(error) => policy.profile_error = Some(error),
+        }
+        policy.disabled = parse_disabled(&disabled);
+        policy
+    }
+
+    /// The same rules with a tool profile and a list of disabled tools.
+    pub fn with_tools(mut self, profile: Profile, disabled: Vec<String>) -> Self {
+        self.profile = profile;
+        self.disabled = disabled;
+        self.profile_error = None;
+        self
     }
 
     /// The same as [`Policy::from_env`], from given values.
@@ -179,6 +205,9 @@ impl Policy {
 
     /// Whether the tool is offered at all under these rules.
     pub fn offers(&self, tool: &str) -> bool {
+        if !self.profile.includes(tool) || self.disabled.iter().any(|name| name == tool) {
+            return false;
+        }
         if self.read_only && tool != "batch" && !READ_ONLY_TOOLS.contains(&tool) {
             return false;
         }
@@ -233,11 +262,26 @@ impl Policy {
     fn refusal(&self, tool: &str) -> String {
         if self.read_only && !READ_ONLY_TOOLS.contains(&tool) {
             format!("{tool} is not available: the server runs read-only (REAPER_MCP_READ_ONLY)")
+        } else if self.disabled.iter().any(|name| name == tool) {
+            format!("{tool} is switched off (REAPER_MCP_DISABLED_TOOLS)")
+        } else if !self.profile.includes(tool) {
+            let profile = self.profile.name();
+            format!("{tool} is not in the {profile} profile (REAPER_MCP_PROFILE)")
         } else if ACTION_TOOLS.contains(&tool) {
             format!("{tool} is switched off (REAPER_MCP_ALLOW_ACTIONS=0)")
         } else {
             format!("{tool} is not available")
         }
+    }
+
+    /// The profile and the disabled tools, with the count of tools offered, for `health`.
+    pub fn describe_tools(&self, offered: usize) -> Value {
+        serde_json::json!({
+            "profile": self.profile.name(),
+            "disabled": self.disabled,
+            "offered": offered,
+            "profile_error": self.profile_error,
+        })
     }
 
     /// The rules as `health` reports them.
