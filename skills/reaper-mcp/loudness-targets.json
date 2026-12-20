@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "about": "Loudness and true-peak figures for checking a master with analyze_audio. Platform figures are the normalisation level each service plays at, from its own documentation or the AES/EBU/ATSC documents named in source; a louder master is turned down, not rewarded. Genre figures are typical ranges of commercial masters, a starting point to compare against, never a rule. Units: LUFS integrated (ITU-R BS.1770), dBTP true peak.",
+  "platforms": [
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "integrated_lufs": -14,
+      "max_true_peak_dbtp": -1,
+      "notes": "Normal setting. Loud plays at -11 LUFS and Quiet at -19 LUFS. For masters louder than -14 LUFS keep true peak below -2 dBTP to avoid encoding distortion.",
+      "source": "Spotify for Artists, Loudness normalization"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "integrated_lufs": -14,
+      "max_true_peak_dbtp": -1,
+      "notes": "Turns louder uploads down to the reference; quieter ones are not turned up. True peak: the general -1 dBTP headroom for lossy encoding.",
+      "source": "AES TD1008 discussion of platform references"
+    },
+    {
+      "id": "apple_music",
+      "name": "Apple Music",
+      "integrated_lufs": -16,
+      "max_true_peak_dbtp": -1,
+      "notes": "Sound Check level. True peak: the general -1 dBTP headroom for lossy encoding.",
+      "source": "Apple Music Sound Check reference level"
+    },
+    {
+      "id": "aes_streaming_music",
+      "name": "Streaming music (AES TD1008)",
+      "integrated_lufs": -16,
+      "max_true_peak_dbtp": -1,
+      "notes": "Recommended distribution loudness for music; speech and mixed content -18 LUFS.",
+      "source": "AES TD1008"
+    },
+    {
+      "id": "ebu_r128",
+      "name": "Broadcast, Europe (EBU R 128)",
+      "integrated_lufs": -23,
+      "max_true_peak_dbtp": -1,
+      "notes": "Programme loudness with a tolerance of about +/-1 LU for live programmes.",
+      "source": "EBU R 128"
+    },
+    {
+      "id": "atsc_a85",
+      "name": "Broadcast, US (ATSC A/85)",
+      "integrated_lufs": -24,
+      "max_true_peak_dbtp": -2,
+      "notes": "LKFS is the same scale as LUFS.",
+      "source": "ATSC A/85"
+    }
+  ],
+  "genres": [
+    {
+      "id": "metal",
+      "name": "Metal",
+      "integrated_lufs_range": [
+        -10,
+        -7
+      ],
+      "max_true_peak_dbtp": -1
+    },
+    {
+      "id": "rock",
+      "name": "Rock",
+      "integrated_lufs_range": [
+        -11,
+        -8
+      ],
+      "max_true_peak_dbtp": -1
+    },
+    {
+      "id": "pop",
+      "name": "Pop",
+      "integrated_lufs_range": [
+        -11,
+        -8
+      ],
+      "max_true_peak_dbtp": -1
+    },
+    {
+      "id": "electronic",
+      "name": "Electronic, dance",
+      "integrated_lufs_range": [
+        -10,
+        -7
+      ],
+      "max_true_peak_dbtp": -1
+    },
+    {
+      "id": "hip_hop",
+      "name": "Hip hop",
+      "integrated_lufs_range": [
+        -11,
+        -8
+      ],
+      "max_true_peak_dbtp": -1
+    },
+    {
+      "id": "acoustic",
+      "name": "Acoustic, folk, jazz",
+      "integrated_lufs_range": [
+        -16,
+        -12
+      ],
+      "max_true_peak_dbtp": -1
+    },
+    {
+      "id": "classical",
+      "name": "Classical, orchestral",
+      "integrated_lufs_range": [
+        -23,
+        -16
+      ],
+      "max_true_peak_dbtp": -1
+    }
+  ]
+}

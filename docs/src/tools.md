@@ -296,6 +296,12 @@ covering the whole item is left alone. The pieces stay where they are (gaps rema
 on by default and only reports the cuts and the seconds they would remove; pass `dry_run: false`
 to apply them as one undo step. Splitting at transients is not a tool yet (#154).
 
+To judge the numbers, the server offers the MCP resource `reaper-mcp://loudness-targets` (JSON, the
+same file as `skills/reaper-mcp/loudness-targets.json`): the integrated loudness and true-peak
+maximum that streaming platforms and broadcast standards play at (Spotify, YouTube, Apple Music,
+AES TD1008, EBU R 128, ATSC A/85), each with its source, and typical ranges of commercial masters by
+genre as a starting point. The skill's master recipe compares `analyze_audio` against them.
+
 ## Batches and actions
 
 `batch` runs a list of `{tool, args}` in one call and stops at the first error
