@@ -25,6 +25,8 @@ pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) const HEARTBEAT_GRACE: Duration = Duration::from_secs(5);
 pub(crate) const LONG_TIMEOUT: Duration = Duration::from_secs(300);
 pub(crate) const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(5);
+/// The bridge writes the step a `batch` has reached ("2 of 3: render_project") here.
+const PROGRESS_FILE: &str = "progress.txt";
 
 #[derive(Clone)]
 pub struct BridgeClient {
@@ -272,6 +274,18 @@ impl BridgeClient {
 
     /// Sends one command and waits up to `timeout` for its response.
     pub fn call(&self, command: &str, args: Value, timeout: Duration) -> Result<Value> {
+        self.call_progress(command, args, timeout, &mut |_| {})
+    }
+
+    /// Like `call`, and tells `progress` what the wait looks like at the start and then every
+    /// second: the step a `batch` has reached, and that REAPER is busy or a dialog is open.
+    pub fn call_progress(
+        &self,
+        command: &str,
+        args: Value,
+        timeout: Duration,
+        progress: &mut dyn FnMut(String),
+    ) -> Result<Value> {
         // Other server processes (other agents) may use the same REAPER: one request at a time.
         let _turn = self.wait_for_turn(command, timeout)?;
         // A long REAPER operation (project load, render) stalls the heartbeat;
@@ -307,6 +321,7 @@ impl BridgeClient {
         let response_path = self.dir.join("response.json");
 
         let _ = fs::remove_file(&response_path);
+        let _ = fs::remove_file(self.dir.join(PROGRESS_FILE));
         let bytes = serde_json::to_vec(&request)?;
         let mut file = File::create(&request_tmp)?;
         file.write_all(&bytes)?;
@@ -316,7 +331,13 @@ impl BridgeClient {
         let deadline = std::time::Instant::now() + timeout;
         let mut closed: Vec<String> = Vec::new();
         let mut next_dialog_check = std::time::Instant::now() + HEARTBEAT_TIMEOUT;
+        let started = std::time::Instant::now();
+        let mut next_progress = started;
         while std::time::Instant::now() < deadline {
+            if std::time::Instant::now() >= next_progress {
+                next_progress += Duration::from_secs(1);
+                progress(self.progress_message(command, started.elapsed()));
+            }
             // A modal window stops REAPER and its heartbeat; with dialog closing on, close the
             // known blocking windows (once a second while the heartbeat is stale).
             if let Some(closer) = &self.closer {
@@ -373,6 +394,26 @@ impl BridgeClient {
         Err(anyhow!(
             "REAPER command {command} timed out after {timeout:?}"
         ))
+    }
+
+    /// What a waiting call can say: the step the bridge wrote, how long it has waited, and that
+    /// REAPER is busy (no heartbeat) with the dialog that may be the reason.
+    fn progress_message(&self, command: &str, waited: Duration) -> String {
+        let step = fs::read_to_string(self.dir.join(PROGRESS_FILE)).unwrap_or_default();
+        let mut message = match step.trim() {
+            "" => format!("waiting for {command} ({} s)", waited.as_secs()),
+            step => format!("{step} ({} s)", waited.as_secs()),
+        };
+        if let Ok(age) = self.heartbeat_age() {
+            if age > HEARTBEAT_TIMEOUT {
+                message.push_str(&format!(
+                    "; REAPER is busy, no heartbeat for {} s.{}",
+                    age.as_secs(),
+                    self.open_dialog_note()
+                ));
+            }
+        }
+        message
     }
 
     /// " A dialog is open: <title>." when the finder sees one, otherwise nothing.

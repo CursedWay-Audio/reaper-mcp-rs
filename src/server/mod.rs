@@ -13,6 +13,7 @@ use serde_json::json;
 mod actions;
 mod analysis;
 mod automation;
+mod batch;
 mod containers;
 mod diagnostics;
 mod groups;
@@ -60,6 +61,7 @@ impl ReaperMcp {
             + Self::analysis_router()
             + Self::notes_router()
             + Self::actions_router()
+            + Self::batch_router()
             + Self::diagnostics_router()
     }
 }
@@ -715,14 +717,6 @@ impl ReaperMcp {
     ) -> CallToolResult {
         let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(3600));
         bridge_tool_timeout(&self.bridge, "render_variants", to_args(&args), timeout).await
-    }
-
-    #[tool(
-        description = "Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step."
-    )]
-    async fn batch(&self, Parameters(args): Parameters<BatchArgs>) -> CallToolResult {
-        let timeout = Duration::from_secs(args.timeout_seconds.unwrap_or(3600));
-        bridge_tool_timeout(&self.bridge, "batch", to_args(&args), timeout).await
     }
 
     #[tool(
