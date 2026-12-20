@@ -57,5 +57,7 @@ the platforms that have never run end to end.
 
 ## Later
 
+- Work found by studying eight other REAPER MCP servers, with priorities: [docs/ROADMAP.md](docs/ROADMAP.md).
+
 - The plugin version REAPER has actually loaded, not only the one on disk ([#58](https://github.com/ansromanov/reaper-mcp-rs/issues/58)).
 - Track visibility, heights and layouts.
