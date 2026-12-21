@@ -32,6 +32,13 @@ impl ReaperMcp {
     }
 
     #[tool(
+        description = "Render an item with its take and track FX into a new take (REAPER's apply FX to items, stereo), keeping the original as another take. The frozen take becomes active. Returns the item's takes."
+    )]
+    async fn freeze_item_fx(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "freeze_item_fx", to_args(&args)).await
+    }
+
+    #[tool(
         description = "Add a take with the active take's content reversed, keeping the original as another take. The reversed take becomes active."
     )]
     async fn reverse_items(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {

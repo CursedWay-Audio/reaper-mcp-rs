@@ -1,6 +1,6 @@
 # Tool reference
 
-All 160 tools with their arguments, generated from the tool definitions. To change a
+All 161 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -443,6 +443,15 @@ Show the text a plugin displays for a normalized parameter value, without changi
 | `param` (required) | ParamRef | Parameter index or name. |
 | `track` (required) | integer |  |
 | `value` (required) | number | Normalized value 0..1 to format. |
+
+## `freeze_item_fx`
+
+Render an item with its take and track FX into a new take (REAPER's apply FX to items, stereo), keeping the original as another take. The frozen take becomes active. Returns the item's takes.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `get_action_state`
 
