@@ -1,6 +1,6 @@
 # Tool reference
 
-All 154 tools with their arguments, generated from the tool definitions. To change a
+All 168 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -117,6 +117,24 @@ Run several tools in one call: calls is a list of {tool, args}. Stops at the fir
 | `calls` (required) | array |  |
 | `continue_on_error` | boolean | Keep going after a failed call (default false: stop at the first error). |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
+
+## `chord_progression`
+
+Write a chord progression as a new MIDI item on a track: chord names (root A-G with # or b; maj, m, 7, maj7, m7, dim, dim7, aug, sus2, sus4, 6, m6, 9, add9, 5; slash bass such as F/C) become root-position notes, one chord after another, each lasting beats_per_chord (default beats_per_bar, default 4). style is block (default), strum (strum_ms apart, default 25) or arpeggio (arpeggio_step_beats per note, default 0.5, cycling up through the chord). octave sets the root register (default 3, root C3 = 48) and velocity the loudness (default 90). The tempo is constant: times come from bpm, not from the project's tempo map. The item spans the whole progression from start_seconds (default 0). Every chord and parameter is checked before anything is written, so a bad chord is rejected and no item is created. Returns the new item index, so list_midi_notes can read it back.
+
+| Argument | Type | Description |
+|---|---|---|
+| `arpeggio_step_beats` | number | arpeggio: length of each note in beats (default 0.5). |
+| `beats_per_bar` | integer | Beats in a bar (default 4). |
+| `beats_per_chord` | number | Beats each chord lasts (default: beats_per_bar). |
+| `bpm` (required) | number | Tempo in beats per minute, greater than 0. Constant: the project's tempo map is not read. |
+| `chords` (required) | array | Chord names in order, for example ["C", "Am7", "F/C", "G7"]. Root A-G with # or b; qualities maj, m (min, -), 7, maj7 (M7), m7, dim, dim7, aug (+), sus2, sus4, 6, m6, 9, add9, 5; an optional slash bass such as F/C. |
+| `octave` | integer | Octave of the chord roots, -1 to 9; 4 puts C at middle C, 60 (default 3). |
+| `start_seconds` | number | Project time in seconds where the item starts (default 0). |
+| `strum_ms` | number | strum: delay between successive notes in milliseconds (default 25). |
+| `style` | ChordStyle | How a chord is played (default block). |
+| `track` (required) | integer | Zero-based track index. |
+| `velocity` | integer | Velocity 1-127 (default 90). |
 
 ## `close_project_tab`
 
@@ -318,6 +336,14 @@ Delete MIDI notes by index, or every note matching a pitch and/or time range, or
 | `start_seconds` | number | Instead of indexes: delete notes starting at or after this time. |
 | `track` (required) | integer | Zero-based track index. |
 
+## `delete_mixer_snapshot`
+
+Delete a mixer snapshot from the current project. Fails when the name is invalid or no snapshot has that name.
+
+| Argument | Type | Description |
+|---|---|---|
+| `name` (required) | string | Snapshot name; saving under an existing name replaces it. |
+
 ## `delete_track`
 
 Delete a track. With with_children also everything inside a folder track. The master track cannot be deleted.
@@ -334,6 +360,51 @@ Everything that sets the level and sound of one track: fader, pan, whole-chain F
 | Argument | Type | Description |
 |---|---|---|
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
+## `diff_mixer_snapshots`
+
+Compare mixer snapshot a with snapshot b, or with the mixer as it is now when b is omitted. Returns changes (track, field, from, to; volume_db, pan, mute, solo, phase_inverted, fx_enabled, fx_enabled:&lt;name&gt;, fx when the chain changed), added_tracks and removed_tracks. Changes nothing.
+
+| Argument | Type | Description |
+|---|---|---|
+| `a` (required) | string | The snapshot to compare from. |
+| `b` | string | The snapshot to compare to; omitted compares with the mixer as it is now. |
+
+## `discover_drum_map`
+
+Read the track's MIDI note map (drum map) for pitches 0-127: pitch, name and channel of every note name, from an instrument that exposes them or a loaded note name file. channel -1 names all channels; 0-15 names one channel. Empty when the track has no note names.
+
+| Argument | Type | Description |
+|---|---|---|
+| `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
+## `drum_pattern`
+
+Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MIDI pitch and an equal-length grid of x hits and - rests; beat timing uses the supplied tempo, start, step and note length; optional swing (50-75 percent) delays odd steps.
+
+| Argument | Type | Description |
+|---|---|---|
+| `groove` | string | Named groove applied as swing. `shuffle` places off-beats at 66.7% of each pair. |
+| `item` (required) | integer | Zero-based MIDI item index on the track. |
+| `note_length_beats` (required) | number | Note duration in quarter-note beats; must not exceed `step_beats`. |
+| `rows` (required) | array | Rows with explicit MIDI pitch and equal-length `x`/`-` grid. |
+| `start_seconds` (required) | number | Pattern start in project seconds. |
+| `step_beats` (required) | number | Distance between grid cells in quarter-note beats. |
+| `swing` | number | Swing as the percent of each step pair at which the off-beat (odd) step lands: 50 is straight (default), 66.7 is triplet, up to 75. Note lengths are unchanged. |
+| `tempo_bpm` (required) | number | Tempo used to convert beat positions to seconds. |
+| `track` (required) | integer | Zero-based track index. |
+| `velocity` | integer | MIDI velocity, 1-127 (default 100). |
+
+## `duplicate_items`
+
+Repeat items of one track after themselves: count copies of the block, each shifted by one more offset_seconds (default: the block's length, so the copies follow it back to back). Takes, MIDI, fades and FX are kept. Returns the new items' positions.
+
+| Argument | Type | Description |
+|---|---|---|
+| `count` | integer | How many copies to make (default 1, at most 256). |
+| `items` (required) | array | Zero-based indexes of the items to repeat (`list_items`), treated as one block. |
+| `offset_seconds` | number | Shift between one copy and the next, in seconds. Default: the length of the block, so the copies follow it back to back. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `edit_midi`
 
@@ -402,6 +473,15 @@ Show the text a plugin displays for a normalized parameter value, without changi
 | `track` (required) | integer |  |
 | `value` (required) | number | Normalized value 0..1 to format. |
 
+## `freeze_item_fx`
+
+Render an item with its take and track FX into a new take (REAPER's apply FX to items, stereo), keeping the original as another take. The frozen take becomes active. Returns the item's takes.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `get_action_state`
 
 Read an action's name and on/off state (on, off, or null for an action without one), by numeric ID or named command.
@@ -409,6 +489,16 @@ Read an action's name and on/off state (on, off, or null for an action without o
 | Argument | Type | Description |
 |---|---|---|
 | `command_id` (required) | ActionId | Numeric action ID or a named command such as `_SWS_SAVEALLSELTRK`. |
+
+## `get_eq_bands`
+
+Read the bands of a ReaEQ without knowing its parameter layout: per band the frequency, gain and Q (parameter index, normalized and formatted value) and whether it is enabled. Set a value with set_fx_param using the returned parameter index and display_value.
+
+| Argument | Type | Description |
+|---|---|---|
+| `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `get_ext_state`
 
@@ -516,6 +606,15 @@ List the track groups a track belongs to, with the parameters it leads and follo
 Read the transport: state (stopped, playing, paused, recording), play position, edit cursor (seconds and bar.beat), time selection and loop range (null when empty) and whether repeat is on.
 
 No arguments.
+
+## `glue_items`
+
+Glue the given items of one track into one new item, rendered with their FX (REAPER's glue, ignoring the time selection). Other items keep their selection; the glued item ends up selected. Returns its index, position and length.
+
+| Argument | Type | Description |
+|---|---|---|
+| `items` (required) | array | Zero-based indexes of the items to glue (`list_items`). |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `go_to_marker`
 
@@ -709,6 +808,12 @@ List the notes of a MIDI item: start/end in project seconds, pitch, velocity, ch
 | `pitch` | integer | Only notes of this MIDI pitch (the per-pitch counts always cover all notes). |
 | `track` (required) | integer | Zero-based track index. |
 
+## `list_mixer_snapshots`
+
+List mixer snapshots saved in the current project's ExtState, sorted by name.
+
+No arguments.
+
 ## `list_outputs`
 
 List the audio outputs of the machine (1-based channel and name), for hardware outputs.
@@ -789,6 +894,19 @@ List automation envelopes of a track: volume, trim, pan, width and mute envelope
 List current REAPER tracks with zero-based indexes, names, GUIDs, and volume.
 
 No arguments.
+
+## `measure_change`
+
+Measure, change, measure again, and undo the change unless it worked: runs the calls (as batch does) between two analyses of a track, or of one item when item is given (as analyze_track or analyze_item: items before track FX and the fader, so it sees edits to items, takes and take FX, not track FX or the fader). Returns before, after, their delta and the batch result. With require {metric, min and/or max} (a number of the analysis, such as integrated_lufs or peak_dbfs) the change is kept only when the second measurement is within the range; otherwise it is undone (kept false, and the undone steps are named). A call that fails undoes the calls before it and reports the error. Each call that works counts as one undo step, so put edits only in calls.
+
+| Argument | Type | Description |
+|---|---|---|
+| `calls` (required) | array | The edits, as for `batch`: a list of {tool, args}. Each call that works is one undo step, so list edits only (a read-only call would make the rollback undo too much). |
+| `end_seconds` | number | End in the same time base; default: the end. |
+| `item` | integer | Item index on the track: measure that item like `analyze_item` (with take FX); omit to measure the track like `analyze_track` (the items, before track FX and the fader). |
+| `require` | MeasureRequire | Keep the change only when the measured `metric` of the second measurement is within `min` and `max` (at least one of them); otherwise it is undone. |
+| `start_seconds` | number | Start in project seconds (track) or seconds from the item start (item); default: the start. |
+| `track` (required) | integer | The track to measure, before and after. |
 
 ## `move_fx`
 
@@ -1033,6 +1151,23 @@ Run the bridge script again in the REAPER behind this server's IPC directory (th
 
 No arguments.
 
+## `restore_mixer_snapshot`
+
+Put the mixer back as a snapshot saved it, in one undo step. Tracks are found by their GUID, so a moved or renamed track is still found; a deleted track is listed in missing_tracks. An FX is restored only when the plugin at the same place has the saved name; others are listed in skipped_fx.
+
+| Argument | Type | Description |
+|---|---|---|
+| `name` (required) | string | Snapshot name; saving under an existing name replaces it. |
+
+## `reverse_items`
+
+Add a take with the active take's content reversed, keeping the original as another take. The reversed take becomes active.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `run_action`
 
 Run a REAPER action by numeric ID or named command. Escape hatch for features without a dedicated tool; prefer adding a real tool.
@@ -1040,6 +1175,14 @@ Run a REAPER action by numeric ID or named command. Escape hatch for features wi
 | Argument | Type | Description |
 |---|---|---|
 | `command_id` (required) | ActionId | Numeric action ID or a named command such as `_SWS_SAVEALLSELTRK`. |
+
+## `save_mixer_snapshot`
+
+Save the mixer under a name in the project (ExtState, saved with the project): per track and the master the fader, pan, mute, solo, phase, FX chain enable and each FX's enabled state. Not media, sends or FX parameters. The same name replaces the snapshot. For a safe A/B of a mix: save, change, restore_mixer_snapshot or diff_mixer_snapshots.
+
+| Argument | Type | Description |
+|---|---|---|
+| `name` (required) | string | Snapshot name; saving under an existing name replaces it. |
 
 ## `save_project`
 

@@ -16,12 +16,14 @@ mod actions;
 mod analysis;
 mod automation;
 mod batch;
+mod chords;
 mod containers;
 mod diagnostics;
 mod groups;
 mod handlers;
 mod markers;
 mod midi;
+mod mixer_snapshots;
 mod notes;
 mod outputs;
 mod project_file;
@@ -392,6 +394,13 @@ impl ReaperMcp {
     )]
     async fn list_fx_params(&self, Parameters(args): Parameters<FxRef>) -> CallToolResult {
         bridge_tool(&self.bridge, "list_fx_params", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Read the bands of a ReaEQ without knowing its parameter layout: per band the frequency, gain and Q (parameter index, normalized and formatted value) and whether it is enabled. Set a value with set_fx_param using the returned parameter index and display_value."
+    )]
+    async fn get_eq_bands(&self, Parameters(args): Parameters<FxRef>) -> CallToolResult {
+        bridge_tool(&self.bridge, "get_eq_bands", to_args(&args)).await
     }
 
     #[tool(

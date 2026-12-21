@@ -18,7 +18,7 @@ tool arguments.
 
 2. When the pull request is merged, `.github/workflows/release.yml` builds the archives for
    Linux (x86_64, aarch64), macOS (Apple silicon, Intel) and Windows (x86_64), writes
-   `SHA256SUMS`, and publishes the GitHub release `vX.Y.Z` with the notes from the changelog.
+   `SHA256SUMS` and the ReaPack index `index.xml` (`scripts/reapack-index.py`), and publishes the GitHub release `vX.Y.Z` with the notes from the changelog.
 
 A failed release can be retried with **Actions > Release > Run workflow**: it releases the version
 in `Cargo.toml` if that tag does not exist yet.

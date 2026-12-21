@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::audio::{self, Audio};
 use crate::bridge::{BridgeClient, LONG_TIMEOUT};
+use crate::measure_change;
 use crate::silence;
 use crate::transients;
 
@@ -236,6 +237,33 @@ pub fn split_at_transients(
     fields.insert("applied".into(), json!(apply));
     fields.insert("positions".into(), serde_json::to_value(&positions)?);
     Ok(result)
+}
+
+/// What `measure_change` measures: the analysis of a track, or of one item of it.
+pub struct Measured<'a> {
+    pub bridge: &'a BridgeClient,
+    /// The arguments of `read_audio`: `track`, optional `item`, `start_seconds`, `end_seconds`.
+    pub target: Value,
+}
+
+impl measure_change::Port for Measured<'_> {
+    fn measure(&self) -> Result<Value> {
+        let mut analysis = analyze(self.bridge, self.target.clone(), 1)?;
+        if let Some(fields) = analysis.as_object_mut() {
+            fields.remove("peaks");
+        }
+        Ok(analysis)
+    }
+
+    fn apply(&self, calls: &[Value]) -> Result<Value> {
+        let args = json!({"calls": calls, "deadline_seconds": 3600});
+        self.bridge.call("batch", args, LONG_TIMEOUT)
+    }
+
+    fn undo(&self, steps: usize) -> Result<Value> {
+        self.bridge
+            .call("undo", json!({"steps": steps}), LONG_TIMEOUT)
+    }
 }
 
 #[cfg(test)]

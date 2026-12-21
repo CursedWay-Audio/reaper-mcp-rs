@@ -4,6 +4,11 @@
 mod common;
 
 use common::FakeReaper;
+use reaper_mcp_rs::{
+    chords,
+    drum_pattern::{drum_pattern, DrumPatternArgs},
+    reaper_chords,
+};
 use serde_json::{json, Value};
 
 fn approx(value: &Value, expected: f64) {
@@ -521,4 +526,241 @@ fn snap_midi_to_scale_uses_nearest_pitch_and_lower_pitch_on_ties() {
         .map(|n| n["pitch"].clone())
         .collect();
     assert_eq!(pitches, [json!(60), json!(62), json!(65), json!(65)]);
+}
+
+fn progression(reaper: &FakeReaper, chords: &[&str]) -> anyhow::Result<Value> {
+    let chords: Vec<String> = chords.iter().map(ToString::to_string).collect();
+    // 120 BPM in 4/4: a chord lasts 2 s.
+    reaper_chords::chord_progression(&reaper.client, 0, &chords, &chords::Params::new(120.0))
+}
+
+#[test]
+fn chord_progression_creates_an_item_over_the_whole_span_and_adds_the_notes() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    let result = progression(&reaper, &["C", "Am7", "F/C"]).unwrap();
+    assert_eq!(result["item"], 0);
+    assert_eq!(result["notes"], 11);
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = items.as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    approx(&items[0]["position"], 0.0);
+    approx(&items[0]["length"], 6.0);
+    let notes = list_notes(&reaper);
+    assert_eq!(notes.len(), 11);
+    let first: Vec<_> = notes.iter().filter(|n| n["start_seconds"] == 0.0).collect();
+    assert_eq!(first.len(), 3);
+    let mut pitches = notes.iter().map(|n| n["pitch"].as_i64().unwrap());
+    assert_eq!(pitches.next_back(), Some(60));
+}
+
+#[test]
+fn chord_progression_with_a_bad_chord_creates_no_item() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    let error = progression(&reaper, &["C", "Hm7", "F"]).unwrap_err();
+    assert!(error.to_string().contains("Hm7"), "{error}");
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert_eq!(items.as_array().unwrap().len(), 0, "{items}");
+}
+
+#[test]
+fn drum_pattern_notes_round_trip_through_the_fake_bridge() {
+    let reaper = reaper!();
+    reaper.tracks(&["Grid"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 4.0, "end_seconds": 6.0}),
+    );
+    let args: DrumPatternArgs = serde_json::from_value(json!({
+        "track": 0,
+        "item": 0,
+        "start_seconds": 4.0,
+        "tempo_bpm": 120.0,
+        "step_beats": 0.5,
+        "note_length_beats": 0.25,
+        "rows": [
+            {"pitch": 36, "grid": "x--x"},
+            {"pitch": 42, "grid": "-x-x"}
+        ]
+    }))
+    .unwrap();
+
+    let result = drum_pattern(&reaper.client, &args).unwrap();
+
+    assert_eq!(result["added"], 4);
+    let notes = list_notes(&reaper);
+    assert_eq!(notes.len(), 4);
+    assert_eq!(
+        notes
+            .iter()
+            .map(|note| note["pitch"].as_i64().unwrap())
+            .collect::<Vec<_>>(),
+        [36, 42, 36, 42]
+    );
+    approx(&notes[0]["start_seconds"], 4.0);
+    approx(&notes[1]["start_seconds"], 4.25);
+    approx(&notes[2]["start_seconds"], 4.75);
+    approx(&notes[3]["start_seconds"], 4.75);
+}
+
+#[test]
+fn drum_pattern_applies_shuffle_groove_through_the_fake_bridge() {
+    let reaper = reaper!();
+    reaper.tracks(&["Grid"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 4.0, "end_seconds": 6.0}),
+    );
+    let args: DrumPatternArgs = serde_json::from_value(json!({
+        "track": 0,
+        "item": 0,
+        "start_seconds": 4.0,
+        "tempo_bpm": 120.0,
+        "step_beats": 0.5,
+        "note_length_beats": 0.25,
+        "groove": "shuffle",
+        "rows": [{"pitch": 42, "grid": "xxxx"}]
+    }))
+    .unwrap();
+
+    let result = drum_pattern(&reaper.client, &args).unwrap();
+
+    assert_eq!(result["added"], 4);
+    let notes = list_notes(&reaper);
+    assert_eq!(notes.len(), 4);
+    for (note, expected) in notes.iter().zip([4.0, 4.3335, 4.5, 4.8335]) {
+        approx(&note["start_seconds"], expected);
+    }
+}
+
+#[test]
+fn drum_pattern_rejects_invalid_grid_without_writing_to_the_fake_bridge() {
+    let reaper = reaper!();
+    reaper.tracks(&["Grid"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 4.0, "end_seconds": 6.0}),
+    );
+    let args: DrumPatternArgs = serde_json::from_value(json!({
+        "track": 0,
+        "item": 0,
+        "start_seconds": 4.0,
+        "tempo_bpm": 120.0,
+        "step_beats": 0.5,
+        "note_length_beats": 0.25,
+        "rows": [{"pitch": 36, "grid": "x?"}]
+    }))
+    .unwrap();
+
+    assert!(drum_pattern(&reaper.client, &args).is_err());
+    assert!(list_notes(&reaper).is_empty());
+}
+
+fn track_with_note_names(reaper: &FakeReaper, name: &str, lines: &str) {
+    let chunk = format!("<TRACK\n  NAME \"{name}\"\n  <MIDINOTENAMES\n{lines}\n  >\n>\n");
+    reaper.ok("set_track_state_chunk", json!({"track": 0, "chunk": chunk}));
+}
+
+#[test]
+fn discover_drum_map_reads_all_channel_and_channel_note_names() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+    track_with_note_names(
+        &reaper,
+        "Kit",
+        "    -1 36 \"Kick\" 0 36\n    -1 38 \"Snare\" 0 38\n    9 42 \"Closed Hat\" 0 42\n    9 38 \"Rim\" 0 38",
+    );
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(
+        map,
+        json!({
+            "track": 0,
+            "count": 4,
+            "notes": [
+                {"pitch": 36, "name": "Kick", "channel": -1},
+                {"pitch": 38, "name": "Snare", "channel": -1},
+                {"pitch": 38, "name": "Rim", "channel": 9},
+                {"pitch": 42, "name": "Closed Hat", "channel": 9}
+            ]
+        })
+    );
+}
+
+#[test]
+fn discover_drum_map_keeps_equal_names_on_different_channels() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+    track_with_note_names(
+        &reaper,
+        "Kit",
+        "    0 36 \"Kick\" 0 36\n    9 36 \"Kick\" 0 36\n    2 40 \"Tom\" 0 40\n    3 40 \"Tom\" 0 40",
+    );
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(
+        map,
+        json!({
+            "track": 0,
+            "count": 4,
+            "notes": [
+                {"pitch": 36, "name": "Kick", "channel": 0},
+                {"pitch": 36, "name": "Kick", "channel": 9},
+                {"pitch": 40, "name": "Tom", "channel": 2},
+                {"pitch": 40, "name": "Tom", "channel": 3}
+            ]
+        })
+    );
+}
+
+#[test]
+fn discover_drum_map_omits_a_channel_name_equal_to_the_all_channel_name() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+    track_with_note_names(
+        &reaper,
+        "Kit",
+        "    -1 36 \"Kick\" 0 36\n    9 36 \"Kick\" 0 36\n    5 36 \"Boom\" 0 36",
+    );
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(
+        map,
+        json!({
+            "track": 0,
+            "count": 2,
+            "notes": [
+                {"pitch": 36, "name": "Kick", "channel": -1},
+                {"pitch": 36, "name": "Boom", "channel": 5}
+            ]
+        })
+    );
+}
+
+#[test]
+fn discover_drum_map_returns_an_empty_map_when_no_plugin_exposes_names() {
+    let reaper = reaper!();
+    reaper.tracks(&["Audio"]);
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(map, json!({"track": 0, "count": 0, "notes": []}));
+    assert_eq!(
+        reaper.ok("discover_drum_map", json!({"track": -1})),
+        json!({"track": -1, "count": 0, "notes": []})
+    );
+}
+
+#[test]
+fn discover_drum_map_rejects_an_out_of_range_track() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+
+    let error = reaper.call_err("discover_drum_map", json!({"track": 1}));
+
+    assert!(error.contains("track index is out of range"), "{error}");
 }

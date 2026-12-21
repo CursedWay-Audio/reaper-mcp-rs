@@ -111,6 +111,10 @@ async fn each_profile_lists_a_strict_subset_of_the_full_set_and_keeps_health() {
         .await
         .contains("render_project"));
     assert!(listed(Profile::Midi, &[]).await.contains("add_midi_notes"));
+    assert!(listed(Profile::Midi, &[]).await.contains("drum_pattern"));
+    assert!(listed(Profile::Midi, &[])
+        .await
+        .contains("discover_drum_map"));
     assert!(listed(Profile::Midi, &[])
         .await
         .contains("create_click_track"));

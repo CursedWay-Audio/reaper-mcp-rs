@@ -11,6 +11,7 @@ flag, with the window still open). Also checks `show_on_load` and that notes kee
 and non-ASCII text through a reopen.
 """
 import os
+import subprocess
 import sys
 import time
 
@@ -37,6 +38,32 @@ shows_notes = write("shows-notes.rpp", notes_block + "  TEMPO 120 4 4\n")
 unknown = write("unknown-token.rpp", "  RPR_FUTURE_TOKEN 1 2 3\n  <RPR_FUTURE_BLOCK\n  >\n  TEMPO 120 4 4\n")
 quiet = write("plain.rpp", "  TEMPO 120 4 4\n")
 
+ON_WINDOWS = sys.platform == "win32"
+
+
+def xdotool(*args):
+    """Runs xdotool on the display REAPER runs on (the Linux stand-in for the Windows-only tools)."""
+    return subprocess.run(["xdotool", *args], capture_output=True, text=True, check=False).stdout.split()
+
+
+def window_open(client, title):
+    """Whether a window with exactly this title is open."""
+    if ON_WINDOWS:
+        return title in str(client.ok("inspect_reaper_windows") or {})
+    return bool(xdotool("search", "--name", f"^{title}$"))
+
+
+def close_window(client, title):
+    """Closes the window the way a user would: WM_CLOSE on Windows, the default button on Linux."""
+    if ON_WINDOWS:
+        closed = client.ok("close_reaper_fx_windows", {"title_prefix": title}) or {}
+        return closed.get("posted_count", 0) >= 1
+    windows = xdotool("search", "--name", f"^{title}$")
+    for window in windows:
+        xdotool("key", "--window", window, "Return")
+    return bool(windows)
+
+
 CASES = [("shows-notes", shows_notes, "Project Settings"), ("unknown-token", unknown, "Project Load Warning")]
 
 # With the flag: the server closes the window.
@@ -48,8 +75,11 @@ for name, path, title in CASES:
     opened = with_flag.ok("open_project", {"path": path, "discard_unsaved": True})
     check(f"{name}: the server closed REAPER's {title} window", title in (opened or {}).get("closed_dialogs", []),
           (opened or {}).get("closed_dialogs"))
-    windows = with_flag.ok("inspect_reaper_windows") or {}
-    check(f"{name}: no {title} window is left", title not in str(windows), windows)
+    for _ in range(10):  # the window may take a moment to go after the click
+        if not window_open(with_flag, title):
+            break
+        time.sleep(0.5)
+    check(f"{name}: no {title} window is left", not window_open(with_flag, title))
     notes = with_flag.ok("get_project_notes") or {}
     check(f"{name}: show_on_load is {name == 'shows-notes'}", notes.get("show_on_load") is (name == "shows-notes"), notes)
     if name == "shows-notes":
@@ -67,14 +97,11 @@ for name, path, title in CASES:
     success, text = without.call("open_project", {"path": path, "discard_unsaved": True})
     check(f"{name}: open_project times out and names REAPER_MCP_CLOSE_DIALOGS=1",
           not success and "REAPER_MCP_CLOSE_DIALOGS=1" in text, str(text)[:200])
-    windows = without.ok("inspect_reaper_windows") or {}
-    check(f"{name}: the {title} window is still open", title in str(windows), windows)
+    check(f"{name}: the {title} window is still open", window_open(without, title))
     # Close it the way a user would so the bridge answers again.
-    closed = without.ok("close_reaper_fx_windows", {"title_prefix": title}) or {}
-    check(f"{name}: WM_CLOSE was posted to it", closed.get("posted_count", 0) >= 1, closed)
+    check(f"{name}: the window was closed", close_window(without, title))
     for _ in range(20):  # polled with call(), so it adds no check per round
-        connected = (without.call("health")[1] or {}).get("connected") is True
-        if connected and title not in str(without.call("inspect_reaper_windows")[1]):
+        if (without.call("health")[1] or {}).get("connected") is True:
             break
         time.sleep(1)
     check(f"{name}: the bridge answers again", (without.ok("health") or {}).get("connected") is True)

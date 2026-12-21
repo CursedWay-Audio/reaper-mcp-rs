@@ -50,10 +50,23 @@ fn read_only_checks_every_call_of_a_batch() {
 }
 
 #[test]
+fn measure_change_is_checked_like_a_batch_and_is_not_read_only() {
+    let policy = Policy::from_vars(None, Some(OsString::from("0")), None);
+    let action = json!({"calls": [{"tool": "run_action", "args": {"action": 40001}}]});
+    let error = policy.check("measure_change", &action).unwrap_err();
+    assert!(error.contains("batch call 0 (run_action)"), "{error}");
+    let read_only = Policy::from_vars(Some("true".into()), None, None);
+    assert!(!read_only.offers("measure_change"));
+}
+
+#[test]
 fn a_batch_cannot_hide_a_batch() {
     let policy = Policy::open();
     let nested = json!({"calls": [{"tool": "batch", "args": {"calls": []}}]});
     assert!(policy.check("batch", &nested).is_err());
+    let inside = json!({"calls": [{"tool": "measure_change", "args": {}}]});
+    assert!(policy.check("batch", &inside).is_err());
+    assert!(policy.check("measure_change", &inside).is_err());
 }
 
 #[test]

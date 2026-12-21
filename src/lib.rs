@@ -4,9 +4,13 @@
 mod args;
 pub mod audio;
 pub mod bridge;
+pub mod chords;
+pub mod drum_pattern;
+pub mod measure_change;
 pub mod policy;
 pub mod profile;
 pub mod reaper_audio;
+pub mod reaper_chords;
 mod reaper_host;
 pub mod render_check;
 pub mod rpp;
@@ -15,3 +19,6 @@ pub mod server;
 pub mod silence;
 pub mod track_templates;
 pub mod transients;
+
+#[cfg(test)]
+mod drum_pattern_test;

@@ -40,6 +40,13 @@ Scope `project` (the default) is saved in the project file, and `get_ext_state` 
 a section; REAPER keeps project keys in upper case and finds them in any case. Scope `global` is
 kept by REAPER for every project, until it quits or, with `persist`, for good; it cannot be listed.
 
+`save_mixer_snapshot` keeps the mixer under a name in the project (ExtState, so it is saved with the
+project): per track and the master the fader, pan, mute, solo, phase, FX chain enable and each FX's
+enabled state. `restore_mixer_snapshot` puts it back in one undo step, finding tracks by GUID (a
+deleted one is listed in `missing_tracks`, an FX that is not the same plugin at the same place in
+`skipped_fx`). `diff_mixer_snapshots` (read only) compares two snapshots, or one with the mixer as it
+is now. Sends and FX parameters are not saved yet.
+
 `project_snapshot` returns the whole project in one call: tracks, folders, faders, FX, sends, item
 counts and master FX. Compare two snapshots to see what changed. `read_project_file` reads the same
 facts from a saved `.rpp` file without REAPER, so it works while REAPER is closed or busy and on
@@ -119,6 +126,10 @@ normalized value, by the number the plugin displays (`display_value`, solved by 
 its displayed text (`display_text`, for switches and choices). `list_fx_param_choices` lists the
 texts a switch can show, and `format_fx_param` shows how the plugin would display a value.
 
+`get_eq_bands` reads the bands of a ReaEQ (frequency, gain, Q and enabled, each with its parameter index and
+the formatted value) so an agent need not know the parameter layout; change a value with `set_fx_param` and
+`display_value`.
+
 FX containers (REAPER 7): `create_fx_container` adds one at the end of the chain, or with
 `container` inside another container. `move_fx_to_container` moves an FX into a container at any
 depth at a position, and `move_fx_out_of_container` moves one back to the top level. `list_fx_tree`
@@ -170,7 +181,10 @@ and shape: `linear`, `fast_start`, `fast_end`, `fast_start_steep`, `fast_end_ste
 and its pitch in semitones; `list_items` reports them.
 
 Takes: `list_takes`, `add_take` (another file as a new take; the active take stays unless
-`activate`) and `set_active_take`. Stretch markers (`list_stretch_markers`, `set_stretch_markers`)
+`activate`), `reverse_items` (reverse the active take as a new take, keeping the original),
+`freeze_item_fx` (render the item with its take and track FX into a new active take, keeping the original),
+`glue_items` (glue the given items of one track into one new item, rendered with their FX; the glued
+item ends up selected, other items keep their selection) and `set_active_take`. Stretch markers (`list_stretch_markers`, `set_stretch_markers`)
 pin a source position to a position on the item, so the audio between markers stretches; take
 markers (`list_take_markers`, `set_take_markers`) are named points in a take's source. Both set
 tools replace the markers of the active take; an empty list removes them.
@@ -200,7 +214,12 @@ around it, at the edit cursor by default.
 ## MIDI
 
 `create_midi_item`, `add_midi_notes` and `list_midi_notes` (start and end in project seconds,
-pitch, velocity, note count per pitch, `pitch` filter). `set_midi_notes` changes notes by index
+pitch, velocity, note count per pitch, `pitch` filter). `discover_drum_map` reads a track's MIDI
+note map (pitch, name, channel) from an instrument that exposes note names or a loaded note name
+file; it is empty when the track has none. `drum_pattern` adds hits from equal-length
+`x`/`-` grids. Each row uses an explicit MIDI pitch; tempo, start, step and note length define timing. Optional `swing` (50-75, default 50 = straight; 66.7 = triplet) moves every odd step to that percent of its step pair.
+Optional `groove: "shuffle"` applies the same 66.7% timing; provide either `swing` or `groove`.
+`set_midi_notes` changes notes by index
 (pitch, velocity, channel, start, end, mute) and `delete_midi_notes` removes them by index, by pitch
 and time range, or all. MIDI channels are 0-15 in these tools.
 
@@ -222,6 +241,10 @@ starts (`start_seconds`, `end_seconds`) limit which notes change.
 with `root` set to a pitch class from 0 (C) to 11 (B). Equal-distance choices use the lower pitch.
 `edit_midi` with `operation: "legato"` sets each note end to the next later note start. Notes that
 start together share that next onset, and notes at the final onset keep their existing lengths.
+
+`duplicate_items` repeats items of one track after themselves: `count` copies of the block, each shifted
+by one more `offset_seconds` (default: the block's length, so the copies follow it back to back); takes,
+MIDI, fades and FX are kept.
 
 `copy_items` copies items (MIDI and audio) from a track of one open project tab to a track of another,
 by tab index (`list_projects`), without switching tabs: position, length, takes, notes, CC, fades and
@@ -288,6 +311,14 @@ start; a track is read in project time as its items play, before track FX, sends
 (render to hear those). Both add `peaks`, an overview of `peak_windows` (default 20) stretches in
 project time with the peak of each and `silent` below -60 dBFS, to find where something is loud or
 quiet. One call reads at most 30 minutes.
+
+`measure_change` closes the loop on an edit: it analyses a track (or one item, with `item`), runs
+`calls` as `batch` does, analyses again and returns `before`, `after` and their `delta`. With
+`require` (`metric`, and `min` and/or `max`) the change is kept only when the second measurement is
+in the range, for example `{"metric": "integrated_lufs", "min": -16, "max": -14}`; otherwise it is
+undone and `kept` is false. A call that fails undoes the calls before it. It measures like
+`analyze_track` and `analyze_item`, so it sees edits to items, takes and take FX, not track FX or the
+fader. Each call that works counts as one undo step: put edits only in `calls`.
 
 `find_silence` (read only) lists the silent stretches of an item's active take: where the peak over
 all channels stays below `threshold_dbfs` (default -50) for at least `min_seconds` (default 0.25).

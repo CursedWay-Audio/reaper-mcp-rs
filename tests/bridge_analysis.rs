@@ -456,3 +456,49 @@ fn split_item_rejects_positions_out_of_order_or_outside_the_item() {
         assert!(error.contains("positions must be"), "{error}");
     }
 }
+
+/// The fake's accessors play the same sine whatever is edited, so the loudness stays put: the
+/// range decides whether the edit (a rename) is kept or undone through the real batch and undo.
+fn measure_rename(reaper: &FakeReaper, min: f64, max: f64) -> Value {
+    use reaper_mcp_rs::measure_change::{self, Require};
+    let port = reaper_audio::Measured {
+        bridge: &reaper.client,
+        target: json!({"track": 0, "start_seconds": 0, "end_seconds": 2}),
+    };
+    let calls = [json!({"tool": "rename_track", "args": {"index": 0, "name": "Lead"}})];
+    let require = Require {
+        metric: "integrated_lufs".into(),
+        min: Some(min),
+        max: Some(max),
+    };
+    measure_change::run(&port, &calls, Some(&require)).unwrap()
+}
+
+fn track_name(reaper: &FakeReaper) -> String {
+    reaper.ok("list_tracks", json!({}))[0]["name"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn measure_change_keeps_an_edit_that_meets_the_range() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    let result = measure_rename(&reaper, -100.0, 0.0);
+    assert_eq!(result["kept"], true);
+    assert_eq!(result["delta"]["integrated_lufs"], 0.0);
+    assert_eq!(track_name(&reaper), "Lead");
+}
+
+#[test]
+fn measure_change_undoes_an_edit_that_misses_the_range() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    let result = measure_rename(&reaper, 0.0, 10.0);
+    assert_eq!(result["met"], false);
+    assert_eq!(result["undone"], json!(["MCP: rename track"]));
+    // The fake keeps the step names only: the history is back to the track's creation.
+    let history = reaper.ok("undo", json!({}));
+    assert_eq!(history["undone"], json!(["MCP: insert media"]));
+}

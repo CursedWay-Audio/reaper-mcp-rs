@@ -24,17 +24,18 @@ ok("new_project_tab")
 for name in ("Vox", "Verb", "Drums", "Guitar"):
     ok("create_track", {"name": name})
 VOX, VERB, DRUMS, GTR = 0, 1, 2, 3
-# A click source follows the project meter and starts on the requested bar.
-click = ok("create_click_track", {"track": DRUMS, "start_bar": 2, "bars": 1}) or {}
-click_notes = ok("list_midi_notes", {"track": DRUMS, "item": 0}) or {}
-check("create_click_track writes four MIDI notes on bar 2",
-      click.get("note_count") == 4 and click_notes.get("note_count") == 4
-      and abs(click.get("start_seconds", -1) - 2) < 0.01, (click, click_notes))
 # Project tab indexes are the ones list_projects gives; the tab made above is the active one.
 TAB = next(p["index"] for p in ok("list_projects") if p.get("active"))
 clip = os.path.join(audio, "Lead Vox.wav")
 ok("insert_media", {"track": VOX, "path": clip, "position": 0})
 ok("insert_media", {"track": GTR, "path": os.path.join(audio, "Gtr L.wav"), "position": 0})
+reversed = ok("reverse_items", {"track": GTR, "item": 0}) or []
+check("reverse_items keeps the original and activates the reversed take",
+      len(reversed) == 2 and reversed[0].get("active") is False and reversed[1].get("active") is True, reversed)
+
+frozen = ok("freeze_item_fx", {"track": GTR, "item": 0}) or []
+check("freeze_item_fx adds an active take next to the existing ones",
+      len(frozen) == 3 and frozen[-1].get("active") is True and frozen[-2].get("active") is False, frozen)
 
 # Analysis without rendering: the item reads like its file, the track in project time -------------
 ok("insert_media", {"track": VERB, "path": clip, "position": 2})
@@ -45,6 +46,20 @@ check("analyze_item matches the file's loudness and peak",
       and abs((item.get("peak_dbfs") or 0) - (on_disk.get("peak_dbfs") or 99)) < 0.5, (item, on_disk))
 check("analyze_item reports an item from the project start", item.get("source") == "item"
       and abs(item.get("start_seconds", -1)) < 0.01 and len(item.get("peaks", [])) == 20, item.get("peaks"))
+# measure_change keeps an edit that lands in the range and undoes one that does not. It measures the
+# track: normalize_items sets the item gain, which the track's audio accessor includes and the take's
+# (analyze_item) does not.
+RANGE = {"metric": "peak_dbfs", "min": -12.5, "max": -11.5}
+normalize = lambda db: [{"tool": "normalize_items", "args": {"tracks": [VOX], "target_db": db, "mode": "peak"}}]
+kept = ok("measure_change", {"track": VOX, "calls": normalize(-12), "require": RANGE}) or {}
+check("measure_change keeps a normalize that meets the range and reports the delta",
+      kept.get("kept") is True and abs(kept["after"]["peak_dbfs"] + 12) < 0.5
+      and abs(kept["delta"]["peak_dbfs"] - (kept["after"]["peak_dbfs"] - kept["before"]["peak_dbfs"])) < 0.01, kept)
+missed = ok("measure_change", {"track": VOX, "calls": normalize(-20), "require": RANGE}) or {}
+back = ok("analyze_track", {"track": VOX}) or {}
+check("measure_change undoes a normalize that misses the range",
+      missed.get("kept") is False and abs(missed["after"]["peak_dbfs"] + 20) < 0.5
+      and abs(back.get("peak_dbfs", 0) + 12) < 0.5, (missed.get("undone"), back.get("peak_dbfs")))
 # The vocal starts singing 4 s into its file, so 6 s into the project with the item at 2 s.
 track = ok("analyze_track", {"track": VERB, "start_seconds": 0, "end_seconds": 8, "peak_windows": 4}) or {}
 check("the analysis left no temporary audio file in the IPC directory",
@@ -99,6 +114,8 @@ ok("add_fx", {"track": VOX, "name": "ReaDelay"})
 params = ok("list_fx_params", {"track": VOX, "fx": 0}) or {}
 names = [p.get("name") for p in params.get("params", [])]
 check("ReaComp parameters are listed", names[:2] == ["Threshold", "Ratio"], names[:4])
+eq_bands = ok("get_eq_bands", {"track": VOX, "fx": 1}) or {}
+check("ReaEQ bands are listed with frequency and gain", bool(eq_bands.get("bands")) and all("frequency" in b and "gain" in b for b in eq_bands["bands"]), eq_bands)
 shown = ok("format_fx_param", {"track": VOX, "fx": 0, "param": "Ratio", "value": 0.5}) or {}
 check("a normalized ratio is formatted like the plugin shows it", bool(shown.get("formatted")), shown)
 choices = ok("list_fx_param_choices", {"track": VOX, "fx": 0, "param": "Auto Make Up Gain"}) or {}
@@ -185,6 +202,8 @@ ok("add_midi_notes", {"track": DRUMS, "item": 0, "notes": [
 # MIDI between tabs and files: copy the drum item to another track, write it to a .mid file and read it back
 copied = ok("copy_items", {"source_project": TAB, "source_track": DRUMS, "dest_project": TAB, "dest_track": VERB}) or {}
 check("the drum item copied with its eight notes", [c.get("notes") for c in copied.get("copied", [])] == [8], copied)
+dup = ok("duplicate_items", {"track": DRUMS, "items": [0], "count": 2}) or {}
+check("duplicate_items made two copies after the item", len(dup.get("created", [])) == 2, dup)
 mid = os.path.join(work, "drums.mid")
 exported = ok("export_midi_item", {"track": DRUMS, "item": 0, "path": mid, "overwrite": True}) or {}
 check("eight notes written to the .mid file", exported.get("notes") == 8, exported)
@@ -224,6 +243,19 @@ ok("run_action", {"command_id": 40001})  # Track: Insert new track
 check("run_action inserted a track", len(ok("list_tracks") or []) == before + 1, before)
 deleted = ok("delete_track", {"track": before}) or {}
 check("delete_track removed it", deleted.get("track_count") == before, deleted)
+# Glue two clips on a scratch track, then remove it
+ok("create_track", {"name": "Glue"})
+for position in (0, 30):
+    ok("insert_media", {"track": before, "path": os.path.join(audio, "Gtr L.wav"), "position": position})
+glued = ok("glue_items", {"track": before, "items": [0, 1]}) or {}
+check("glue_items merged two items into one", glued.get("items_glued") == 2 and glued.get("length", 0) > 30, glued)
+# A click source follows the project meter and starts on the requested bar.
+click = ok("create_click_track", {"track": before, "start_bar": 2, "bars": 1}) or {}
+click_notes = ok("list_midi_notes", {"track": before, "item": 1}) or {}
+check("create_click_track writes four MIDI notes on bar 2",
+      click.get("note_count") == 4 and click_notes.get("note_count") == 4
+      and abs(click.get("start_seconds", -1) - 2) < 0.01, (click, click_notes))
+ok("delete_track", {"track": before})
 reloaded = ok("reload_bridge") or {}
 check("the bridge reloaded its handlers", reloaded.get("reloaded") is True, reloaded)
 check("the bridge still answers after the reload", (ok("health") or {}).get("connected") is True)

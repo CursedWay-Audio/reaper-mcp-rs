@@ -88,6 +88,32 @@ ok("add_midi_notes", {"track": 0, "item": 0, "notes": [
 ]})
 notes = ok("list_midi_notes", {"track": 0, "item": 0}) or {}
 check("eight notes", len(notes.get("notes", [])) == 8, len(notes.get("notes", [])))
+ok("create_midi_item", {"track": 0, "start_seconds": 8, "end_seconds": 10})
+pattern = ok("drum_pattern", {"track": 0, "item": 1, "start_seconds": 8,
+                              "tempo_bpm": 120, "step_beats": 0.5,
+                              "note_length_beats": 0.25, "rows": [
+                                  {"pitch": 36, "grid": "x--x"},
+                                  {"pitch": 42, "grid": "-x-x"}]}) or {}
+pattern_notes = (ok("list_midi_notes", {"track": 0, "item": 1}) or {}).get("notes", [])
+check("drum_pattern adds four grid hits with explicit pitches",
+      pattern.get("added") == 4 and [n.get("pitch") for n in pattern_notes] == [36, 42, 36, 42],
+      pattern_notes)
+ok("create_midi_item", {"track": 0, "start_seconds": 12, "end_seconds": 14})
+ok("drum_pattern", {"track": 0, "item": 2, "start_seconds": 12, "tempo_bpm": 120,
+                    "step_beats": 0.5, "note_length_beats": 0.25, "swing": 75,
+                    "rows": [{"pitch": 42, "grid": "xx"}]})
+swung = (ok("list_midi_notes", {"track": 0, "item": 2}) or {}).get("notes", [])
+check("drum_pattern swing delays the off-beat hit to 75% of the pair",
+      len(swung) == 2 and abs(swung[1].get("start_seconds", 0) - 12.375) < 0.01, swung)
+ok("create_midi_item", {"track": 0, "start_seconds": 16, "end_seconds": 18})
+ok("drum_pattern", {"track": 0, "item": 3, "start_seconds": 16, "tempo_bpm": 120,
+                    "step_beats": 0.5, "note_length_beats": 0.25, "groove": "shuffle",
+                    "rows": [{"pitch": 42, "grid": "xxxx"}]})
+shuffle = (ok("list_midi_notes", {"track": 0, "item": 3}) or {}).get("notes", [])
+check("drum_pattern shuffle places off-beats at 66.7% of the pair",
+      len(shuffle) == 4
+      and abs(shuffle[1].get("start_seconds", 0) - 16.3335) < 0.01
+      and abs(shuffle[3].get("start_seconds", 0) - 16.8335) < 0.01, shuffle)
 # MIDI editing (#20).
 done = ok("edit_midi", {"track": 0, "item": 0, "operation": "legato"}) or {}
 legato = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
@@ -125,6 +151,12 @@ done = ok("transpose_midi", {"track": 0, "item": 0, "semitones": 2}) or {}
 transposed = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
 check("transpose_midi shifts eight notes", done.get("transposed") == 8 and transposed[0].get("pitch") == 50, done)
 ok("transpose_midi", {"track": 0, "item": 0, "semitones": -2})
+chords = call("chord_progression", {"track": 0, "chords": ["C", "Hm7"], "bpm": 120})
+check("chord_progression rejects a bad chord", chords[0] is False and "Hm7" in str(chords[1]), chords)
+chords = ok("chord_progression", {"track": 0, "chords": ["C", "Am7", "F/C"], "bpm": 120, "start_seconds": 20}) or {}
+check("chord_progression writes eleven notes", chords.get("notes") == 11, chords)
+chord_notes = (ok("list_midi_notes", {"track": 0, "item": chords.get("item", 1)}) or {}).get("notes", [])
+check("chord_progression notes are in the new item", len(chord_notes) == 11, len(chord_notes))
 ok("add_midi_notes", {"track": 0, "item": 0, "notes": [{"start_seconds": 3.8, "end_seconds": 4, "pitch": 61}]})
 done = ok("snap_midi_to_scale", {"track": 0, "item": 0, "root": 0, "scale": "major"}) or {}
 snapped = (ok("list_midi_notes", {"track": 0, "item": 0, "pitch": 60}) or {}).get("notes", [])
@@ -377,5 +409,16 @@ check("a plain save after save as writes the new file", os.path.normcase(again.g
 success, message = call("rename_track", {"index": 9, "name": "x"})
 check("bad index fails with a clean message",
       not success and message.endswith("failed: track index is out of range"), message)
+
+# Drum map discovery (#162): ReaSynDr names its four drums (the note map of REAPER's own instrument;
+# a track state chunk cannot seed names: REAPER drops a MIDINOTENAMES block from it).
+ok("create_track", {"name": "Drum Map"})
+drums = 2
+ok("add_fx", {"track": drums, "name": "ReaSynDr"})
+drum_map = ok("discover_drum_map", {"track": drums}) or {}
+named = [(n.get("pitch"), n.get("name"), n.get("channel")) for n in drum_map.get("notes", [])]
+check("discover_drum_map reads the names ReaSynDr exposes for all channels",
+      drum_map.get("count") == len(named) > 0
+      and named[:4] == [(0, "Kick", -1), (1, "Snare", -1), (2, "Blip", -1), (3, "Tick", -1)], drum_map)
 
 finish()

@@ -3,7 +3,7 @@
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
 use super::ReaperMcp;
-use crate::{args::*, bridge::bridge_tool};
+use crate::{args::*, bridge::bridge_tool, drum_pattern::DrumPatternArgs};
 
 #[tool_router(router = midi_router, vis = "pub(crate)")]
 impl ReaperMcp {
@@ -15,6 +15,21 @@ impl ReaperMcp {
         Parameters(args): Parameters<CreateClickTrackArgs>,
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "create_click_track", to_args(&args)).await
+    }
+    #[tool(
+        description = "Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MIDI pitch and an equal-length grid of x hits and - rests; beat timing uses the supplied tempo, start, step and note length; optional swing (50-75 percent) delays odd steps."
+    )]
+    async fn drum_pattern(&self, Parameters(args): Parameters<DrumPatternArgs>) -> CallToolResult {
+        super::tool_result(crate::drum_pattern::drum_pattern(&self.bridge, &args))
+    }
+    #[tool(
+        description = "Read the track's MIDI note map (drum map) for pitches 0-127: pitch, name and channel of every note name, from an instrument that exposes them or a loaded note name file. channel -1 names all channels; 0-15 names one channel. Empty when the track has no note names."
+    )]
+    async fn discover_drum_map(
+        &self,
+        Parameters(args): Parameters<DiscoverDrumMapArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "discover_drum_map", to_args(&args)).await
     }
 
     #[tool(

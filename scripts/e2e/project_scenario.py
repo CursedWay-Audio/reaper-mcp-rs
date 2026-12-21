@@ -122,8 +122,10 @@ reverb = ok("describe_track", {"track": INDEX["Reverb"]}) or {}
 check("Reverb receives four sends", len(reverb.get("receives", [])) == 4, reverb.get("receives"))
 plugins = ok("list_plugins") or {}
 comp = next((p for p in plugins.get("plugins", []) if "ReaComp" in p.get("name", "")), {})
-installed = ok("list_plugins", {"scope": "installed", "filter": "reasyndr"}) or {}
-check("installed list contains ReaSynDr", installed.get("count", 0) >= 1, installed)
+# ReaSynth ships with every REAPER; the Linux build does not list ReaSynDr as installed.
+installed = ok("list_plugins", {"scope": "installed", "filter": "reasynth", "kind": "instrument"}) or {}
+check("installed list contains the ReaSynth instrument",
+      installed.get("count", 0) >= 1 and all(p.get("instrument") for p in installed.get("plugins", [])), installed)
 check("five ReaComp instances", comp.get("instances") == 5 or comp.get("count") == 5, comp)
 
 # Editing -------------------------------------------------------------------------------------
@@ -213,6 +215,26 @@ check("global ExtState reads back", (ok("get_ext_state", {"scope": "global", "se
 ok("delete_ext_state", {"scope": "global", "section": "reaper-mcp-e2e", "key": "last"})
 check("global ExtState deleted", (ok("get_ext_state", {"scope": "global", "section": "reaper-mcp-e2e",
                                                        "key": "last"}) or {}).get("value") is None)
+
+# Mixer snapshots: save, change, diff, restore ------------------------------------------------
+ok("save_mixer_snapshot", {"name": "e2e-a"})
+ok("save_mixer_snapshot", {"name": "e2e-b"})
+check("list_mixer_snapshots is sorted", (ok("list_mixer_snapshots") or {}).get("snapshots", [])[:2]
+      == ["E2E-A", "E2E-B"])
+ok("set_track", {"track": 0, "volume_db": -9.0, "pan": 0.5, "mute": True})
+diff = ok("diff_mixer_snapshots", {"a": "e2e-a"}) or {}
+check("diff_mixer_snapshots lists the fader, pan and mute change",
+      {c.get("field") for c in diff.get("changes", [])} >= {"volume_db", "pan", "mute"}, diff)
+restored = ok("restore_mixer_snapshot", {"name": "e2e-a"}) or {}
+check("restore_mixer_snapshot restores every track", not restored.get("missing_tracks"), restored)
+back = ok("get_track", {"track": 0}) or {}
+check("the fader, pan and mute came back", abs(back.get("volume_db", 99) - (diff["changes"][0]["from"])) < 0.01
+      and back.get("pan") == 0 and back.get("mute") is False, back)
+check("nothing differs after the restore", (ok("diff_mixer_snapshots", {"a": "e2e-a"}) or {}).get("changes") == [])
+deleted = ok("delete_mixer_snapshot", {"name": "e2e-a"}) or {}
+check("delete_mixer_snapshot removes the snapshot", deleted.get("name") == "e2e-a"
+      and "E2E-A" not in (ok("list_mixer_snapshots") or {}).get("snapshots", []), deleted)
+ok("delete_mixer_snapshot", {"name": "e2e-b"})
 
 # Round trip ----------------------------------------------------------------------------------
 before = ok("project_snapshot") or {}

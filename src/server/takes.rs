@@ -1,4 +1,4 @@
-//! Split, take, stretch marker and take marker tools.
+//! Split, duplicate, take, stretch marker and take marker tools.
 
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
@@ -12,6 +12,37 @@ impl ReaperMcp {
     )]
     async fn split_items(&self, Parameters(args): Parameters<SplitItemsArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "split_items", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Repeat items of one track after themselves: count copies of the block, each shifted by one more offset_seconds (default: the block's length, so the copies follow it back to back). Takes, MIDI, fades and FX are kept. Returns the new items' positions."
+    )]
+    async fn duplicate_items(
+        &self,
+        Parameters(args): Parameters<DuplicateItemsArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "duplicate_items", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Glue the given items of one track into one new item, rendered with their FX (REAPER's glue, ignoring the time selection). Other items keep their selection; the glued item ends up selected. Returns its index, position and length."
+    )]
+    async fn glue_items(&self, Parameters(args): Parameters<GlueItemsArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "glue_items", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Render an item with its take and track FX into a new take (REAPER's apply FX to items, stereo), keeping the original as another take. The frozen take becomes active. Returns the item's takes."
+    )]
+    async fn freeze_item_fx(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "freeze_item_fx", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Add a take with the active take's content reversed, keeping the original as another take. The reversed take becomes active."
+    )]
+    async fn reverse_items(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "reverse_items", to_args(&args)).await
     }
 
     #[tool(description = "List the takes of an item: name, source file and which one is active.")]

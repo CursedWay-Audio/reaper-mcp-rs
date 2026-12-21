@@ -11,7 +11,7 @@ local ipc_dir = assert(os.getenv("REAPER_MCP_DIR"), "REAPER_MCP_DIR must be set"
 local project = { tracks = {}, markers = {}, tempos = {}, dirty = false, next_guid = 1, info = {},
   undo = {}, redo = {}, play_state = 0, cursor = 0, ["repeat"] = false }
 local master = { name = "MASTER", guid = "{MASTER}", info = { IP_TRACKNUMBER = -1, D_VOL = 1 },
-  fx = {}, sends = {}, items = {}, envelopes = {}, selected = false }
+  fx = {}, sends = {}, items = {}, envelopes = {}, note_names = {}, selected = false }
 
 local function new_track()
   local guid = string.format("{00000000-0000-4000-8000-%012d}", project.next_guid)
@@ -23,7 +23,7 @@ local function new_track()
       I_NCHAN = 2, B_MAINSEND = 1, I_FXEN = 1, I_RECARM = 0, I_RECINPUT = 0, I_RECMON = 1, I_RECMODE = 0,
       I_CUSTOMCOLOR = 0, I_AUTOMODE = 0 },
     groups = {}, groups_high = {},
-    fx = {}, sends = {}, items = {}, envelopes = {}, selected = false,
+    fx = {}, sends = {}, items = {}, envelopes = {}, note_names = {}, selected = false,
   }
 end
 
@@ -115,6 +115,16 @@ FAKE_PLUGINS = {
   ReaEQ = {
     { name = "Gain", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
   },
+  -- ReaEQ with its per-band parameters named "<Kind>-<Band>", as REAPER lists them.
+  ["ReaEQ (bands)"] = {
+    { name = "Freq-Low Shelf", default = 0.25, format = function(v) return string.format("%.1f Hz", 20 + v * 400) end },
+    { name = "Gain-Low Shelf", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
+    { name = "Q-Low Shelf", default = 0.5, format = function(v) return string.format("%.2f", 0.1 + v * 9.9) end },
+    { name = "Freq-Band 2", default = 0.5, format = function(v) return string.format("%.0f Hz", 100 + v * 2000) end },
+    { name = "Gain-Band 2", default = 0.75, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
+    { name = "Q-Band 2", default = 0.1, format = function(v) return string.format("%.2f", 0.1 + v * 9.9) end },
+    { name = "Enabled-Band 2", default = 1.0, format = function(v) return v < 0.5 and "Off" or "On" end },
+  },
 }
 
 -- Global ExtState, by "section/key".
@@ -127,6 +137,10 @@ local fake_actions = {
   { id = 1007, name = "Transport: Play" },
   { id = 1016, name = "Transport: Stop" },
   { id = 40001, name = "Track: Insert new track" },
+  { id = 40209, name = "Élément : Appliquer les FX de piste/prise aux éléments" },
+  { id = 40270, name = "Élément : Inverser les éléments en nouvelle prise" },
+  { id = 41588, name = "Item: Glue items, expanding to time selection if any" },
+  { id = 40362, name = "Item: Glue items, ignoring time selection" },
   { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
   { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
 }
@@ -262,6 +276,16 @@ fake = {
   SetTrackStateChunk = function(track, chunk)
     local name = chunk:match('\n%s*NAME%s+"([^"]*)"')
     if name then track.name = name end
+    track.note_names = {}
+    local block = chunk:match("<MIDINOTENAMES[^\n]*\n(.-)\n[ \t]*>")
+    if block then
+      for line in block:gmatch("[^\n]+") do
+        local chan, pitch, note_name = line:match('^%s*(-?%d+)%s+(%d+)%s+"([^"]*)"')
+        if chan then
+          track.note_names[tonumber(chan) .. ":" .. tonumber(pitch)] = note_name
+        end
+      end
+    end
     for key, env in pairs(track.envelopes) do
       if not chunk:find(env.guid, 1, true) then track.envelopes[key] = nil end
     end
@@ -305,7 +329,64 @@ fake = {
   Main_OnCommand = function(command)
     local action = fake_action(command)
     if action and action.toggle then action.toggle = 1 - action.toggle end
-    if command == 42230 then
+    if command == 40270 then
+      for _, track in ipairs(project.tracks) do
+        for _, item in ipairs(track.items) do
+          if item.selected then
+            local source = item.active.source
+            local reversed = { path = source.path .. ".reversed" }
+            local take = { item = item, source = reversed, name = source.path:match("[^/]*$") .. " reversed", info = {}, markers = {} }
+            table.insert(item.takes, take)
+            item.active = take
+          end
+        end
+      end
+    elseif command == 40209 then
+      for _, track in ipairs(project.tracks) do
+        for _, item in ipairs(track.items) do
+          if item.selected then
+            local source = item.active.source
+            local take = { item = item, source = { path = source.path .. ".fx" }, name = source.path:match("[^/]*$") .. " fx", info = {}, markers = {} }
+            table.insert(item.takes, take)
+            item.active = take
+          end
+        end
+      end
+    elseif command == 40362 then
+      -- Only this action glues the selected items as they are; 41588 expands to the time selection
+      -- and is deliberately not faked. A fault hook: when this file exists the action does nothing, like a REAPER action that fails.
+      local fault = io.open(ipc_dir .. "/fail_glue", "rb")
+      if fault then fault:close() return end
+      -- Another fault: the action runs but leaves nothing selected and creates no item.
+      local empty = io.open(ipc_dir .. "/empty_glue", "rb")
+      if empty then
+        empty:close()
+        for _, track in ipairs(project.tracks) do
+          for _, item in ipairs(track.items) do item.selected = false end
+        end
+        return
+      end
+      for _, track in ipairs(project.tracks) do
+        local first, last, selected = math.huge, -math.huge, {}
+        for _, item in ipairs(track.items) do
+          if item.selected then
+            selected[#selected + 1] = item
+            first = math.min(first, item.info.D_POSITION)
+            last = math.max(last, item.info.D_POSITION + item.info.D_LENGTH)
+          end
+        end
+        if #selected > 0 then
+          local source = selected[1].active.source
+          for _, item in ipairs(selected) do fake.DeleteTrackMediaItem(track, item) end
+          local glued = fake.AddMediaItemToTrack(track)
+          glued.info.D_POSITION, glued.info.D_LENGTH = first, last - first
+          local take = fake.AddTakeToMediaItem(glued)
+          take.source = { path = source.path .. ".glued" }
+          take.name = "glued"
+          glued.selected = true
+        end
+      end
+    elseif command == 42230 then
       -- Render with the most recent settings; like REAPER, an existing file gets a -001 sibling.
       for _, path in ipairs(fake_render_targets()) do
         local existing = io.open(path, "rb")
@@ -546,6 +627,18 @@ fake = {
     f.named[key] = value
     return true
   end,
+  -- Track note names: an exact channel entry wins over the omni (-1) name of the same pitch.
+  GetTrackMIDINoteNameEx = function(_, track, pitch, chan)
+    local names = track and track.note_names or {}
+    local name = names[chan .. ":" .. pitch]
+    if name == nil and chan >= 0 then name = names["-1:" .. pitch] end
+    return name or ""
+  end,
+  SetTrackMIDINoteNameEx = function(_, track, pitch, chan, name)
+    if not track then return false end
+    track.note_names[chan .. ":" .. pitch] = name
+    return true
+  end,
   TrackFX_GetIOSize = function() return 2, 2, 2 end,
   -- Pin mappings: each FX pin reads a bitmask of channels; by default pin N reads channel N + 1.
   TrackFX_GetPinMappings = function(track, fx, is_output, pin)
@@ -713,8 +806,15 @@ fake = {
   GetTakeName = function(take) return take.name end,
   GetMediaItemTakeInfo_Value = function(take, key) return take.info[key] or 0 end,
   SetMediaItemTakeInfo_Value = function(take, key, value) take.info[key] = value return true end,
-  GetMediaItemInfo_Value = function(item, key) return item.info[key] or 0 end,
-  SetMediaItemInfo_Value = function(item, key, value) item.info[key] = value return true end,
+  GetMediaItemInfo_Value = function(item, key)
+    if key == "B_UISEL" then return item.selected and 1 or 0 end
+    return item.info[key] or 0
+  end,
+  SetMediaItemInfo_Value = function(item, key, value)
+    item.info[key] = value
+    if key == "B_UISEL" then item.selected = value ~= 0 end
+    return true
+  end,
   CountMediaItems = function()
     local count = 0
     for _, track in ipairs(project.tracks) do count = count + #track.items end
@@ -725,6 +825,10 @@ fake = {
       if index < #track.items then return track.items[index + 1] end
       index = index - #track.items
     end
+  end,
+  kbd_enumerateActions = function(_, index)
+    local action = fake_actions[index + 1]
+    return action and action.id or 0, action and action.name or ""
   end,
   CountTrackMediaItems = function(track) return #track.items end,
   GetTrackMediaItem = function(track, index) return track.items[index + 1] end,

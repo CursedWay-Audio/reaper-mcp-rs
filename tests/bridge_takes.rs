@@ -66,6 +66,190 @@ fn split_items_needs_a_position_and_tracks() {
 }
 
 #[test]
+fn reverse_items_adds_an_active_reversed_take_and_keeps_the_original() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    reaper.ok("create_track", json!({"name": "Other"}));
+    reaper.ok(
+        "insert_media",
+        json!({"track": 1, "path": path.to_str().unwrap(), "position": 0.0}),
+    );
+    reaper.ok("select_items", json!({"items": [{"track": 1, "item": 0}]}));
+    let reversed = reaper.ok("reverse_items", json!({"track": 0, "item": 0}));
+    assert_eq!(reversed.as_array().unwrap().len(), 2);
+    assert_eq!(reversed[0]["source"], path.to_str().unwrap());
+    assert_eq!(reversed[0]["active"], false);
+    assert!(reversed[1]["source"].as_str().unwrap().contains("reversed"));
+    assert_eq!(reversed[1]["active"], true);
+    assert_eq!(
+        reaper
+            .ok("list_takes", json!({"track": 1, "item": 0}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 1, "item": 0}])
+    );
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    approx(&items[0]["position"], 0.0);
+    approx(&items[0]["length"], 2.5);
+}
+
+#[test]
+fn freeze_item_fx_renders_the_item_with_its_fx_to_a_new_active_take() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 10.0}),
+    );
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 1}]}));
+    let frozen = reaper.ok("freeze_item_fx", json!({"track": 0, "item": 0}));
+    assert_eq!(frozen.as_array().unwrap().len(), 2);
+    assert_eq!(frozen[0]["source"], path.to_str().unwrap());
+    assert_eq!(frozen[0]["active"], false);
+    assert!(frozen[1]["source"].as_str().unwrap().contains("fx"));
+    assert_eq!(frozen[1]["active"], true);
+    // Only the requested item was rendered; the selection is as it was.
+    assert_eq!(
+        reaper
+            .ok("list_takes", json!({"track": 0, "item": 1}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 0, "item": 1}])
+    );
+}
+
+#[test]
+fn glue_items_merges_the_chosen_items_into_one_and_keeps_other_selection() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    for position in [4.0, 10.0] {
+        reaper.ok(
+            "insert_media",
+            json!({"track": 0, "path": path.to_str().unwrap(), "position": position}),
+        );
+    }
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 2}]}));
+    let glued = reaper.ok("glue_items", json!({"track": 0, "items": [1, 0]}));
+    assert_eq!(glued["items_glued"], 2);
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert_eq!(items.as_array().unwrap().len(), 2);
+    let index = glued["item"].as_u64().unwrap() as usize;
+    approx(&items[index]["position"], 0.0);
+    approx(&items[index]["length"], 6.5);
+    approx(&glued["position"], 0.0);
+    approx(&glued["length"], 6.5);
+    // The item that was selected before and not glued stays selected next to the glued one.
+    let other = 1 - index;
+    approx(&items[other]["position"], 10.0);
+    let selection = reaper.ok("get_selection", json!({}))["items"].clone();
+    assert!(selection
+        .as_array()
+        .unwrap()
+        .contains(&json!({"track": 0, "item": other})));
+    assert!(selection
+        .as_array()
+        .unwrap()
+        .contains(&json!({"track": 0, "item": index})));
+}
+
+#[test]
+fn glue_items_ignores_the_time_selection() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 4.0}),
+    );
+    reaper.ok(
+        "set_time_selection",
+        json!({"start_seconds": 1.0, "end_seconds": 3.0}),
+    );
+    let glued = reaper.ok("glue_items", json!({"track": 0, "items": [0, 1]}));
+    assert_eq!(glued["items_glued"], 2);
+    approx(&glued["position"], 0.0);
+    approx(&glued["length"], 6.5);
+}
+
+#[test]
+fn glue_items_restores_the_selection_when_the_action_fails() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    for position in [4.0, 10.0] {
+        reaper.ok(
+            "insert_media",
+            json!({"track": 0, "path": path.to_str().unwrap(), "position": position}),
+        );
+    }
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 2}]}));
+    std::fs::write(reaper.dir.join("fail_glue"), "").unwrap();
+    let error = reaper.call_err("glue_items", json!({"track": 0, "items": [0, 1]}));
+    assert!(error.contains("more than one"), "{error}");
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 0, "item": 2}])
+    );
+}
+
+#[test]
+fn glue_items_restores_the_selection_when_no_glued_item_appears() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    for position in [4.0, 10.0] {
+        reaper.ok(
+            "insert_media",
+            json!({"track": 0, "path": path.to_str().unwrap(), "position": position}),
+        );
+    }
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 0}]}));
+    std::fs::write(reaper.dir.join("empty_glue"), "").unwrap();
+    let error = reaper.call_err("glue_items", json!({"track": 0, "items": [0, 1]}));
+    assert!(error.contains("did not create"), "{error}");
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 0, "item": 0}])
+    );
+}
+
+#[test]
+fn glue_items_rejects_bad_arguments() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    for (args, message) in [
+        (json!({"track": 0, "items": []}), "items"),
+        (json!({"track": 0, "items": [3]}), "out of range"),
+        (json!({"track": 0, "items": [-1]}), "items"),
+    ] {
+        let error = reaper.call_err("glue_items", args.clone());
+        assert!(error.contains(message), "{args}: {error}");
+    }
+    assert_eq!(
+        reaper
+            .ok("list_items", json!({"track": 0}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
 fn set_item_sets_fades_play_rate_and_pitch() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);
