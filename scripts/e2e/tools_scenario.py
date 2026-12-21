@@ -33,6 +33,10 @@ reversed = ok("reverse_items", {"track": GTR, "item": 0}) or []
 check("reverse_items keeps the original and activates the reversed take",
       len(reversed) == 2 and reversed[0].get("active") is False and reversed[1].get("active") is True, reversed)
 
+frozen = ok("freeze_item_fx", {"track": GTR, "item": 0}) or []
+check("freeze_item_fx adds an active take next to the existing ones",
+      len(frozen) == 3 and frozen[-1].get("active") is True and frozen[-2].get("active") is False, frozen)
+
 # Analysis without rendering: the item reads like its file, the track in project time -------------
 ok("insert_media", {"track": VERB, "path": clip, "position": 2})
 on_disk = ok("analyze_audio", {"path": clip}) or {}

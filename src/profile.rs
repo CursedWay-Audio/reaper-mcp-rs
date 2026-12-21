@@ -44,6 +44,7 @@ const MIXING_TOOLS: &[&str] = &[
     "export_fx_chain",
     "export_mix_template",
     "format_fx_param",
+    "freeze_item_fx",
     "get_eq_bands",
     "get_fx_pins",
     "get_param_modulation",
