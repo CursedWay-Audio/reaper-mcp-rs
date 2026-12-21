@@ -227,13 +227,13 @@ handlers.glue_items = function(args)
     for _, entry in ipairs(others) do
       reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
     end
-    if not ok then
+    if not ok or not glued then
       for _, entry in ipairs(before) do
         reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
       end
-      error(failure, 0)
+      if not ok then error(failure, 0) end
+      error("REAPER did not create a glued item", 0)
     end
-    if not glued then error("REAPER did not create a glued item", 0) end
     return {
       item = glued.item,
       items_glued = #sources,
