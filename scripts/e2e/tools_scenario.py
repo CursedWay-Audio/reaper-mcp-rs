@@ -249,6 +249,12 @@ for position in (0, 30):
     ok("insert_media", {"track": before, "path": os.path.join(audio, "Gtr L.wav"), "position": position})
 glued = ok("glue_items", {"track": before, "items": [0, 1]}) or {}
 check("glue_items merged two items into one", glued.get("items_glued") == 2 and glued.get("length", 0) > 30, glued)
+# A click source follows the project meter and starts on the requested bar.
+click = ok("create_click_track", {"track": before, "start_bar": 2, "bars": 1}) or {}
+click_notes = ok("list_midi_notes", {"track": before, "item": 1}) or {}
+check("create_click_track writes four MIDI notes on bar 2",
+      click.get("note_count") == 4 and click_notes.get("note_count") == 4
+      and abs(click.get("start_seconds", -1) - 2) < 0.01, (click, click_notes))
 ok("delete_track", {"track": before})
 reloaded = ok("reload_bridge") or {}
 check("the bridge reloaded its handlers", reloaded.get("reloaded") is True, reloaded)

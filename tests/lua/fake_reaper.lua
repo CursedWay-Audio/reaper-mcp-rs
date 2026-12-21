@@ -1195,6 +1195,15 @@ fake = {
     end
     return num, den, bpm
   end,
+  TimeMap2_GetDividedBpmAtTime = function(_, time)
+    local bpm, denominator = 120, 4
+    for _, marker in ipairs(project.tempos) do
+      if marker.time > (time or 0) + 1e-9 then break end
+      bpm = marker.bpm
+      if marker.den and marker.den > 0 then denominator = marker.den end
+    end
+    return bpm * denominator / 4
+  end,
   GetSetProjectGrid = function() return 1, 0.25, 0, 0 end,
   TimeMap2_QNToTime = function(_, quarter_notes)
     local bpm = project.tempos[1] and project.tempos[1].bpm or 120

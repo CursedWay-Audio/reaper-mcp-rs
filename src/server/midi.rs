@@ -8,6 +8,15 @@ use crate::{args::*, bridge::bridge_tool, drum_pattern::DrumPatternArgs};
 #[tool_router(router = midi_router, vis = "pub(crate)")]
 impl ReaperMcp {
     #[tool(
+        description = "Create a MIDI click source on a track from the project's tempo map and time signatures. The MIDI notes need an instrument to produce audio. Clicks use MIDI channel 10; downbeats use a higher pitch and velocity. start_bar is 1-based (1-100000) and defaults to 1; bars must be 1-512."
+    )]
+    async fn create_click_track(
+        &self,
+        Parameters(args): Parameters<CreateClickTrackArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "create_click_track", to_args(&args)).await
+    }
+    #[tool(
         description = "Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MIDI pitch and an equal-length grid of x hits and - rests; beat timing uses the supplied tempo, start, step and note length; optional swing (50-75 percent) delays odd steps."
     )]
     async fn drum_pattern(&self, Parameters(args): Parameters<DrumPatternArgs>) -> CallToolResult {
