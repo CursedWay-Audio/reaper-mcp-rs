@@ -220,6 +220,8 @@ starts (`start_seconds`, `end_seconds`) limit which notes change.
 `transpose_midi` adds `semitones` to every note and rejects the whole edit if any pitch would leave
 0-127. `snap_midi_to_scale` moves every note to the nearest pitch in `major` or natural `minor`,
 with `root` set to a pitch class from 0 (C) to 11 (B). Equal-distance choices use the lower pitch.
+`edit_midi` with `operation: "legato"` sets each note end to the next later note start. Notes that
+start together share that next onset, and notes at the final onset keep their existing lengths.
 
 `copy_items` copies items (MIDI and audio) from a track of one open project tab to a track of another,
 by tab index (`list_projects`), without switching tabs: position, length, takes, notes, CC, fades and

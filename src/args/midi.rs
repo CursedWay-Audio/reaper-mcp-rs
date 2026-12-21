@@ -243,3 +243,19 @@ pub(crate) struct SnapMidiToScaleArgs {
     /// The major or natural minor scale.
     pub(crate) scale: MidiScale,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum MidiEditOperation {
+    Legato,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct EditMidiArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// MIDI edit operation to apply.
+    pub(crate) operation: MidiEditOperation,
+}

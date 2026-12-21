@@ -1,6 +1,6 @@
 # Tool reference
 
-All 151 tools with their arguments, generated from the tool definitions. To change a
+All 152 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -324,6 +324,16 @@ Everything that sets the level and sound of one track: fader, pan, whole-chain F
 | Argument | Type | Description |
 |---|---|---|
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
+## `edit_midi`
+
+Edit MIDI notes. operation=legato sets each note end to the next later note start; notes at the same start share that next onset, and the final onset keeps its existing lengths.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `operation` (required) | MidiEditOperation | MIDI edit operation to apply. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `export_fx_chain`
 
