@@ -67,6 +67,16 @@ check("the analysis left no temporary audio file in the IPC directory",
 peaks = track.get("peaks", [])
 check("analyze_track reads from the project start: silent until the vocal sings at 6 s",
       [p.get("silent") for p in peaks] == [True, True, True, False] and peaks[0].get("start_seconds") == 0, peaks)
+ok("add_markers", {"markers": [
+    {"name": "Lead", "position_seconds": 0, "end_seconds": 2},
+    {"name": "Tail", "position_seconds": 2, "end_seconds": 8},
+]})
+regions = (ok("analyze_track", {"track": VERB, "by_regions": True}) or {}).get("regions", [])
+check("analyze_track by_regions returns named regions with absolute bounds and metrics",
+      len(regions) == 2 and regions[0].get("name") == "Lead"
+      and regions[0].get("start_seconds") == 0 and regions[0].get("end_seconds") == 2
+      and regions[1].get("name") == "Tail" and regions[1].get("start_seconds") == 2
+      and regions[1].get("end_seconds") == 8 and "integrated_lufs" in regions[1], regions)
 # The vocal sings 4 s into its file, so the item has a silent lead-in the tool reports.
 silence = ok("find_silence", {"track": VERB, "item": 0, "min_seconds": 1}) or {}
 spans = silence.get("spans", [])

@@ -136,6 +136,33 @@ fn analyze_reads_through_the_bridge_and_reports_loudness_and_peaks() {
 }
 
 #[test]
+fn analyze_track_by_regions_returns_named_region_bounds_and_metrics() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    reaper.ok(
+        "add_markers",
+        json!({"markers": [
+            {"name": "Opening", "position_seconds": 0.0, "end_seconds": 1.0},
+            {"name": "", "position_seconds": 1.0, "end_seconds": 2.0},
+            {"name": "Main", "position_seconds": 1.0, "end_seconds": 3.5},
+            {"name": "Cue", "position_seconds": 2.0}
+        ]}),
+    );
+
+    let result = reaper_audio::analyze_track(&reaper.client, json!({"track": 0}), 4, true).unwrap();
+    let regions = result["regions"].as_array().unwrap();
+    assert_eq!(regions.len(), 2, "{result}");
+    assert_eq!(regions[0]["name"], "Opening");
+    assert_eq!(regions[0]["start_seconds"], 0.0);
+    assert_eq!(regions[0]["end_seconds"], 1.0);
+    assert_eq!(regions[1]["name"], "Main");
+    assert_eq!(regions[1]["start_seconds"], 1.0);
+    assert_eq!(regions[1]["end_seconds"], 3.5);
+    assert!(regions[1]["integrated_lufs"].is_number(), "{result}");
+    assert_eq!(regions[1]["source"], "track");
+}
+
+#[test]
 fn find_silence_reports_the_gaps_around_an_item_in_project_time() {
     let reaper = reaper!();
     with_item(&reaper, 1.0);
