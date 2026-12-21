@@ -108,6 +108,7 @@ const MIDI_TOOLS: &[&str] = &[
     "get_eq_bands",
     "get_grid",
     "get_tempo_map",
+    "glue_items",
     "go_to_marker",
     "humanize_midi",
     "import_midi",

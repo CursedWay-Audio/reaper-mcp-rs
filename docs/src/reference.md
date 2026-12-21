@@ -1,6 +1,6 @@
 # Tool reference
 
-All 159 tools with their arguments, generated from the tool definitions. To change a
+All 160 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -568,6 +568,15 @@ List the track groups a track belongs to, with the parameters it leads and follo
 Read the transport: state (stopped, playing, paused, recording), play position, edit cursor (seconds and bar.beat), time selection and loop range (null when empty) and whether repeat is on.
 
 No arguments.
+
+## `glue_items`
+
+Glue the given items of one track into one new item, rendered with their FX (REAPER's glue, ignoring the time selection). Other items keep their selection; the glued item ends up selected. Returns its index, position and length.
+
+| Argument | Type | Description |
+|---|---|---|
+| `items` (required) | array | Zero-based indexes of the items to glue (`list_items`). |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `go_to_marker`
 

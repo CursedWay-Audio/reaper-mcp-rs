@@ -138,6 +138,7 @@ local fake_actions = {
   { id = 1016, name = "Transport: Stop" },
   { id = 40001, name = "Track: Insert new track" },
   { id = 40270, name = "Élément : Inverser les éléments en nouvelle prise" },
+  { id = 41588, name = "Élément : Coller les éléments, en ignorant la sélection temporelle" },
   { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
   { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
 }
@@ -336,6 +337,27 @@ fake = {
             table.insert(item.takes, take)
             item.active = take
           end
+        end
+      end
+    elseif command == 41588 then
+      for _, track in ipairs(project.tracks) do
+        local first, last, selected = math.huge, -math.huge, {}
+        for _, item in ipairs(track.items) do
+          if item.selected then
+            selected[#selected + 1] = item
+            first = math.min(first, item.info.D_POSITION)
+            last = math.max(last, item.info.D_POSITION + item.info.D_LENGTH)
+          end
+        end
+        if #selected > 0 then
+          local source = selected[1].active.source
+          for _, item in ipairs(selected) do fake.DeleteTrackMediaItem(track, item) end
+          local glued = fake.AddMediaItemToTrack(track)
+          glued.info.D_POSITION, glued.info.D_LENGTH = first, last - first
+          local take = fake.AddTakeToMediaItem(glued)
+          take.source = { path = source.path .. ".glued" }
+          take.name = "glued"
+          glued.selected = true
         end
       end
     elseif command == 42230 then

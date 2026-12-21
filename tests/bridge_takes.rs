@@ -101,6 +101,63 @@ fn reverse_items_adds_an_active_reversed_take_and_keeps_the_original() {
 }
 
 #[test]
+fn glue_items_merges_the_chosen_items_into_one_and_keeps_other_selection() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    for position in [4.0, 10.0] {
+        reaper.ok(
+            "insert_media",
+            json!({"track": 0, "path": path.to_str().unwrap(), "position": position}),
+        );
+    }
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 2}]}));
+    let glued = reaper.ok("glue_items", json!({"track": 0, "items": [1, 0]}));
+    assert_eq!(glued["items_glued"], 2);
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert_eq!(items.as_array().unwrap().len(), 2);
+    let index = glued["item"].as_u64().unwrap() as usize;
+    approx(&items[index]["position"], 0.0);
+    approx(&items[index]["length"], 6.5);
+    approx(&glued["position"], 0.0);
+    approx(&glued["length"], 6.5);
+    // The item that was selected before and not glued stays selected next to the glued one.
+    let other = 1 - index;
+    approx(&items[other]["position"], 10.0);
+    let selection = reaper.ok("get_selection", json!({}))["items"].clone();
+    assert!(selection
+        .as_array()
+        .unwrap()
+        .contains(&json!({"track": 0, "item": other})));
+    assert!(selection
+        .as_array()
+        .unwrap()
+        .contains(&json!({"track": 0, "item": index})));
+}
+
+#[test]
+fn glue_items_rejects_bad_arguments() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    for (args, message) in [
+        (json!({"track": 0, "items": []}), "items"),
+        (json!({"track": 0, "items": [3]}), "out of range"),
+        (json!({"track": 0, "items": [-1]}), "items"),
+    ] {
+        let error = reaper.call_err("glue_items", args.clone());
+        assert!(error.contains(message), "{args}: {error}");
+    }
+    assert_eq!(
+        reaper
+            .ok("list_items", json!({"track": 0}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
 fn set_item_sets_fades_play_rate_and_pitch() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);

@@ -25,6 +25,13 @@ impl ReaperMcp {
     }
 
     #[tool(
+        description = "Glue the given items of one track into one new item, rendered with their FX (REAPER's glue, ignoring the time selection). Other items keep their selection; the glued item ends up selected. Returns its index, position and length."
+    )]
+    async fn glue_items(&self, Parameters(args): Parameters<GlueItemsArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "glue_items", to_args(&args)).await
+    }
+
+    #[tool(
         description = "Add a take with the active take's content reversed, keeping the original as another take. The reversed take becomes active."
     )]
     async fn reverse_items(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {
