@@ -133,6 +133,12 @@ jobs:
       - name: Checksums
         run: cd artifacts && sha256sum * > SHA256SUMS && cat SHA256SUMS
 
+      - name: ReaPack index
+        run: |
+          python3 scripts/reapack-index.py --repo "${{ github.repository }}" \
+            --version "${{ needs.plan.outputs.version }}" --changelog notes.md \
+            --time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > artifacts/index.xml
+
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           tag_name: v${{ needs.plan.outputs.version }}
