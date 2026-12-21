@@ -4,9 +4,11 @@
 mod args;
 pub mod audio;
 pub mod bridge;
+pub mod chords;
 pub mod policy;
 pub mod profile;
 pub mod reaper_audio;
+pub mod reaper_chords;
 mod reaper_host;
 pub mod render_check;
 pub mod rpp;

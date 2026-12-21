@@ -119,6 +119,12 @@ done = ok("transpose_midi", {"track": 0, "item": 0, "semitones": 2}) or {}
 transposed = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
 check("transpose_midi shifts eight notes", done.get("transposed") == 8 and transposed[0].get("pitch") == 50, done)
 ok("transpose_midi", {"track": 0, "item": 0, "semitones": -2})
+chords = call("chord_progression", {"track": 0, "chords": ["C", "Hm7"], "bpm": 120})
+check("chord_progression rejects a bad chord", chords[0] is False and "Hm7" in str(chords[1]), chords)
+chords = ok("chord_progression", {"track": 0, "chords": ["C", "Am7", "F/C"], "bpm": 120, "start_seconds": 20}) or {}
+check("chord_progression writes eleven notes", chords.get("notes") == 11, chords)
+chord_notes = (ok("list_midi_notes", {"track": 0, "item": chords.get("item", 1)}) or {}).get("notes", [])
+check("chord_progression notes are in the new item", len(chord_notes) == 11, len(chord_notes))
 ok("add_midi_notes", {"track": 0, "item": 0, "notes": [{"start_seconds": 3.8, "end_seconds": 4, "pitch": 61}]})
 done = ok("snap_midi_to_scale", {"track": 0, "item": 0, "root": 0, "scale": "major"}) or {}
 snapped = (ok("list_midi_notes", {"track": 0, "item": 0, "pitch": 60}) or {}).get("notes", [])
