@@ -115,6 +115,16 @@ FAKE_PLUGINS = {
   ReaEQ = {
     { name = "Gain", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
   },
+  -- ReaEQ with its per-band parameters named "<Kind>-<Band>", as REAPER lists them.
+  ["ReaEQ (bands)"] = {
+    { name = "Freq-Low Shelf", default = 0.25, format = function(v) return string.format("%.1f Hz", 20 + v * 400) end },
+    { name = "Gain-Low Shelf", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
+    { name = "Q-Low Shelf", default = 0.5, format = function(v) return string.format("%.2f", 0.1 + v * 9.9) end },
+    { name = "Freq-Band 2", default = 0.5, format = function(v) return string.format("%.0f Hz", 100 + v * 2000) end },
+    { name = "Gain-Band 2", default = 0.75, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
+    { name = "Q-Band 2", default = 0.1, format = function(v) return string.format("%.2f", 0.1 + v * 9.9) end },
+    { name = "Enabled-Band 2", default = 1.0, format = function(v) return v < 0.5 and "Off" or "On" end },
+  },
 }
 
 -- Global ExtState, by "section/key".

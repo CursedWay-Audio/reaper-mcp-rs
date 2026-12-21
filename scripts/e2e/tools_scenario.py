@@ -93,6 +93,8 @@ ok("add_fx", {"track": VOX, "name": "ReaDelay"})
 params = ok("list_fx_params", {"track": VOX, "fx": 0}) or {}
 names = [p.get("name") for p in params.get("params", [])]
 check("ReaComp parameters are listed", names[:2] == ["Threshold", "Ratio"], names[:4])
+eq_bands = ok("get_eq_bands", {"track": VOX, "fx": 1}) or {}
+check("ReaEQ bands are listed with frequency and gain", bool(eq_bands.get("bands")) and all("frequency" in b and "gain" in b for b in eq_bands["bands"]), eq_bands)
 shown = ok("format_fx_param", {"track": VOX, "fx": 0, "param": "Ratio", "value": 0.5}) or {}
 check("a normalized ratio is formatted like the plugin shows it", bool(shown.get("formatted")), shown)
 choices = ok("list_fx_param_choices", {"track": VOX, "fx": 0, "param": "Auto Make Up Gain"}) or {}
