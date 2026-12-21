@@ -167,6 +167,25 @@ fn glue_items_merges_the_chosen_items_into_one_and_keeps_other_selection() {
 }
 
 #[test]
+fn glue_items_ignores_the_time_selection() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 4.0}),
+    );
+    reaper.ok(
+        "set_time_selection",
+        json!({"start_seconds": 1.0, "end_seconds": 3.0}),
+    );
+    let glued = reaper.ok("glue_items", json!({"track": 0, "items": [0, 1]}));
+    assert_eq!(glued["items_glued"], 2);
+    approx(&glued["position"], 0.0);
+    approx(&glued["length"], 6.5);
+}
+
+#[test]
 fn glue_items_restores_the_selection_when_the_action_fails() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);

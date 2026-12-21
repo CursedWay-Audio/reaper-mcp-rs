@@ -139,7 +139,8 @@ local fake_actions = {
   { id = 40001, name = "Track: Insert new track" },
   { id = 40209, name = "Élément : Appliquer les FX de piste/prise aux éléments" },
   { id = 40270, name = "Élément : Inverser les éléments en nouvelle prise" },
-  { id = 41588, name = "Élément : Coller les éléments, en ignorant la sélection temporelle" },
+  { id = 41588, name = "Item: Glue items, expanding to time selection if any" },
+  { id = 40362, name = "Item: Glue items, ignoring time selection" },
   { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
   { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
 }
@@ -351,8 +352,9 @@ fake = {
           end
         end
       end
-    elseif command == 41588 then
-      -- A fault hook: when this file exists the action does nothing, like a REAPER action that fails.
+    elseif command == 40362 then
+      -- Only this action glues the selected items as they are; 41588 expands to the time selection
+      -- and is deliberately not faked. A fault hook: when this file exists the action does nothing, like a REAPER action that fails.
       local fault = io.open(ipc_dir .. "/fail_glue", "rb")
       if fault then fault:close() return end
       -- Another fault: the action runs but leaves nothing selected and creates no item.
