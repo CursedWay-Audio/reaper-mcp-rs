@@ -1,6 +1,6 @@
 # Tool reference
 
-All 165 tools with their arguments, generated from the tool definitions. To change a
+All 167 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -325,6 +325,14 @@ Delete MIDI notes by index, or every note matching a pitch and/or time range, or
 | `pitch` | integer | Instead of indexes: delete the notes of this pitch. |
 | `start_seconds` | number | Instead of indexes: delete notes starting at or after this time. |
 | `track` (required) | integer | Zero-based track index. |
+
+## `delete_mixer_snapshot`
+
+Delete a mixer snapshot from the current project. Fails when the name is invalid or no snapshot has that name.
+
+| Argument | Type | Description |
+|---|---|---|
+| `name` (required) | string | Snapshot name; saving under an existing name replaces it. |
 
 ## `delete_track`
 
@@ -789,6 +797,12 @@ List the notes of a MIDI item: start/end in project seconds, pitch, velocity, ch
 | `offset` | integer | Skip this many notes first. |
 | `pitch` | integer | Only notes of this MIDI pitch (the per-pitch counts always cover all notes). |
 | `track` (required) | integer | Zero-based track index. |
+
+## `list_mixer_snapshots`
+
+List mixer snapshots saved in the current project's ExtState, sorted by name.
+
+No arguments.
 
 ## `list_outputs`
 

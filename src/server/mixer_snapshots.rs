@@ -1,4 +1,4 @@
-//! Mixer snapshot tools (#159): save, restore and compare the mixer state.
+//! Mixer snapshot tools (#159): save, restore, compare, list and delete the mixer state.
 
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
@@ -7,6 +7,26 @@ use crate::{args::*, bridge::bridge_tool};
 
 #[tool_router(router = mixer_snapshots_router, vis = "pub(crate)")]
 impl ReaperMcp {
+    #[tool(
+        description = "List mixer snapshots saved in the current project's ExtState, sorted by name."
+    )]
+    async fn list_mixer_snapshots(
+        &self,
+        Parameters(args): Parameters<ListMixerSnapshotsArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "list_mixer_snapshots", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Delete a mixer snapshot from the current project. Fails when the name is invalid or no snapshot has that name."
+    )]
+    async fn delete_mixer_snapshot(
+        &self,
+        Parameters(args): Parameters<MixerSnapshotNameArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "delete_mixer_snapshot", to_args(&args)).await
+    }
+
     #[tool(
         description = "Save the mixer under a name in the project (ExtState, saved with the project): per track and the master the fader, pan, mute, solo, phase, FX chain enable and each FX's enabled state. Not media, sends or FX parameters. The same name replaces the snapshot. For a safe A/B of a mix: save, change, restore_mixer_snapshot or diff_mixer_snapshots."
     )]
