@@ -181,6 +181,8 @@ ok("add_midi_notes", {"track": DRUMS, "item": 0, "notes": [
 # MIDI between tabs and files: copy the drum item to another track, write it to a .mid file and read it back
 copied = ok("copy_items", {"source_project": TAB, "source_track": DRUMS, "dest_project": TAB, "dest_track": VERB}) or {}
 check("the drum item copied with its eight notes", [c.get("notes") for c in copied.get("copied", [])] == [8], copied)
+dup = ok("duplicate_items", {"track": DRUMS, "items": [0], "count": 2}) or {}
+check("duplicate_items made two copies after the item", len(dup.get("created", [])) == 2, dup)
 mid = os.path.join(work, "drums.mid")
 exported = ok("export_midi_item", {"track": DRUMS, "item": 0, "path": mid, "overwrite": True}) or {}
 check("eight notes written to the .mid file", exported.get("notes") == 8, exported)

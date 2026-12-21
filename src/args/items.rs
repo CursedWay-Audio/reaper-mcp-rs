@@ -240,6 +240,21 @@ pub(crate) struct CopyItemsArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct DuplicateItemsArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based indexes of the items to repeat (`list_items`), treated as one block.
+    pub(crate) items: Vec<i32>,
+    /// How many copies to make (default 1, at most 256).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) count: Option<i32>,
+    /// Shift between one copy and the next, in seconds. Default: the length of the block, so the
+    /// copies follow it back to back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) offset_seconds: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct ExportMidiItemArgs {
     pub(crate) track: i32,
     /// Zero-based index of the MIDI item on the track.

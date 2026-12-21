@@ -1,6 +1,6 @@
 # Tool reference
 
-All 156 tools with their arguments, generated from the tool definitions. To change a
+All 157 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -357,6 +357,17 @@ Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MI
 | `tempo_bpm` (required) | number | Tempo used to convert beat positions to seconds. |
 | `track` (required) | integer | Zero-based track index. |
 | `velocity` | integer | MIDI velocity, 1-127 (default 100). |
+
+## `duplicate_items`
+
+Repeat items of one track after themselves: count copies of the block, each shifted by one more offset_seconds (default: the block's length, so the copies follow it back to back). Takes, MIDI, fades and FX are kept. Returns the new items' positions.
+
+| Argument | Type | Description |
+|---|---|---|
+| `count` | integer | How many copies to make (default 1, at most 256). |
+| `items` (required) | array | Zero-based indexes of the items to repeat (`list_items`), treated as one block. |
+| `offset_seconds` | number | Shift between one copy and the next, in seconds. Default: the length of the block, so the copies follow it back to back. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `edit_midi`
 
