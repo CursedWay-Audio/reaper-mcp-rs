@@ -76,7 +76,7 @@ never loads the bridge installed in the portable folder. For the MCP client conf
 
 Every release has a ReaPack index of the bridge scripts. In REAPER choose **Extensions > ReaPack >
 Import repositories** and add
-`https://github.com/ansromanov/reaper-mcp-rs/releases/latest/download/index.xml`, then install
+`https://github.com/CursedWay-Audio/reaper-mcp-rs/releases/latest/download/index.xml`, then install
 `reaper_mcp_bridge.lua` and run it from the action list. This installs the bridge only; the server
 binary still comes from a release archive.
 
