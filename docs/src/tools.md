@@ -298,7 +298,13 @@ The fades lie inside the silence, so a cut removes `fade_seconds` less on each s
 faded; a silence at the item's start or end is cut flush, and one shorter than twice the fade or
 covering the whole item is left alone. The pieces stay where they are (gaps remain). `dry_run` is
 on by default and only reports the cuts and the seconds they would remove; pass `dry_run: false`
-to apply them as one undo step. Splitting at transients is not a tool yet (#154).
+to apply them as one undo step.
+
+`split_at_transients` finds the attacks in an item and, with `dry_run: false`, splits it at them.
+A transient is a 5 ms window whose peak over all channels rises clearly above the previous window;
+`sensitivity` (0 to 1, default 0.5) sets how small a rise counts, and `min_gap_seconds` (default
+0.05) keeps a ringing hit to one split. The positions come in project seconds; `dry_run` is on by
+default and only reports them. A hit already sounding at the item start is not a split.
 
 To judge the numbers, the server offers the MCP resource `reaper-mcp://loudness-targets` (JSON, the
 same file as `skills/reaper-mcp/loudness-targets.json`): the integrated loudness and true-peak

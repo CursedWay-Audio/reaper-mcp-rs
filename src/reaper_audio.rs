@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use crate::audio::{self, Audio};
 use crate::bridge::{BridgeClient, LONG_TIMEOUT};
 use crate::silence;
+use crate::transients;
 
 /// A window quieter than this counts as silent in the peak overview.
 pub const SILENT_DBFS: f64 = -60.0;
@@ -198,6 +199,42 @@ pub fn strip_silence(
     fields.insert("removed_seconds".into(), json!(removed));
     fields.insert("kept_seconds".into(), json!(end - start - removed));
     fields.insert("cuts".into(), serde_json::to_value(&cuts)?);
+    Ok(result)
+}
+
+/// Finds the transients of an item (see [`transients::find_transients`]) and, unless `dry_run`,
+/// splits the item at them through the bridge. The result lists the split positions in project
+/// seconds and whether they were applied.
+pub fn split_at_transients(
+    bridge: &BridgeClient,
+    args: Value,
+    sensitivity: f64,
+    min_gap_seconds: f64,
+    dry_run: bool,
+) -> Result<Value> {
+    let (audio, mut result, start) = read(bridge, args.clone())?;
+    let (item_start, item_end) = item_bounds(
+        &result,
+        start,
+        start + audio.frames() as f64 / f64::from(audio.rate),
+    )?;
+    let positions: Vec<f64> = transients::find_transients(&audio, sensitivity, min_gap_seconds)
+        .into_iter()
+        .map(|p| start + p)
+        .filter(|p| *p > item_start + 1e-6 && *p < item_end - 1e-6)
+        .collect();
+    let apply = !dry_run && !positions.is_empty();
+    if apply {
+        let split = json!({"track": args["track"], "item": args["item"], "positions": positions});
+        bridge.call("split_item", split, LONG_TIMEOUT)?;
+    }
+    let fields = result
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("the bridge did not report an object"))?;
+    fields.insert("sensitivity".into(), json!(sensitivity));
+    fields.insert("min_gap_seconds".into(), json!(min_gap_seconds));
+    fields.insert("applied".into(), json!(apply));
+    fields.insert("positions".into(), serde_json::to_value(&positions)?);
     Ok(result)
 }
 
