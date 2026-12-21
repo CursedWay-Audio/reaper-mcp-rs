@@ -272,17 +272,14 @@ handlers.discover_drum_map = function(args)
   local track, index = resolve_track(args.track)
   local notes = {}
   for pitch = 0, 127 do
-    local seen = {}
     local all = reaper.GetTrackMIDINoteNameEx(0, track, pitch, -1)
     if all and all ~= "" then
       notes[#notes + 1] = { pitch = pitch, name = all, channel = -1 }
-      seen[all] = true
     end
     for channel = 0, 15 do
       local name = reaper.GetTrackMIDINoteNameEx(0, track, pitch, channel)
-      if name and name ~= "" and not seen[name] then
+      if name and name ~= "" and name ~= all then
         notes[#notes + 1] = { pitch = pitch, name = name, channel = channel }
-        seen[name] = true
       end
     end
   end

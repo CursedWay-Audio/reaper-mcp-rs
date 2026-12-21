@@ -624,6 +624,58 @@ fn discover_drum_map_reads_all_channel_and_channel_note_names() {
 }
 
 #[test]
+fn discover_drum_map_keeps_equal_names_on_different_channels() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+    track_with_note_names(
+        &reaper,
+        "Kit",
+        "    0 36 \"Kick\" 0 36\n    9 36 \"Kick\" 0 36\n    2 40 \"Tom\" 0 40\n    3 40 \"Tom\" 0 40",
+    );
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(
+        map,
+        json!({
+            "track": 0,
+            "count": 4,
+            "notes": [
+                {"pitch": 36, "name": "Kick", "channel": 0},
+                {"pitch": 36, "name": "Kick", "channel": 9},
+                {"pitch": 40, "name": "Tom", "channel": 2},
+                {"pitch": 40, "name": "Tom", "channel": 3}
+            ]
+        })
+    );
+}
+
+#[test]
+fn discover_drum_map_omits_a_channel_name_equal_to_the_all_channel_name() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+    track_with_note_names(
+        &reaper,
+        "Kit",
+        "    -1 36 \"Kick\" 0 36\n    9 36 \"Kick\" 0 36\n    5 36 \"Boom\" 0 36",
+    );
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(
+        map,
+        json!({
+            "track": 0,
+            "count": 2,
+            "notes": [
+                {"pitch": 36, "name": "Kick", "channel": -1},
+                {"pitch": 36, "name": "Boom", "channel": 5}
+            ]
+        })
+    );
+}
+
+#[test]
 fn discover_drum_map_returns_an_empty_map_when_no_plugin_exposes_names() {
     let reaper = reaper!();
     reaper.tracks(&["Audio"]);
