@@ -1,4 +1,4 @@
-//! Split, take, stretch marker and take marker tools.
+//! Split, duplicate, take, stretch marker and take marker tools.
 
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
@@ -12,6 +12,16 @@ impl ReaperMcp {
     )]
     async fn split_items(&self, Parameters(args): Parameters<SplitItemsArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "split_items", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Repeat items of one track after themselves: count copies of the block, each shifted by one more offset_seconds (default: the block's length, so the copies follow it back to back). Takes, MIDI, fades and FX are kept. Returns the new items' positions."
+    )]
+    async fn duplicate_items(
+        &self,
+        Parameters(args): Parameters<DuplicateItemsArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "duplicate_items", to_args(&args)).await
     }
 
     #[tool(description = "List the takes of an item: name, source file and which one is active.")]

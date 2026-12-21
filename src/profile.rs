@@ -102,6 +102,7 @@ const MIDI_TOOLS: &[&str] = &[
     "delete_midi_notes",
     "discover_drum_map",
     "drum_pattern",
+    "duplicate_items",
     "edit_midi",
     "export_midi_item",
     "get_eq_bands",

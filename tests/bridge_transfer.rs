@@ -259,3 +259,56 @@ fn import_midi_reads_a_file_written_elsewhere() {
     approx(&items[0]["position"], 1.0);
     approx(&items[0]["length"], 2.0);
 }
+
+fn sorted_positions(reaper: &FakeReaper, track: i32) -> Vec<f64> {
+    let items = reaper.ok("list_items", json!({"track": track}));
+    let mut positions: Vec<f64> = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["position"].as_f64().unwrap())
+        .collect();
+    positions.sort_by(f64::total_cmp);
+    positions
+}
+
+#[test]
+fn duplicate_items_repeats_a_block_after_itself_by_default() {
+    let reaper = reaper!();
+    with_drums(&reaper);
+    let result = reaper.ok(
+        "duplicate_items",
+        json!({"track": 0, "items": [0], "count": 2}),
+    );
+    assert_eq!(result["created"].as_array().unwrap().len(), 2);
+    // Without an offset each copy follows the block: 3 s + 4 s, then 3 s + 8 s.
+    assert_eq!(sorted_positions(&reaper, 0), vec![3.0, 7.0, 11.0]);
+    assert_eq!(result["offset_seconds"], 4.0);
+}
+
+#[test]
+fn duplicate_items_uses_an_explicit_offset() {
+    let reaper = reaper!();
+    with_drums(&reaper);
+    reaper.ok(
+        "duplicate_items",
+        json!({"track": 0, "items": [0], "count": 1, "offset_seconds": 1.5}),
+    );
+    assert_eq!(sorted_positions(&reaper, 0), vec![3.0, 4.5]);
+}
+
+#[test]
+fn duplicate_items_rejects_bad_arguments() {
+    let reaper = reaper!();
+    with_drums(&reaper);
+    for (args, message) in [
+        (json!({"track": 0, "items": [0], "count": 0}), "count"),
+        (json!({"track": 0, "items": [0], "count": 1000}), "count"),
+        (json!({"track": 0, "items": [5]}), "out of range"),
+        (json!({"track": 0, "items": []}), "items"),
+    ] {
+        let error = reaper.call_err("duplicate_items", args.clone());
+        assert!(error.contains(message), "{args}: {error}");
+    }
+    assert_eq!(sorted_positions(&reaper, 0), vec![3.0]);
+}

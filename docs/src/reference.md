@@ -366,6 +366,17 @@ Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MI
 | `track` (required) | integer | Zero-based track index. |
 | `velocity` | integer | MIDI velocity, 1-127 (default 100). |
 
+## `duplicate_items`
+
+Repeat items of one track after themselves: count copies of the block, each shifted by one more offset_seconds (default: the block's length, so the copies follow it back to back). Takes, MIDI, fades and FX are kept. Returns the new items' positions.
+
+| Argument | Type | Description |
+|---|---|---|
+| `count` | integer | How many copies to make (default 1, at most 256). |
+| `items` (required) | array | Zero-based indexes of the items to repeat (`list_items`), treated as one block. |
+| `offset_seconds` | number | Shift between one copy and the next, in seconds. Default: the length of the block, so the copies follow it back to back. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `edit_midi`
 
 Edit MIDI notes. operation=legato sets each note end to the next later note start; notes at the same start share that next onset, and the final onset keeps its existing lengths.
