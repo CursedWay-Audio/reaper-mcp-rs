@@ -141,6 +141,41 @@ handlers.list_fx_params = function(args)
   return { fx = fx_name(chain, fx), params = params }
 end
 
+-- ReaEQ lists its band parameters as "<Kind>-<Band>", for example "Freq-Band 2". The kinds are
+-- grouped per band in the order the bands first appear.
+local EQ_KINDS = { freq = "frequency", gain = "gain", q = "q", bw = "q", enabled = "enabled", enable = "enabled" }
+
+local function eq_band_key(name)
+  local kind, band = name:match("^(%a+)%s*%-%s*(.+)$")
+  local key = kind and EQ_KINDS[kind:lower()]
+  if key then return key, band end
+end
+
+handlers.get_eq_bands = function(args)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  if not fx_name(chain, fx):find("ReaEQ", 1, true) then error("FX " .. fx .. " is not a ReaEQ") end
+  local bands, by_name = {}, {}
+  for i = 0, fx_call(chain, "GetNumParams", fx) - 1 do
+    local param = describe_param(chain, fx, i)
+    local key, label = eq_band_key(param.name)
+    if key then
+      local band = by_name[label]
+      if not band then
+        band = { band = #bands, name = label }
+        by_name[label] = band
+        bands[#bands + 1] = band
+      end
+      if key == "enabled" then
+        band.enabled = param.normalized >= 0.5
+      else
+        band[key] = { param = i, normalized = param.normalized, formatted = param.formatted }
+      end
+    end
+  end
+  return { fx = fx_name(chain, fx), bands = bands }
+end
+
 -- Number shown by a plugin for a parameter, for example "-18.0 dB" -> -18,
 -- "1.2 kHz" -> 1200, "4.0:1" -> 4.
 local INFINITY_SIGN = utf8.char(8734)
