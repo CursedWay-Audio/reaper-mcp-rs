@@ -335,3 +335,124 @@ fn strip_silence_refuses_when_the_read_covers_less_than_the_item() {
     let items = reaper.ok("list_items", json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 1);
 }
+
+/// A "hits" source plays 0.2 s hits every 0.5 s from 0.5 s; at 1 s the item's hits are at
+/// 1.5, 2.0, 2.5 and 3.0 s in project time.
+fn hits_item(reaper: &FakeReaper) {
+    reaper.tracks(&["Drums"]);
+    let path = reaper.dir.join("hits-drums.wav");
+    std::fs::write(&path, b"x").unwrap();
+    reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 1.0}),
+    );
+}
+
+#[test]
+fn split_at_transients_dry_run_reports_the_positions_in_project_time() {
+    let reaper = reaper!();
+    hits_item(&reaper);
+    let result = reaper_audio::split_at_transients(
+        &reaper.client,
+        json!({"track": 0, "item": 0}),
+        0.5,
+        0.05,
+        true,
+    )
+    .unwrap();
+    assert_eq!(result["source"], "item");
+    assert_eq!(result["applied"], false);
+    assert_eq!(result["sensitivity"], 0.5);
+    assert_eq!(result["min_gap_seconds"], 0.05);
+    let positions = result["positions"].as_array().unwrap();
+    assert_eq!(positions.len(), 4, "{result}");
+    for (found, expected) in positions.iter().zip([1.5, 2.0, 2.5, 3.0]) {
+        assert!((number(found) - expected).abs() < 0.01, "{result}");
+    }
+    assert_eq!(
+        reaper
+            .ok("list_items", json!({"track": 0}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn split_at_transients_splits_the_item_at_every_position() {
+    let reaper = reaper!();
+    hits_item(&reaper);
+    let result = reaper_audio::split_at_transients(
+        &reaper.client,
+        json!({"track": 0, "item": 0}),
+        0.5,
+        0.05,
+        false,
+    )
+    .unwrap();
+    assert_eq!(result["applied"], true, "{result}");
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = items.as_array().unwrap();
+    assert_eq!(items.len(), 5, "{items:?}");
+    // The pieces are adjacent and cover the original item 1.0..3.5.
+    assert!((number(&items[0]["position"]) - 1.0).abs() < 1e-6);
+    for (i, item) in items.iter().enumerate() {
+        let start = number(&item["position"]);
+        let length = number(&item["length"]);
+        let expected = 1.5 + i as f64 * 0.5;
+        if i < items.len() - 1 {
+            assert!((start + length - expected).abs() < 0.01, "{items:?}");
+        }
+        if i > 0 {
+            assert!(
+                (start - (1.5 + (i - 1) as f64 * 0.5)).abs() < 0.01,
+                "{items:?}"
+            );
+        }
+    }
+    assert!((number(&items[4]["position"]) + number(&items[4]["length"]) - 3.5).abs() < 1e-6);
+}
+
+#[test]
+fn split_at_transients_of_continuous_sound_reports_no_positions() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    let result = reaper_audio::split_at_transients(
+        &reaper.client,
+        json!({"track": 0, "item": 0}),
+        0.5,
+        0.05,
+        false,
+    )
+    .unwrap();
+    assert_eq!(result["applied"], false);
+    assert_eq!(result["positions"], json!([]));
+    assert_eq!(
+        reaper
+            .ok("list_items", json!({"track": 0}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn split_item_rejects_positions_out_of_order_or_outside_the_item() {
+    let reaper = reaper!();
+    hits_item(&reaper);
+    for positions in [
+        json!([]),
+        json!([0.5]),
+        json!([4.5]),
+        json!([2.0, 2.0]),
+        json!([2.5, 2.0]),
+    ] {
+        let error = reaper.call_err(
+            "split_item",
+            json!({"track": 0, "item": 0, "positions": positions}),
+        );
+        assert!(error.contains("positions must be"), "{error}");
+    }
+}

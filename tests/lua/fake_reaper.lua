@@ -765,6 +765,8 @@ fake = {
         -- A source whose file name starts with "gap" is silent from 1 s to 2 s of the item.
         local name = accessor.take.source and accessor.take.source.path:match("[^/]*$") or ""
         if name:find("^gap") and time >= 1 and time < 2 then return false end
+        -- A source whose file name starts with "hits" plays 0.2 s hits every 0.5 s, from 0.5 s.
+        if name:find("^hits") then return time >= 0.5 and time % 0.5 < 0.2 end
         return time >= 0 and time < accessor.take.item.info.D_LENGTH
       end
       for _, item in ipairs(accessor.track.items) do

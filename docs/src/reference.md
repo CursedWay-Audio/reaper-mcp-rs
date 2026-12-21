@@ -1,6 +1,6 @@
 # Tool reference
 
-All 151 tools with their arguments, generated from the tool definitions. To change a
+All 152 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -1514,6 +1514,18 @@ Snap every note in a MIDI item to the nearest pitch in a major or natural minor 
 | `root` (required) | integer | Scale tonic as a MIDI pitch class, 0 = C through 11 = B. |
 | `scale` (required) | MidiScale | The major or natural minor scale. |
 | `track` (required) | integer | Zero-based track index. |
+
+## `split_at_transients`
+
+Find where sound attacks in an item's active take (read through REAPER's audio accessor, with take FX, take volume and pitch) and optionally split the item there. A transient is a 5 ms window whose peak over all channels rises clearly above the previous window: sensitivity runs 0 to 1 (default 0.5) and higher catches softer attacks (at 0.5 a rise of about 14 dB, at 0 a rise of 24 dB, at 1 a rise of 3 dB). min_gap_seconds (default 0.05) ignores a rise closer than that to the previous position, so one ringing hit gives one split. A hit already sounding at the item start is not a split. Returns the split positions in project seconds; dry_run (default true) only reports them, set dry_run false to split the item at every position in one undo step.
+
+| Argument | Type | Description |
+|---|---|---|
+| `dry_run` | boolean | true (the default) only reports the positions; false splits the item at them. |
+| `item` (required) | integer | Item index on the track; its active take is read, with take FX, volume and pitch. |
+| `min_gap_seconds` | number | Shortest distance between two split positions in seconds (default 0.05). |
+| `sensitivity` | number | 0 to 1: higher catches softer attacks (default 0.5: 14 dB rise, 0: 24 dB, 1: 3 dB). |
+| `track` (required) | integer |  |
 
 ## `split_items`
 

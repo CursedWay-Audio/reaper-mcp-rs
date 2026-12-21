@@ -124,6 +124,7 @@ const MIDI_TOOLS: &[&str] = &[
     "set_tempo_map",
     "set_time_selection",
     "set_track",
+    "split_at_transients",
     "split_items",
     "strip_silence",
 ];

@@ -9,6 +9,8 @@ const PEAK_WINDOWS: usize = 20;
 const DEFAULT_THRESHOLD_DBFS: f64 = -50.0;
 const DEFAULT_MIN_SILENCE_SECONDS: f64 = 0.25;
 const DEFAULT_FADE_SECONDS: f64 = 0.01;
+const DEFAULT_SENSITIVITY: f64 = 0.5;
+const DEFAULT_MIN_GAP_SECONDS: f64 = 0.05;
 
 #[tool_router(router = analysis_router, vis = "pub(crate)")]
 impl ReaperMcp {
@@ -66,6 +68,29 @@ impl ReaperMcp {
         let dry_run = args.dry_run.unwrap_or(true);
         run_blocking(move || {
             reaper_audio::strip_silence(&bridge, to_args(&args), find, fade, dry_run)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Find where sound attacks in an item's active take (read through REAPER's audio accessor, with take FX, take volume and pitch) and optionally split the item there. A transient is a 5 ms window whose peak over all channels rises clearly above the previous window: sensitivity runs 0 to 1 (default 0.5) and higher catches softer attacks (at 0.5 a rise of about 14 dB, at 0 a rise of 24 dB, at 1 a rise of 3 dB). min_gap_seconds (default 0.05) ignores a rise closer than that to the previous position, so one ringing hit gives one split. A hit already sounding at the item start is not a split. Returns the split positions in project seconds; dry_run (default true) only reports them, set dry_run false to split the item at every position in one undo step."
+    )]
+    async fn split_at_transients(
+        &self,
+        Parameters(args): Parameters<SplitAtTransientsArgs>,
+    ) -> CallToolResult {
+        let bridge = self.bridge.clone();
+        let sensitivity = args.sensitivity.unwrap_or(DEFAULT_SENSITIVITY);
+        let min_gap = args.min_gap_seconds.unwrap_or(DEFAULT_MIN_GAP_SECONDS);
+        let dry_run = args.dry_run.unwrap_or(true);
+        run_blocking(move || {
+            reaper_audio::split_at_transients(
+                &bridge,
+                to_args(&args),
+                sensitivity,
+                min_gap,
+                dry_run,
+            )
         })
         .await
     }
