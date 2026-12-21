@@ -7,6 +7,7 @@ Usage: python3 -I tools_scenario.py <reaper-mcp-rs binary> <IPC directory> <work
 Expects REAPER with the bridge running. Works in a new project tab and closes it at the end.
 """
 import glob
+import json
 import os
 import subprocess
 import sys
@@ -46,6 +47,26 @@ check("analyze_item matches the file's loudness and peak",
       and abs((item.get("peak_dbfs") or 0) - (on_disk.get("peak_dbfs") or 99)) < 0.5, (item, on_disk))
 check("analyze_item reports an item from the project start", item.get("source") == "item"
       and abs(item.get("start_seconds", -1)) < 0.01 and len(item.get("peaks", [])) == 20, item.get("peaks"))
+# tune_param finds a take EQ gain that brings the track 6 dB down, as one undo step. The track's
+# accessor includes take FX; the take's does not.
+EQ = {"track": VOX, "item": 0, "fx": 0}
+ok("add_fx", {"track": VOX, "item": 0, "name": "ReaEQ"})
+gain = lambda: next(p for p in ok("list_fx_params", EQ)["params"] if p["name"] == "Global Gain")
+start_gain = gain()
+level = (ok("analyze_track", {"track": VOX}) or {}).get("rms_dbfs", 0)
+TUNE = {**EQ, "param": "Global Gain", "metric": "rms_dbfs"}
+missed = ok("tune_param", {**TUNE, "target": 40}) or {}
+check("tune_param changes nothing for a target out of reach",
+      missed.get("reached") is False and len(missed.get("trials", [])) == 2
+      and gain()["formatted"] == start_gain["formatted"], missed)
+tuned = ok("tune_param", {**TUNE, "target": level - 6, "max_steps": 20}) or {}
+after = (ok("analyze_track", {"track": VOX}) or {}).get("rms_dbfs", 0)
+check("tune_param reaches the target with the take EQ's gain",
+      tuned.get("reached") is True and abs(after - (level - 6)) <= 0.5, (tuned, after))
+undone = ok("undo")
+check("one undo takes tune_param back and keeps the FX",
+      gain()["formatted"] == start_gain["formatted"], (undone, gain()))
+ok("remove_fx", EQ)
 # measure_change keeps an edit that lands in the range and undoes one that does not. It measures the
 # track: normalize_items sets the item gain, which the track's audio accessor includes and the take's
 # (analyze_item) does not.
@@ -77,6 +98,18 @@ check("analyze_track by_regions returns named regions with absolute bounds and m
       and regions[0].get("start_seconds") == 0 and regions[0].get("end_seconds") == 2
       and regions[1].get("name") == "Tail" and regions[1].get("start_seconds") == 2
       and regions[1].get("end_seconds") == 8 and "integrated_lufs" in regions[1], regions)
+ok("add_markers", {"markers": [
+    {"name": "Intro", "position_seconds": 0},
+    {"name": "Sing", "position_seconds": 6},
+]})
+rows = (ok("analyze_track", {"track": VERB, "by": "markers"}) or {}).get("sections", [])
+check("analyze_track by markers gives sections with true peak and the delta to the previous one",
+      [r.get("name") for r in rows] == ["Intro", "Sing"] and rows[0].get("end_seconds") == 6
+      and "true_peak_dbtp" in rows[1] and "delta_previous" in rows[1]
+      and rows[1]["true_peak_dbtp"] >= rows[1]["peak_dbfs"] - 0.01, rows)
+rows = (ok("analyze_item", {"track": VERB, "item": 0, "by": "markers"}) or {}).get("sections", [])
+check("analyze_item by markers cuts the sections to the item",
+      len(rows) == 2 and rows[0].get("start_seconds") == 2 and rows[1].get("start_seconds") == 6, rows)
 # The vocal sings 4 s into its file, so the item has a silent lead-in the tool reports.
 silence = ok("find_silence", {"track": VERB, "item": 0, "min_seconds": 1}) or {}
 spans = silence.get("spans", [])
@@ -124,6 +157,17 @@ ok("add_fx", {"track": VOX, "name": "ReaDelay"})
 params = ok("list_fx_params", {"track": VOX, "fx": 0}) or {}
 names = [p.get("name") for p in params.get("params", [])]
 check("ReaComp parameters are listed", names[:2] == ["Threshold", "Ratio"], names[:4])
+with open(os.path.join(HERE, "..", "..", "skills", "reaper-mcp", "fx-layouts.json")) as f:
+    layouts = json.load(f)
+check("the ReaComp layout resource names the parameters REAPER lists",
+      all(names[p["index"]] == p["name"] for p in layouts["ReaComp"]["parameters"]), names)
+ok("add_fx", {"track": VERB, "name": "ReaXcomp"})
+x_names = [p.get("name") for p in (ok("list_fx_params", {"track": VERB, "fx": 0}) or {}).get("params", [])]
+stride = layouts["ReaXcomp"]["parameters_per_band"]
+check("the ReaXcomp layout resource names the parameters REAPER lists",
+      all(len(x_names) > 47 and x_names[b * stride + p["offset"]] == f"{b + 1}-{p['name']}"
+          for b in range(layouts["ReaXcomp"]["bands"]) for p in layouts["ReaXcomp"]["band_parameters"]), x_names[:14])
+ok("remove_fx", {"track": VERB, "fx": 0})
 eq_bands = ok("get_eq_bands", {"track": VOX, "fx": 1}) or {}
 check("ReaEQ bands are listed with frequency and gain", bool(eq_bands.get("bands")) and all("frequency" in b and "gain" in b for b in eq_bands["bands"]), eq_bands)
 shown = ok("format_fx_param", {"track": VOX, "fx": 0, "param": "Ratio", "value": 0.5}) or {}
@@ -152,6 +196,14 @@ if presets.get("presets"):
     chosen = presets["presets"][-1]
     applied = ok("set_fx_preset", {"track": VOX, "fx": 0, "preset": chosen}) or {}
     check(f"preset {chosen!r} applied", applied.get("preset") == chosen, applied)
+band = (ok("set_eq_band", {"track": VOX, "fx": 0, "band": 1, "type": "high_pass", "frequency": 120,
+                           "gain_db": -3, "q": 1.41, "enabled": False}) or {}).get("band", {})
+check("set_eq_band sets the values ReaEQ shows",
+      band.get("type") == "high_pass" and band.get("enabled") is False
+      and abs(float(band.get("frequency", {}).get("formatted", 0)) - 120) <= 1
+      and abs(float(band.get("gain", {}).get("formatted", 0)) + 3) <= 0.1
+      and abs(band.get("q", 0) - 1.41) < 0.05, band)
+
 
 # Take FX: the same tools with `item` work on the vocal item's active take (#52) ------------------
 take = {"track": VOX, "item": 0}
@@ -273,6 +325,21 @@ ok("add_take", {"track": before, "item": 0, "path": os.path.join(audio, "Gtr L.w
 exploded = ok("explode_takes", {"track": before, "item": 0, "mode": "lanes"}) or {}
 check("explode_takes reports the two takes", exploded.get("takes") == 2, exploded)
 check("explode_takes made an item per take", len(ok("list_items", {"track": before}) or []) == 2)
+listed = (ok("list_track_lanes", {"track": before}) or {}).get("lanes", [])
+check("list_track_lanes lists a lane per take", len(listed) == 2 and sum(l.get("plays") for l in listed) == 1, listed)
+other = next((l["lane"] for l in listed if not l.get("plays")), 1)
+picked = (ok("select_comp_lane", {"track": before, "lane": other}) or {}).get("lanes", [])
+check("select_comp_lane plays only the chosen lane",
+      [l.get("plays") for l in picked] == [l["lane"] == other for l in picked], picked)
+punch = ok("set_record_range", {"mode": "punch", "start_bar": 2, "end_bar": 4, "lead_in_seconds": 1}) or {}
+check("set_record_range sets the punch range and starts nothing",
+      punch.get("end_seconds", 0) > punch.get("start_seconds", 0) > 0
+      and ok("get_action_state", {"command_id": 40076}).get("state") == "on"
+      and (ok("get_transport") or {}).get("state") == "stopped", punch)
+looped = ok("set_record_range", {"mode": "loop", "start_seconds": 1, "end_seconds": 3}) or {}
+check("set_record_range loop sets repeat and the normal record mode",
+      looped.get("repeat") is True and ok("get_action_state", {"command_id": 40252}).get("state") == "on", looped)
+ok("transport", {"repeat": False})
 ok("add_take", {"track": before, "item": 0, "path": os.path.join(audio, "Gtr L.wav")})
 kept = ok("crop_to_active_take", {"track": before, "item": 0}) or []
 check("crop_to_active_take leaves one take", len(kept) == 1, kept)

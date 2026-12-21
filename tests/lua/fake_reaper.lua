@@ -115,15 +115,17 @@ FAKE_PLUGINS = {
   ReaEQ = {
     { name = "Gain", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
   },
-  -- ReaEQ with its per-band parameters named "<Kind>-<Band>", as REAPER lists them.
+  -- ReaEQ with its parameters named "Freq-<band>", "Gain-<band>", "BW-<band>" as REAPER 7.86
+  -- lists them; band type and enable state are named config parameters (see BANDTYPE below).
   ["ReaEQ (bands)"] = {
     { name = "Freq-Low Shelf", default = 0.25, format = function(v) return string.format("%.1f Hz", 20 + v * 400) end },
     { name = "Gain-Low Shelf", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
-    { name = "Q-Low Shelf", default = 0.5, format = function(v) return string.format("%.2f", 0.1 + v * 9.9) end },
-    { name = "Freq-Band 2", default = 0.5, format = function(v) return string.format("%.0f Hz", 100 + v * 2000) end },
+    { name = "BW-Low Shelf", default = 0.2, format = function(v) return string.format("%.2f", v * 4) end },
+    { name = "Freq-Band 2", default = 0.5, format = function(v) return string.format("%.1f Hz", 100 + v * 2000) end },
     { name = "Gain-Band 2", default = 0.75, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
-    { name = "Q-Band 2", default = 0.1, format = function(v) return string.format("%.2f", 0.1 + v * 9.9) end },
-    { name = "Enabled-Band 2", default = 1.0, format = function(v) return v < 0.5 and "Off" or "On" end },
+    { name = "BW-Band 2", default = 0.5, format = function(v) return string.format("%.2f", v * 4) end },
+    { name = "Global Gain", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
+    named = { BANDTYPE0 = "0", BANDTYPE1 = "8", BANDENABLED0 = "1", BANDENABLED1 = "1" },
   },
 }
 
@@ -147,6 +149,8 @@ local fake_actions = {
   { id = 40643, name = "Take: Explode takes of items in order" },
   { id = 42635, name = "Take: Explode takes on selected tracks to fixed lanes" },
   { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
+  { id = 40076, name = "Record: Set record mode to time selection auto-punch" },
+  { id = 40252, name = "Record: Set record mode to normal" },
   { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
 }
 local function fake_action(id)
@@ -266,6 +270,8 @@ fake = {
   GetTrackGUID = function(track) return track.guid end,
   GetParentTrack = function() return nil end,
   GetSetMediaTrackInfo_String = function(track, key, value, set)
+    local lane = key:match("^P_LANENAME:(%d+)$")
+    if lane then return true, tostring(tonumber(lane) + 1) end
     if key == "P_TCP_LAYOUT" or key == "P_MCP_LAYOUT" then
       if set then track.info[key] = value end
       return true, track.info[key] or ""
@@ -281,6 +287,12 @@ fake = {
     return track.info[key] or 0
   end,
   SetMediaTrackInfo_Value = function(track, key, value)
+    -- "C_LANEPLAYS:n" = 1 plays that fixed lane alone.
+    if key:match("^C_LANEPLAYS:") and value == 1 then
+      for other in pairs(track.info) do
+        if other:match("^C_LANEPLAYS:") then track.info[other] = 0 end
+      end
+    end
     track.info[key] = value
     return true
   end,
@@ -437,6 +449,11 @@ fake = {
             for key, value in pairs(item.info) do piece.info[key] = value end
             if command == 40643 then piece.info.D_POSITION = item.info.D_POSITION + (i - 1) * length end
             take.item = piece
+            if command == 42635 then
+              piece.info.I_FIXEDLANE = i - 1
+              track.info.I_FREEMODE, track.info.I_NUMFIXEDLANES = 2, #item.takes
+              track.info["C_LANEPLAYS:0"] = 1
+            end
             piece.takes, piece.active = { take }, take
           end
         end
@@ -645,6 +662,11 @@ fake = {
   TrackFX_GetNamedConfigParm = function(track, fx, key)
     local f = fx_at(track, fx)
     if not f then return false, "" end
+    if key:match("^BAND") then
+      local plugin = FAKE_PLUGINS["ReaEQ (bands)"]
+      local value = (f.eq or {})[key] or plugin.named[key]
+      return value ~= nil, value or ""
+    end
     -- The plugin state as a chunk: every parameter value and the preset index.
     if key == "vst_chunk" then
       local values = {}
@@ -672,6 +694,12 @@ fake = {
   TrackFX_SetNamedConfigParm = function(track, fx, key, value)
     local f = fx_at(track, fx)
     if not f then return false end
+    if key:match("^BAND") then
+      local named = f.eq or {}
+      if named[key] == nil and not FAKE_PLUGINS["ReaEQ (bands)"].named[key] then return false end
+      named[key], f.eq = value, named
+      return false -- REAPER 7.86 sets these but returns false
+    end
     if key == "vst_chunk" then
       local values, preset = value:match("^(.*);(%-?%d+)$")
       local i = 0

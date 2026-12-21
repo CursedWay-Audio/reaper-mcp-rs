@@ -307,6 +307,30 @@ pub(crate) struct ChordProgressionArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ImportTabArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// The ASCII tab or chord chart, lines separated by newlines.
+    pub(crate) text: String,
+    /// Tempo; default: the project tempo at its start.
+    pub(crate) bpm: Option<f64>,
+    /// Beats per bar; default: the project time signature.
+    pub(crate) numerator: Option<u32>,
+    /// Beat note (4, 8, ...); default: the project time signature.
+    pub(crate) denominator: Option<u32>,
+    /// Project time where the item starts (default 0).
+    pub(crate) start_seconds: Option<f64>,
+    /// Open strings from the lowest, for example ["D2","A2","D3","G3","B3","E4"].
+    pub(crate) tuning: Option<Vec<String>>,
+    /// Capo fret, added to every string.
+    pub(crate) capo: Option<u8>,
+    /// Root octave of chart chords (default 3).
+    pub(crate) octave: Option<i32>,
+    /// Velocity 1-127 (default 90).
+    pub(crate) velocity: Option<i32>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum MidiEditOperation {
     Legato,

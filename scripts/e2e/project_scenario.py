@@ -231,6 +231,29 @@ back = ok("get_track", {"track": 0}) or {}
 check("the fader, pan and mute came back", abs(back.get("volume_db", 99) - (diff["changes"][0]["from"])) < 0.01
       and back.get("pan") == 0 and back.get("mute") is False, back)
 check("nothing differs after the restore", (ok("diff_mixer_snapshots", {"a": "e2e-a"}) or {}).get("changes") == [])
+# Routing and FX parameters come back too.
+ok("create_track", {"name": "SnapDest"})
+dest = len(ok("list_tracks") or []) - 1
+ok("create_track", {"name": "SnapSource"})
+source = dest + 1
+ok("add_fx", {"track": source, "name": "ReaComp"})
+ok("set_fx_param", {"track": source, "fx": 0, "param": "Threshold", "display_value": -18})
+ok("create_send", {"source": source, "destination": dest, "volume_db": -6})
+ok("save_mixer_snapshot", {"name": "e2e-r"})
+ok("set_fx_param", {"track": source, "fx": 0, "param": "Threshold", "display_value": -3})
+ok("remove_send", {"source": source, "send_index": 0})
+ok("set_track", {"track": source, "master_send": False})
+fields = {c.get("field") for c in (ok("diff_mixer_snapshots", {"a": "e2e-r"}) or {}).get("changes", [])}
+check("diff_mixer_snapshots lists the send, main send and parameter change",
+      fields >= {"send:SnapDest", "main_send", "fx_param:VST: ReaComp (Cockos):Threshold"}, fields)
+restored = ok("restore_mixer_snapshot", {"name": "e2e-r"}) or {}
+sends = (ok("list_sends", {"track": source}) or {}).get("sends", [])
+check("restore_mixer_snapshot brings back the send and the FX parameter",
+      len(sends) == 1 and abs(sends[0].get("volume_db", 0) + 6) < 0.01
+      and not (ok("diff_mixer_snapshots", {"a": "e2e-r"}) or {}).get("changes"), (restored, sends))
+ok("delete_mixer_snapshot", {"name": "e2e-r"})
+ok("delete_track", {"track": source})
+ok("delete_track", {"track": dest})
 deleted = ok("delete_mixer_snapshot", {"name": "e2e-a"}) or {}
 check("delete_mixer_snapshot removes the snapshot", deleted.get("name") == "e2e-a"
       and "E2E-A" not in (ok("list_mixer_snapshots") or {}).get("snapshots", []), deleted)

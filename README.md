@@ -1,7 +1,7 @@
 # reaper-mcp-rs
 
-[![CI](https://github.com/ansromanov/reaper-mcp-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ansromanov/reaper-mcp-rs/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/ansromanov/reaper-mcp-rs?include_prereleases&sort=semver)](https://github.com/ansromanov/reaper-mcp-rs/releases)
+[![CI](https://github.com/CursedWay-Audio/reaper-mcp-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/CursedWay-Audio/reaper-mcp-rs/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/CursedWay-Audio/reaper-mcp-rs?include_prereleases&sort=semver)](https://github.com/CursedWay-Audio/reaper-mcp-rs/releases)
 [![Docs](https://img.shields.io/badge/docs-mdBook-blue)](https://ansromanov.github.io/reaper-mcp-rs/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -32,12 +32,12 @@ argument names can still change between minor versions.
 
 ```sh
 # Linux and macOS
-curl -fsSL https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/CursedWay-Audio/reaper-mcp-rs/main/install.sh | sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/CursedWay-Audio/reaper-mcp-rs/main/install.ps1 | iex
 ```
 
 Set `REAPER_MCP_STARTUP=1` to start the bridge with REAPER. The server sends short usage instructions to every MCP client; `REAPER_MCP_SKILL=1` also installs the recipe skill `skills/reaper-mcp/SKILL.md` for Claude Code (other clients: paste it into the project instructions). Other options, release archives and

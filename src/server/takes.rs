@@ -123,4 +123,34 @@ impl ReaperMcp {
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "set_take_markers", to_args(&args)).await
     }
+
+    #[tool(
+        description = "List the fixed item lanes of a track: per lane its name, whether it plays and the item indexes on it. explode_takes with mode lanes makes lanes from takes."
+    )]
+    async fn list_track_lanes(
+        &self,
+        Parameters(args): Parameters<TrackLanesArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "list_track_lanes", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Comp by lane: play only this fixed item lane of a track (one undo step). Returns the lanes. To mix parts of several takes, split the items first (split_items); choosing comp areas within a lane is not covered."
+    )]
+    async fn select_comp_lane(
+        &self,
+        Parameters(args): Parameters<SelectCompLaneArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "select_comp_lane", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Prepare recording of one range without starting it: sets the time selection and loop to the range (seconds or bars), then mode punch turns on time selection auto-punch and puts the cursor lead_in_seconds before it, mode loop sets the normal record mode, repeat on and the cursor at the start. Returns what was set, the armed tracks and a warning when none is armed. Start with transport record."
+    )]
+    async fn set_record_range(
+        &self,
+        Parameters(args): Parameters<SetRecordRangeArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "set_record_range", to_args(&args)).await
+    }
 }

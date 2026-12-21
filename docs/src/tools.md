@@ -41,11 +41,23 @@ a section; REAPER keeps project keys in upper case and finds them in any case. S
 kept by REAPER for every project, until it quits or, with `persist`, for good; it cannot be listed.
 
 `save_mixer_snapshot` keeps the mixer under a name in the project (ExtState, so it is saved with the
-project): per track and the master the fader, pan, mute, solo, phase, FX chain enable and each FX's
-enabled state. `restore_mixer_snapshot` puts it back in one undo step, finding tracks by GUID (a
-deleted one is listed in `missing_tracks`, an FX that is not the same plugin at the same place in
-`skipped_fx`). `diff_mixer_snapshots` (read only) compares two snapshots, or one with the mixer as it
-is now. Sends and FX parameters are not saved yet.
+project): per track and the master the fader, pan, mute, solo, phase, main send, channel count, sends,
+hardware outputs, FX chain enable and each track FX's enabled state and parameters.
+`restore_mixer_snapshot` puts it back in one undo step, finding tracks by GUID (a deleted one is listed
+in `missing_tracks`, an FX that is not the same plugin at the same place in `skipped_fx`). Sends and
+hardware outputs become what was saved, so ones added since are removed; a send to a deleted track is
+listed in `skipped_sends`. `diff_mixer_snapshots` (read only) compares two snapshots, or one with the
+mixer as it is now. Envelopes, input, take and item FX are not part of a snapshot.
+
+For comping, `list_track_lanes` shows the fixed item lanes of a track and `select_comp_lane` plays one
+of them alone (`explode_takes` with mode `lanes` makes lanes from takes). `set_record_range` prepares a
+punch or loop recording of a range given in seconds or bars (time selection, loop, record mode, repeat,
+cursor) and reports the armed tracks; it does not start recording.
+
+`import_tab` writes ASCII tab or a chord chart (`| C | Am F | % |`) as a MIDI item. A tab bar lasts one
+time signature and a note's time follows its column, after one leading dash of padding; `|: :|` and `xN`
+repeat, `7b9` bends (up to 2 semitones) become pitch bends, and every note carries a text event with its
+string and fret. `tuning` and `capo` set the open strings. The tempo is constant.
 
 `project_snapshot` returns the whole project in one call: tracks, folders, faders, FX, sends, item
 counts and master FX. Compare two snapshots to see what changed. `read_project_file` reads the same
@@ -129,9 +141,10 @@ normalized value, by the number the plugin displays (`display_value`, solved by 
 its displayed text (`display_text`, for switches and choices). `list_fx_param_choices` lists the
 texts a switch can show, and `format_fx_param` shows how the plugin would display a value.
 
-`get_eq_bands` reads the bands of a ReaEQ (frequency, gain, Q and enabled, each with its parameter index and
-the formatted value) so an agent need not know the parameter layout; change a value with `set_fx_param` and
-`display_value`.
+`get_eq_bands` reads the bands of a ReaEQ (type, enabled, frequency, gain, bandwidth in octaves and the Q it
+amounts to) so an agent need not know the parameter layout, and `set_eq_band` sets type, frequency, gain, Q
+(or `bandwidth_oct`) and enabled of one band in one undo step. The parameters of ReaComp and ReaXcomp are
+listed in the MCP resource `reaper-mcp://fx-layouts`.
 
 FX containers (REAPER 7): `create_fx_container` adds one at the end of the chain, or with
 `container` inside another container. `move_fx_to_container` moves an FX into a container at any
@@ -321,7 +334,14 @@ item is read from its active take, with take FX, take volume and pitch, in secon
 start; a track is read in project time as its items play, before track FX, sends and the fader
 (render to hear those). Both add `peaks`, an overview of `peak_windows` (default 20) stretches in
 project time with the peak of each and `silent` below -60 dBFS, to find where something is loud or
-quiet. One call reads at most 30 minutes.
+quiet. One call reads at most 30 minutes. The numbers include the maximum short-term (3 s)
+loudness and the true peak between the samples (4x oversampling).
+
+Mixing decisions are often per section. `by: "regions"` measures every named region and `by:
+"markers"` lets each marker start a section that ends at the next one (the last runs to the end of
+the audio). There is one row per section, in project time (`analyze_item` cuts the sections to the
+item), and every row after the first has `delta_previous`: its numbers, bands included, minus those
+of the section before.
 
 `measure_change` closes the loop on an edit: it analyses a track (or one item, with `item`), runs
 `calls` as `batch` does, analyses again and returns `before`, `after` and their `delta`. With
@@ -330,6 +350,11 @@ in the range, for example `{"metric": "integrated_lufs", "min": -16, "max": -14}
 undone and `kept` is false. A call that fails undoes the calls before it. It measures like
 `analyze_track` and `analyze_item`, so it sees edits to items, takes and take FX, not track FX or the
 fader. Each call that works counts as one undo step: put edits only in `calls`.
+
+`tune_param` searches one take FX parameter for a measured target, for example the value that brings
+the track to `rms_dbfs` -18 (measured like `analyze_track`, optionally between `start_seconds` and
+`end_seconds`): it tries `min` and `max`, then halves the range, at most `max_steps`
+times. A value within `tolerance` stays set as one undo step; otherwise nothing changes.
 
 `find_silence` (read only) lists the silent stretches of an item's active take: where the peak over
 all channels stays below `threshold_dbfs` (default -50) for at least `min_seconds` (default 0.25).

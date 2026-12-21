@@ -179,6 +179,9 @@ pub(crate) struct AnalyzeItemArgs {
     pub(crate) track: i32,
     /// Item index on the track; its active take is read, with take FX, volume and pitch.
     pub(crate) item: i32,
+    /// Analyse the item once per song section (`regions` or `markers`), cut to the item.
+    #[serde(skip_serializing)]
+    pub(crate) by: Option<crate::sections::SectionBy>,
     /// Start in seconds from the item start; default: the item start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) start_seconds: Option<f64>,
@@ -253,8 +256,12 @@ pub(crate) struct SplitAtTransientsArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct AnalyzeTrackArgs {
     pub(crate) track: i32,
-    /// Analyse each named project region separately instead of the full track (default false).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Analyse each section separately: `regions` (every named region) or `markers` (every marker
+    /// starts a section that ends at the next one). Default: the whole range.
+    #[serde(skip_serializing)]
+    pub(crate) by: Option<crate::sections::SectionBy>,
+    /// Older form of `by: "regions"`.
+    #[serde(skip_serializing)]
     pub(crate) by_regions: Option<bool>,
     /// Start in project seconds; default: the project start.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -265,6 +272,33 @@ pub(crate) struct AnalyzeTrackArgs {
     /// Number of windows in the peak overview (default 20).
     #[serde(skip_serializing)]
     pub(crate) peak_windows: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct TuneParamArgs {
+    pub(crate) track: i32,
+    /// Item index on the track: the FX is on its active take.
+    pub(crate) item: i32,
+    /// Zero-based take FX index from `list_fx`.
+    pub(crate) fx: u32,
+    /// Parameter index or name.
+    pub(crate) param: ParamRef,
+    /// A number of the analysis, such as integrated_lufs, rms_dbfs or peak_dbfs.
+    pub(crate) metric: String,
+    /// The value the metric should reach.
+    pub(crate) target: f64,
+    /// How close is close enough (default 0.5).
+    pub(crate) tolerance: Option<f64>,
+    /// Lowest normalized value tried (default 0).
+    pub(crate) min: Option<f64>,
+    /// Highest normalized value tried (default 1).
+    pub(crate) max: Option<f64>,
+    /// The most values tried, 2 to 20 (default 10).
+    pub(crate) max_steps: Option<usize>,
+    /// Start of the measured stretch of the track in project seconds; default: the start.
+    pub(crate) start_seconds: Option<f64>,
+    /// End of the measured stretch; default: the end.
+    pub(crate) end_seconds: Option<f64>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

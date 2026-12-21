@@ -6,7 +6,7 @@ edition = "2021"
 rust-version = "1.89"
 description = "MCP server for controlling REAPER through a local Lua bridge"
 license = "MIT"
-repository = "https://github.com/ansromanov/reaper-mcp-rs"
+repository = "https://github.com/CursedWay-Audio/reaper-mcp-rs"
 readme = "README.md"
 keywords = ["mcp", "reaper", "daw", "audio", "music"]
 

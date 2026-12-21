@@ -215,3 +215,94 @@ fn an_unknown_or_empty_name_is_refused() {
     let error = reaper.call_err("save_mixer_snapshot", json!({"name": " "}));
     assert!(error.contains("name must be"), "{error}");
 }
+
+fn routed(reaper: &common::FakeReaper) {
+    reaper.tracks(&["Kick", "Verb", "Delay"]);
+    reaper.ok("add_fx", json!({"track": 0, "name": "ReaComp"}));
+    reaper.ok(
+        "create_send",
+        json!({"source": 0, "destination": 1, "volume_db": -6.0, "pan": 0.5}),
+    );
+    reaper.ok(
+        "create_hardware_output",
+        json!({"track": 0, "output_channel": 1, "volume_db": -3.0}),
+    );
+    reaper.ok(
+        "set_fx_param",
+        json!({"track": 0, "fx": 0, "param": 0, "value": 0.25}),
+    );
+}
+
+fn change_routing(reaper: &common::FakeReaper) {
+    reaper.ok(
+        "set_fx_param",
+        json!({"track": 0, "fx": 0, "param": 0, "value": 0.75}),
+    );
+    reaper.ok(
+        "set_send",
+        json!({"source": 0, "send_index": 0, "volume_db": 2.0, "mute": true}),
+    );
+    reaper.ok("create_send", json!({"source": 0, "destination": 2}));
+    reaper.ok("remove_hardware_output", json!({"track": 0, "index": 0}));
+    reaper.ok("set_track", json!({"track": 0, "master_send": false}));
+}
+
+#[test]
+fn restore_brings_back_sends_hardware_outputs_main_send_and_fx_parameters() {
+    let reaper = reaper!();
+    routed(&reaper);
+    reaper.ok("save_mixer_snapshot", json!({"name": "A"}));
+    change_routing(&reaper);
+    let restored = reaper.ok("restore_mixer_snapshot", json!({"name": "A"}));
+    assert_eq!(restored["skipped_sends"], json!([]), "{restored}");
+    let sends = reaper.ok("list_sends", json!({"track": 0}));
+    assert_eq!(sends["sends"].as_array().unwrap().len(), 1, "{sends}");
+    assert!((sends["sends"][0]["volume_db"].as_f64().unwrap() + 6.0).abs() < 1e-6);
+    assert_eq!(sends["sends"][0]["pan"], 0.5);
+    assert_eq!(sends["sends"][0]["mute"], false);
+    let outputs = reaper.ok("list_hardware_outputs", json!({"track": 0}));
+    assert_eq!(outputs.as_array().unwrap().len(), 1, "{outputs}");
+    assert!((outputs[0]["volume_db"].as_f64().unwrap() + 3.0).abs() < 1e-6);
+    assert_eq!(
+        reaper.ok("list_fx_params", json!({"track": 0, "fx": 0}))["params"][0]["normalized"],
+        0.25
+    );
+    let diff = reaper.ok("diff_mixer_snapshots", json!({"a": "A"}));
+    assert_eq!(diff["changes"], json!([]), "{diff}");
+}
+
+#[test]
+fn diff_names_the_changed_sends_outputs_and_parameters() {
+    let reaper = reaper!();
+    routed(&reaper);
+    reaper.ok("save_mixer_snapshot", json!({"name": "A"}));
+    change_routing(&reaper);
+    let diff = reaper.ok("diff_mixer_snapshots", json!({"a": "A"}));
+    let fields: Vec<_> = diff["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["field"].as_str().unwrap())
+        .collect();
+    for wanted in [
+        "fx_param:ReaComp:Threshold",
+        "send:Verb.volume_db",
+        "send:Verb.mute",
+        "send:Delay",
+        "hardware_output:1",
+        "main_send",
+    ] {
+        assert!(fields.contains(&wanted), "{wanted} missing from {fields:?}");
+    }
+}
+
+#[test]
+fn restore_reports_a_send_whose_destination_is_gone() {
+    let reaper = reaper!();
+    routed(&reaper);
+    reaper.ok("save_mixer_snapshot", json!({"name": "A"}));
+    reaper.ok("delete_track", json!({"track": 1}));
+    let restored = reaper.ok("restore_mixer_snapshot", json!({"name": "A"}));
+    assert_eq!(restored["skipped_sends"][0]["track"], "Kick", "{restored}");
+    assert_eq!(restored["skipped_sends"][0]["to"], "Verb");
+}

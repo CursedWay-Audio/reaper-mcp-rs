@@ -23,6 +23,31 @@ pub(crate) struct FxRef {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SetEqBandArgs {
+    #[serde(flatten)]
+    pub(crate) fx: FxRef,
+    /// Band index from `get_eq_bands`, starting at 0.
+    pub(crate) band: u32,
+    /// Band type, for example `band`, `low_shelf`, `high_pass` or `notch`.
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub(crate) kind: Option<String>,
+    /// Frequency in Hz.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) frequency: Option<f64>,
+    /// Gain in dB.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) gain_db: Option<f64>,
+    /// Q; give this or bandwidth_oct.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) q: Option<f64>,
+    /// Width in octaves, as ReaEQ shows it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bandwidth_oct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) enabled: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct AddFxArgs {
     /// Zero-based track index; -1 is the master track.
     pub(crate) track: i32,

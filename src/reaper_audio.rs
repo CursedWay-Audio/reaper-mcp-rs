@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use crate::audio::{self, Audio};
 use crate::bridge::{BridgeClient, LONG_TIMEOUT};
 use crate::measure_change;
+use crate::sections::{self, SectionBy};
 use crate::silence;
 use crate::transients;
 
@@ -109,65 +110,104 @@ pub fn analyze(bridge: &BridgeClient, args: Value, peak_windows: usize) -> Resul
     Ok(result)
 }
 
-/// Project regions selected for a per-region track analysis.
-#[derive(Debug, PartialEq)]
-struct AnalysisRegion {
-    name: String,
-    start: f64,
-    end: f64,
-}
-
-/// Keep named regions with finite, increasing bounds; markers and unnamed regions do not define
-/// useful analysis slices.
-fn analysis_regions(markers: &Value) -> Vec<AnalysisRegion> {
-    markers
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|marker| marker["is_region"] == true)
-        .filter_map(|marker| {
-            let name = marker["name"].as_str()?;
-            let start = marker["position"].as_f64()?;
-            let end = marker["region_end"].as_f64()?;
-            (!name.trim().is_empty() && start.is_finite() && end.is_finite() && end > start).then(
-                || AnalysisRegion {
-                    name: name.to_owned(),
-                    start,
-                    end,
-                },
-            )
-        })
-        .collect()
-}
-
-/// Analyse a track once per named project region, preserving each region's absolute project bounds.
+/// Analyse a track whole, or once per section of the song.
 pub fn analyze_track(
     bridge: &BridgeClient,
     args: Value,
     peak_windows: usize,
-    by_regions: bool,
+    by: Option<SectionBy>,
 ) -> Result<Value> {
-    if !by_regions {
+    let Some(by) = by else {
         return analyze(bridge, args, peak_windows);
-    }
+    };
     let markers = bridge.call("list_markers", json!({}), LONG_TIMEOUT)?;
-    let regions = analysis_regions(&markers)
+    let spans = sections::clip(
+        sections::sections(&markers, by),
+        args["start_seconds"].as_f64(),
+        args["end_seconds"].as_f64(),
+    );
+    let rows = measure_sections(bridge, &args, peak_windows, spans, 0.0);
+    Ok(sectioned("track", &args, by, rows))
+}
+
+/// Analyse an item once per section of the song, each cut to the item. `start_seconds` and
+/// `end_seconds` in `args` count from the item start; the rows are in project time.
+pub fn analyze_item_sections(
+    bridge: &BridgeClient,
+    args: Value,
+    peak_windows: usize,
+    by: SectionBy,
+) -> Result<Value> {
+    let items = bridge.call("list_items", json!({"track": args["track"]}), LONG_TIMEOUT)?;
+    let item = args["item"]
+        .as_u64()
+        .and_then(|i| items.get(i as usize))
+        .ok_or_else(|| anyhow!("item index is out of range"))?;
+    let (position, length) = item["position"]
+        .as_f64()
+        .zip(item["length"].as_f64())
+        .ok_or_else(|| anyhow!("the bridge did not report the item's position and length"))?;
+    let from = position + args["start_seconds"].as_f64().unwrap_or(0.0).max(0.0);
+    let to = position
+        + args["end_seconds"]
+            .as_f64()
+            .map_or(length, |e| e.min(length));
+    let markers = bridge.call("list_markers", json!({}), LONG_TIMEOUT)?;
+    let spans = sections::clip(sections::sections(&markers, by), Some(from), Some(to));
+    let rows = measure_sections(bridge, &args, peak_windows, spans, position);
+    Ok(sectioned("item", &args, by, rows))
+}
+
+/// One analysis per span; `offset` is where the read's zero lies in project time. A span that
+/// cannot be read carries an error instead of its metrics.
+fn measure_sections(
+    bridge: &BridgeClient,
+    args: &Value,
+    peak_windows: usize,
+    spans: Vec<sections::Section>,
+    offset: f64,
+) -> Vec<Value> {
+    let mut rows: Vec<Value> = spans
         .into_iter()
-        .map(|region| {
-            let mut region_args = args.clone();
-            region_args["start_seconds"] = json!(region.start);
-            region_args["end_seconds"] = json!(region.end);
-            let mut result = analyze(bridge, region_args, peak_windows)
-                .unwrap_or_else(|error| json!({"error": error.to_string()}));
-            if let Some(fields) = result.as_object_mut() {
-                fields.insert("name".into(), json!(region.name));
-                fields.insert("start_seconds".into(), json!(region.start));
-                fields.insert("end_seconds".into(), json!(region.end));
+        .map(|span| {
+            let mut span_args = args.clone();
+            span_args["start_seconds"] = json!(span.start - offset);
+            match span.end {
+                Some(end) => span_args["end_seconds"] = json!(end - offset),
+                None => {
+                    if let Some(args) = span_args.as_object_mut() {
+                        args.remove("end_seconds");
+                    }
+                }
             }
-            result
+            let mut row = analyze(bridge, span_args, peak_windows)
+                .unwrap_or_else(|error| json!({"error": error.to_string()}));
+            if let Some(fields) = row.as_object_mut() {
+                fields.insert("name".into(), json!(span.name));
+                fields.insert("start_seconds".into(), json!(span.start));
+                if let Some(end) = span.end {
+                    fields.insert("end_seconds".into(), json!(end));
+                }
+            }
+            row
         })
-        .collect::<Vec<_>>();
-    Ok(json!({"source": "track", "track": args["track"], "regions": regions}))
+        .collect();
+    sections::add_deltas(&mut rows);
+    rows
+}
+
+fn sectioned(source: &str, args: &Value, by: SectionBy, rows: Vec<Value>) -> Value {
+    // `by_regions` callers read the rows as `regions`.
+    let key = match by {
+        SectionBy::Regions => "regions",
+        SectionBy::Markers => "sections",
+    };
+    let mut result = json!({"source": source, "track": args["track"]});
+    if !args["item"].is_null() {
+        result["item"] = args["item"].clone();
+    }
+    result[key] = Value::Array(rows);
+    result
 }
 
 /// Reads the audio the arguments name and lists its silent stretches in project time (see
@@ -380,23 +420,5 @@ mod tests {
             integer: false,
         };
         assert_eq!(peaks(&audio, 10, 0.0).len(), 2);
-    }
-
-    #[test]
-    fn analysis_regions_keep_only_named_regions_with_valid_bounds() {
-        let regions = analysis_regions(&json!([
-            {"is_region": true, "name": " Part ", "position": 2.0, "region_end": 4.0},
-            {"is_region": false, "name": "Marker", "position": 0.0},
-            {"is_region": true, "name": "  ", "position": 4.0, "region_end": 5.0},
-            {"is_region": true, "name": "Bad", "position": 5.0, "region_end": 5.0}
-        ]));
-        assert_eq!(
-            regions,
-            vec![AnalysisRegion {
-                name: " Part ".into(),
-                start: 2.0,
-                end: 4.0
-            }]
-        );
     }
 }

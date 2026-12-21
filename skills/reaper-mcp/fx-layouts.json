@@ -1,0 +1,165 @@
+{
+ "note": "Cockos plugin parameters as REAPER 7.86 lists them. min and max are the shown values at the ends of the range. Set them with set_fx_param and display_value.",
+ "ReaComp": {
+  "parameters": [
+   {
+    "index": 0,
+    "name": "Threshold",
+    "min": "-inf dB",
+    "max": "+6.0 dB"
+   },
+   {
+    "index": 1,
+    "name": "Ratio",
+    "min": "1.000:1",
+    "max": "inf:1"
+   },
+   {
+    "index": 2,
+    "name": "Attack",
+    "min": "0 ms",
+    "max": "500 ms"
+   },
+   {
+    "index": 3,
+    "name": "Release",
+    "min": "0 ms",
+    "max": "5000 ms"
+   },
+   {
+    "index": 4,
+    "name": "Pre-comp",
+    "min": "0 ms",
+    "max": "250 ms"
+   },
+   {
+    "index": 6,
+    "name": "Lowpass",
+    "min": "0 Hz",
+    "max": "20000 Hz"
+   },
+   {
+    "index": 7,
+    "name": "Hipass",
+    "min": "0 Hz",
+    "max": "20000 Hz"
+   },
+   {
+    "index": 10,
+    "name": "Dry",
+    "min": "-inf dB",
+    "max": "+6.0 dB"
+   },
+   {
+    "index": 11,
+    "name": "Wet",
+    "min": "-inf dB",
+    "max": "+6.0 dB"
+   },
+   {
+    "index": 13,
+    "name": "RMS size",
+    "min": "0 ms",
+    "max": "1000 ms"
+   },
+   {
+    "index": 14,
+    "name": "Knee",
+    "min": "0.0 dB",
+    "max": "24.0 dB"
+   },
+   {
+    "index": 15,
+    "name": "Auto Make Up Gain",
+    "min": "0",
+    "max": "1"
+   },
+   {
+    "index": 16,
+    "name": "Auto Release",
+    "min": "0",
+    "max": "1"
+   }
+  ]
+ },
+ "ReaXcomp": {
+  "bands": 4,
+  "parameters_per_band": 12,
+  "index": "(band - 1) * 12 + offset",
+  "name": "<band>-<name>, for example 2-Threshold",
+  "band_parameters": [
+   {
+    "offset": 0,
+    "name": "Band top frequency",
+    "min": "20 Hz",
+    "max": "24000 Hz"
+   },
+   {
+    "offset": 1,
+    "name": "Gain",
+    "min": "-150 dB",
+    "max": "12 dB"
+   },
+   {
+    "offset": 2,
+    "name": "Threshold",
+    "min": "-150 dB",
+    "max": "12 dB"
+   },
+   {
+    "offset": 3,
+    "name": "Ratio",
+    "min": "0.10:1",
+    "max": "100:1"
+   },
+   {
+    "offset": 4,
+    "name": "Knee",
+    "min": "0 dB",
+    "max": "24 dB"
+   },
+   {
+    "offset": 5,
+    "name": "Attack",
+    "min": "0 ms",
+    "max": "250 ms"
+   },
+   {
+    "offset": 6,
+    "name": "Release",
+    "min": "0 ms",
+    "max": "2000 ms"
+   },
+   {
+    "offset": 7,
+    "name": "RMS",
+    "min": "0 ms",
+    "max": "250 ms"
+   },
+   {
+    "offset": 8,
+    "name": "Make Up Gain",
+    "min": "OFF",
+    "max": "ON"
+   },
+   {
+    "offset": 9,
+    "name": "Auto Release",
+    "min": "OFF",
+    "max": "ON"
+   },
+   {
+    "offset": 10,
+    "name": "FeedBack Detector",
+    "min": "OFF",
+    "max": "ON"
+   },
+   {
+    "offset": 11,
+    "name": "Active",
+    "min": "OFF",
+    "max": "ON"
+   }
+  ]
+ }
+}

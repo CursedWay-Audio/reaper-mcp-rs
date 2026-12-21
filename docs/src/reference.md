@@ -1,6 +1,6 @@
 # Tool reference
 
-All 171 tools with their arguments, generated from the tool definitions. To change a
+All 177 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -68,10 +68,11 @@ Analyse a rendered WAV file: integrated loudness (LUFS), loudness range, sample 
 
 ## `analyze_item`
 
-Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, not track FX): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start.
+Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included).
 
 | Argument | Type | Description |
 |---|---|---|
+| `by` | SectionBy | Analyse the item once per song section (`regions` or `markers`), cut to the item. |
 | `end_seconds` | number | End in seconds from the item start; default: the item end. |
 | `item` (required) | integer | Item index on the track; its active take is read, with take FX, volume and pitch. |
 | `peak_windows` | integer | Number of windows in the peak overview (default 20). |
@@ -80,11 +81,12 @@ Analyse an item's active take without rendering, read through REAPER's audio acc
 
 ## `analyze_track`
 
-Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by_regions true to return the same analysis for each named project region with absolute bounds; a region that cannot be read carries an error instead of its metrics.
+Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by to regions (every named region) or markers (every marker starts a section ending at the next) to get one row per song section with absolute bounds and delta_previous (its numbers minus those of the section before, bands included); the rows are in regions or sections. A section that cannot be read carries an error instead of its metrics.
 
 | Argument | Type | Description |
 |---|---|---|
-| `by_regions` | boolean | Analyse each named project region separately instead of the full track (default false). |
+| `by` | SectionBy | Analyse each section separately: `regions` (every named region) or `markers` (every marker starts a section that ends at the next one). Default: the whole range. |
+| `by_regions` | boolean | Older form of `by: "regions"`. |
 | `end_seconds` | number | End in project seconds; default: the end of the track's last item. |
 | `peak_windows` | integer | Number of windows in the peak overview (default 20). |
 | `start_seconds` | number | Start in project seconds; default: the project start. |
@@ -373,7 +375,7 @@ Everything that sets the level and sound of one track: fader, pan, whole-chain F
 
 ## `diff_mixer_snapshots`
 
-Compare mixer snapshot a with snapshot b, or with the mixer as it is now when b is omitted. Returns changes (track, field, from, to; volume_db, pan, mute, solo, phase_inverted, fx_enabled, fx_enabled:&lt;name&gt;, fx when the chain changed), added_tracks and removed_tracks. Changes nothing.
+Compare mixer snapshot a with snapshot b, or with the mixer as it is now when b is omitted. Returns changes (track, field, from, to; volume_db, pan, mute, solo, phase_inverted, fx_enabled, fx_enabled:&lt;name&gt;, fx when the chain changed, fx_param:&lt;fx&gt;:&lt;param&gt; as normalized values, main_send, channels, send:&lt;destination&gt; and hardware_output:&lt;channel&gt;, each with .setting when it changed), added_tracks and removed_tracks. Changes nothing.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -515,7 +517,7 @@ Read an action's name and on/off state (on, off, or null for an action without o
 
 ## `get_eq_bands`
 
-Read the bands of a ReaEQ without knowing its parameter layout: per band the frequency, gain and Q (parameter index, normalized and formatted value) and whether it is enabled. Set a value with set_fx_param using the returned parameter index and display_value.
+Read the bands of a ReaEQ (on a track, or on a take FX chain with item): per band its index, name, type, enabled, frequency, gain, bandwidth (octaves, each with parameter index, normalized and shown value) and the Q that width amounts to. Change them with set_eq_band.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -700,6 +702,23 @@ Put the notes and CC of a .mid file on a track as a new MIDI item whose tick 0 i
 | `path` (required) | string | Absolute path of the .mid file. |
 | `position_seconds` | number | Project time of the file's first tick in seconds (default 0). A first note later in the file stays later. |
 | `track` (required) | integer |  |
+
+## `import_tab`
+
+Write a part from ASCII tab or a chord chart as a new MIDI item. Tab: systems of 4-7 string lines such as e|-0---3-|, highest string on top; a bar lasts one time signature (default the project's) and a note starts at its column's share of the bar, after one leading dash of padding; |: :| and xN repeat; 7b9 bends (up to 2 semitones, r releases) become pitch bends with one channel per string; x is skipped; each note gets a text event 's&lt;string&gt; f&lt;fret&gt;'. tuning lists the open strings from the lowest (default standard guitar, bass for 4-5 lines), capo raises them. Chart: lines like | C | Am F | % | N.C. |, chords sharing their bar, / holding the one before. The tempo is constant: bpm, default the project tempo. Everything is parsed before anything is written; lines that are neither are listed in ignored_lines.
+
+| Argument | Type | Description |
+|---|---|---|
+| `bpm` | number | Tempo; default: the project tempo at its start. |
+| `capo` | integer | Capo fret, added to every string. |
+| `denominator` | integer | Beat note (4, 8, ...); default: the project time signature. |
+| `numerator` | integer | Beats per bar; default: the project time signature. |
+| `octave` | integer | Root octave of chart chords (default 3). |
+| `start_seconds` | number | Project time where the item starts (default 0). |
+| `text` (required) | string | The ASCII tab or chord chart, lines separated by newlines. |
+| `track` (required) | integer | Zero-based track index. |
+| `tuning` | array | Open strings from the lowest, for example ["D2","A2","D3","G3","B3","E4"]. |
+| `velocity` | integer | Velocity 1-127 (default 90). |
 
 ## `insert_automation_item`
 
@@ -920,6 +939,14 @@ List automation envelopes of a track: volume, trim, pan, width and mute envelope
 |---|---|---|
 | `include_all_parameters` | boolean | Also scan every plugin parameter for automation (slow on plugins with thousands of MIDI parameters). |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
+
+## `list_track_lanes`
+
+List the fixed item lanes of a track: per lane its name, whether it plays and the item indexes on it. explode_takes with mode lanes makes lanes from takes.
+
+| Argument | Type | Description |
+|---|---|---|
+| `track` (required) | integer | Zero-based track index. |
 
 ## `list_tracks`
 
@@ -1185,7 +1212,7 @@ No arguments.
 
 ## `restore_mixer_snapshot`
 
-Put the mixer back as a snapshot saved it, in one undo step. Tracks are found by their GUID, so a moved or renamed track is still found; a deleted track is listed in missing_tracks. An FX is restored only when the plugin at the same place has the saved name; others are listed in skipped_fx.
+Put the mixer back as a snapshot saved it, in one undo step. Tracks are found by their GUID, so a moved or renamed track is still found; a deleted track is listed in missing_tracks. An FX is restored only when the plugin at the same place has the saved name; others are listed in skipped_fx. Sends and hardware outputs become what was saved (missing ones are created, extra ones removed); a send to a deleted track is listed in skipped_sends.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1210,7 +1237,7 @@ Run a REAPER action by numeric ID or named command. Escape hatch for features wi
 
 ## `save_mixer_snapshot`
 
-Save the mixer under a name in the project (ExtState, saved with the project): per track and the master the fader, pan, mute, solo, phase, FX chain enable and each FX's enabled state. Not media, sends or FX parameters. The same name replaces the snapshot. For a safe A/B of a mix: save, change, restore_mixer_snapshot or diff_mixer_snapshots.
+Save the mixer under a name in the project (ExtState, saved with the project): per track and the master the fader, pan, mute, solo, phase, FX chain enable, main send, channel count, sends, hardware outputs and each track FX's enabled state and parameters. Not media, envelopes, input, take or item FX. The same name replaces the snapshot. For a safe A/B of a mix: save, change, restore_mixer_snapshot or diff_mixer_snapshots.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1233,6 +1260,15 @@ Search REAPER's action list (main section) for actions whose name holds every wo
 |---|---|---|
 | `limit` | integer | Most actions to return (default 50). |
 | `query` (required) | string | Words that must all be in the action's name, in any order and case. |
+
+## `select_comp_lane`
+
+Comp by lane: play only this fixed item lane of a track (one undo step). Returns the lanes. To mix parts of several takes, split the items first (split_items); choosing comp areas within a lane is not covered.
+
+| Argument | Type | Description |
+|---|---|---|
+| `lane` (required) | integer | Zero-based lane from `list_track_lanes`. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `select_items`
 
@@ -1329,6 +1365,23 @@ Write automation points to a track envelope (Volume with value_db, Pan, or an FX
 | `fx` | integer | FX index when the envelope belongs to an FX parameter. |
 | `points` (required) | array |  |
 | `track` (required) | integer |  |
+
+## `set_eq_band`
+
+Set one band of a ReaEQ in one undo step: band (index from get_eq_bands), and any of type (low_shelf, high_shelf, band, band_alt, band_alt2, low_pass, high_pass, all_pass, notch, band_pass, parallel_band_pass), frequency (Hz), gain_db, q or bandwidth_oct, enabled. Values are the ones ReaEQ shows; all are checked before anything changes. Returns the band as it is now.
+
+| Argument | Type | Description |
+|---|---|---|
+| `band` (required) | integer | Band index from `get_eq_bands`, starting at 0. |
+| `bandwidth_oct` | number | Width in octaves, as ReaEQ shows it. |
+| `enabled` | boolean |  |
+| `frequency` | number | Frequency in Hz. |
+| `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `gain_db` | number | Gain in dB. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
+| `q` | number | Q; give this or bandwidth_oct. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+| `type` | string | Band type, for example `band`, `low_shelf`, `high_pass` or `notch`. |
 
 ## `set_ext_state`
 
@@ -1566,6 +1619,19 @@ Set the project sample rate in Hz (Project Settings, 'Project sample rate'), for
 |---|---|---|
 | `sample_rate` (required) | integer | Project sample rate in Hz, a whole number such as 44100, 48000 or 96000. |
 
+## `set_record_range`
+
+Prepare recording of one range without starting it: sets the time selection and loop to the range (seconds or bars), then mode punch turns on time selection auto-punch and puts the cursor lead_in_seconds before it, mode loop sets the normal record mode, repeat on and the cursor at the start. Returns what was set, the armed tracks and a warning when none is armed. Start with transport record.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end_bar` | integer | Bar the range ends at (its start), so bars 2 to 4 are two bars. |
+| `end_seconds` | number |  |
+| `lead_in_seconds` | number | Punch only: put the edit cursor this long before the range. |
+| `mode` (required) | RecordRangeMode |  |
+| `start_bar` | integer | First bar of the range, starting at 1. |
+| `start_seconds` | number | Range start in seconds; give with end_seconds, or give bars instead. |
+
 ## `set_region_render_matrix`
 
 Add tracks to (or remove them from) a region in the region render matrix; clear empties the region first. Returns the matrix.
@@ -1773,6 +1839,25 @@ Transpose every note in a MIDI item by semitones. Rejects changes that would put
 | `item` (required) | integer | Zero-based index of the MIDI item on the track. |
 | `semitones` (required) | integer | Semitones to add to every note, from -127 to 127. |
 | `track` (required) | integer | Zero-based track index. |
+
+## `tune_param`
+
+Search one take FX parameter for a measured target: sets it, measures the track (as analyze_track, between start_seconds and end_seconds when given: take FX count, track FX and the fader do not) and repeats, first at min and max and then halving the range, at most max_steps values. Assumes the metric moves one way with the parameter. When a value comes within tolerance of target it is left set, as one undo step (reached true); otherwise nothing is changed (reached false) and the closest value and every trial are reported, so a target out of range shows after two trials.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end_seconds` | number | End of the measured stretch; default: the end. |
+| `fx` (required) | integer | Zero-based take FX index from `list_fx`. |
+| `item` (required) | integer | Item index on the track: the FX is on its active take. |
+| `max` | number | Highest normalized value tried (default 1). |
+| `max_steps` | integer | The most values tried, 2 to 20 (default 10). |
+| `metric` (required) | string | A number of the analysis, such as integrated_lufs, rms_dbfs or peak_dbfs. |
+| `min` | number | Lowest normalized value tried (default 0). |
+| `param` (required) | ParamRef | Parameter index or name. |
+| `start_seconds` | number | Start of the measured stretch of the track in project seconds; default: the start. |
+| `target` (required) | number | The value the metric should reach. |
+| `tolerance` | number | How close is close enough (default 0.5). |
+| `track` (required) | integer |  |
 
 ## `undo`
 
