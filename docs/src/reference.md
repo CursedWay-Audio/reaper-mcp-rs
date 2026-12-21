@@ -325,6 +325,16 @@ Everything that sets the level and sound of one track: fader, pan, whole-chain F
 |---|---|---|
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
 
+## `edit_midi`
+
+Edit MIDI notes. operation=legato sets each note end to the next later note start; notes at the same start share that next onset, and the final onset keeps its existing lengths.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based index of the MIDI item on the track. |
+| `operation` (required) | MidiEditOperation | MIDI edit operation to apply. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `export_fx_chain`
 
 Write the FX of a track (all, or the ones named in fx) to an .RfxChain file with the plugin states inside: the way to keep a plugin sound (an amp setting, a vocal chain) as a file. REAPER has no function that writes plugin preset files.
