@@ -1,9 +1,9 @@
--- Moving items between open projects and MIDI files: copy_items, export_midi_item, import_midi.
+-- Moving items between open projects and MIDI files: copy_items, duplicate_items, export_midi_item, import_midi.
 -- Loaded by reaper_mcp_handlers.lua with the shared helpers and the handlers table.
 
 local S, handlers = ...
 
-local file_exists, require_int, undo = S.file_exists, S.require_int, S.undo
+local file_exists, require_int, resolve_track, undo = S.file_exists, S.require_int, S.resolve_track, S.undo
 
 -- Project tabs ---------------------------------------------------------------------------------
 -- Tab indexes are the ones list_projects gives. Items are copied through the project handle, so
@@ -50,6 +50,52 @@ local function note_count(item)
   if not take or not reaper.TakeIsMIDI(take) then return nil end
   local _, notes = reaper.MIDI_CountEvts(take)
   return notes
+end
+
+-- Repeats items of one track after themselves (REAPER's "duplicate items"): `count` copies, each
+-- shifted by one more `offset_seconds`. The default offset is the length of the block (first start
+-- to last end), so the copies follow it back to back. Copies go through the item state chunk, so
+-- takes, MIDI, fades and FX are kept.
+local MAX_DUPLICATES = 256
+
+handlers.duplicate_items = function(args)
+  local track = resolve_track(args.track)
+  local count = args.count == nil and 1 or require_int(args.count, "count", 1)
+  if count > MAX_DUPLICATES then error("count must be at most " .. MAX_DUPLICATES, 0) end
+  if type(args.items) ~= "table" or #args.items == 0 then error("items must be a non-empty list", 0) end
+  local total = reaper.CountTrackMediaItems(track)
+  local sources, first, last = {}, math.huge, -math.huge
+  for _, index in ipairs(args.items) do
+    local i = require_int(index, "items", 0)
+    if i >= total then error("item " .. i .. " is out of range", 0) end
+    local item = reaper.GetTrackMediaItem(track, i)
+    local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    first = math.min(first, position)
+    last = math.max(last, position + reaper.GetMediaItemInfo_Value(item, "D_LENGTH"))
+    sources[#sources + 1] = item
+  end
+  local offset = args.offset_seconds
+  if offset == nil then offset = last - first end
+  if type(offset) ~= "number" then error("offset_seconds must be a number", 0) end
+  return undo("duplicate items", function()
+    local created = {}
+    for n = 1, count do
+      for _, item in ipairs(sources) do
+        local got, chunk = reaper.GetItemStateChunk(item, "", false)
+        if not got then error("REAPER could not read an item", 0) end
+        local copy = reaper.AddMediaItemToTrack(track)
+        if not reaper.SetItemStateChunk(copy, strip_guids(chunk), false) then
+          reaper.DeleteTrackMediaItem(track, copy)
+          error("REAPER refused a copy of an item", 0)
+        end
+        local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION") + n * offset
+        reaper.SetMediaItemInfo_Value(copy, "D_POSITION", position)
+        reaper.UpdateItemInProject(copy)
+        created[#created + 1] = { copy = n, position = position, length = reaper.GetMediaItemInfo_Value(copy, "D_LENGTH") }
+      end
+    end
+    return { created = created, offset_seconds = offset }
+  end)
 end
 
 local function close(a, b) return math.abs(a - b) < 1e-6 end

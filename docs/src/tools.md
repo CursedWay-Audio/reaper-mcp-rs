@@ -229,6 +229,10 @@ with `root` set to a pitch class from 0 (C) to 11 (B). Equal-distance choices us
 `edit_midi` with `operation: "legato"` sets each note end to the next later note start. Notes that
 start together share that next onset, and notes at the final onset keep their existing lengths.
 
+`duplicate_items` repeats items of one track after themselves: `count` copies of the block, each shifted
+by one more `offset_seconds` (default: the block's length, so the copies follow it back to back); takes,
+MIDI, fades and FX are kept.
+
 `copy_items` copies items (MIDI and audio) from a track of one open project tab to a track of another,
 by tab index (`list_projects`), without switching tabs: position, length, takes, notes, CC, fades and
 time base are kept. Notes are stored in quarter notes, so when the tempos differ the copy sounds at other
