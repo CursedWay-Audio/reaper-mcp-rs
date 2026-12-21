@@ -137,6 +137,7 @@ local fake_actions = {
   { id = 1007, name = "Transport: Play" },
   { id = 1016, name = "Transport: Stop" },
   { id = 40001, name = "Track: Insert new track" },
+  { id = 40209, name = "Élément : Appliquer les FX de piste/prise aux éléments" },
   { id = 40270, name = "Élément : Inverser les éléments en nouvelle prise" },
   { id = 41588, name = "Item: Glue items, expanding to time selection if any" },
   { id = 40362, name = "Item: Glue items, ignoring time selection" },
@@ -335,6 +336,17 @@ fake = {
             local source = item.active.source
             local reversed = { path = source.path .. ".reversed" }
             local take = { item = item, source = reversed, name = source.path:match("[^/]*$") .. " reversed", info = {}, markers = {} }
+            table.insert(item.takes, take)
+            item.active = take
+          end
+        end
+      end
+    elseif command == 40209 then
+      for _, track in ipairs(project.tracks) do
+        for _, item in ipairs(track.items) do
+          if item.selected then
+            local source = item.active.source
+            local take = { item = item, source = { path = source.path .. ".fx" }, name = source.path:match("[^/]*$") .. " fx", info = {}, markers = {} }
             table.insert(item.takes, take)
             item.active = take
           end

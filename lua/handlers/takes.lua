@@ -156,10 +156,10 @@ local function require_action(command, label)
   error("REAPER action " .. command .. " (" .. label .. ") is unavailable", 0)
 end
 
--- Reverse only the requested item, while restoring the project's existing item selection.
-handlers.reverse_items = function(args)
+-- Runs an action that adds a take to the requested item only, restoring the project's item selection.
+local function add_take_with_action(args, id, label, undo_name, failure_message)
   local item = resolve_item(args)
-  local command = require_action(40270, "Reverse items to new take")
+  local command = require_action(id, label)
   local count = reaper.CountMediaItems(0)
   local selected = {}
   for index = 0, count - 1 do
@@ -167,7 +167,7 @@ handlers.reverse_items = function(args)
     selected[#selected + 1] = { item = candidate, selected = reaper.GetMediaItemInfo_Value(candidate, "B_UISEL") }
   end
   local take_count = reaper.GetMediaItemNumTakes(item)
-  return undo("reverse item", function()
+  return undo(undo_name, function()
     local ok, failure = pcall(function()
       for _, entry in ipairs(selected) do reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", 0) end
       reaper.SetMediaItemInfo_Value(item, "B_UISEL", 1)
@@ -177,12 +177,19 @@ handlers.reverse_items = function(args)
       reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
     end
     if not ok then error(failure, 0) end
-    if reaper.GetMediaItemNumTakes(item) <= take_count then
-      error("REAPER did not create a reversed take", 0)
-    end
+    if reaper.GetMediaItemNumTakes(item) <= take_count then error(failure_message, 0) end
     reaper.UpdateItemInProject(item)
     return describe_takes(item)
   end)
+end
+
+handlers.reverse_items = function(args)
+  return add_take_with_action(args, 40270, "Reverse items to new take", "reverse item", "REAPER did not create a reversed take")
+end
+
+-- Action 40209 "Apply track/take FX to items": renders the item through its take and track FX into a new take.
+handlers.freeze_item_fx = function(args)
+  return add_take_with_action(args, 40209, "Apply track/take FX to items", "freeze item FX", "REAPER did not create a frozen take")
 end
 
 -- Glues the chosen items of one track into one new item (action 40362, "Glue items, ignoring time

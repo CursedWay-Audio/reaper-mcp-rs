@@ -17,7 +17,7 @@ and spectrum analysis.
 
 ## Status
 
-Early, version 0.x. The 160 tools grew out of real mixing work and are used on real projects, but
+Early, version 0.x. The 161 tools grew out of real mixing work and are used on real projects, but
 argument names can still change between minor versions.
 
 | Platform | State |
@@ -64,7 +64,7 @@ agent to call `health`, or to describe the open project.
 | Tracks | create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, color, record arm, input and monitoring, automation mode, groups, selection, multi-output instruments |
 | FX | add, remove, move, enable, parameters by name and displayed value, presets, pins, FX chains and track templates, containers, LFO and sidechain modulation, parameter links; the same on take FX |
 | Routing | sends with channels, mode, level and phase; hardware outputs |
-| Items | insert media, move by bars and beats or grid, split, fades, play rate and pitch, takes (including reversing to a new take), glue, stretch and take markers, slip, gain, take pan, channel mode, normalization |
+| Items | insert media, move by bars and beats or grid, split, fades, play rate and pitch, takes (including reversing and freezing FX to a new take), glue, stretch and take markers, slip, gain, take pan, channel mode, normalization |
 | MIDI | create items; read a track's note map (drum map); add grid-based patterns with explicit MIDI pitches; add, list, change and delete notes; transpose and snap notes to major or natural minor scales; legato editing; write chord progressions from chord names; CC, pitch bend, program, aftertouch, text and sysex events; quantize, humanize; copy items between open projects, export and import .mid files |
 | Automation | track, FX parameter and take envelopes, automation items, deleting envelopes |
 | Render | project, stems, variants with different mutes, regions (master mix or the region render matrix) |

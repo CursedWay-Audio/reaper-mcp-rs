@@ -101,6 +101,37 @@ fn reverse_items_adds_an_active_reversed_take_and_keeps_the_original() {
 }
 
 #[test]
+fn freeze_item_fx_renders_the_item_with_its_fx_to_a_new_active_take() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 10.0}),
+    );
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 1}]}));
+    let frozen = reaper.ok("freeze_item_fx", json!({"track": 0, "item": 0}));
+    assert_eq!(frozen.as_array().unwrap().len(), 2);
+    assert_eq!(frozen[0]["source"], path.to_str().unwrap());
+    assert_eq!(frozen[0]["active"], false);
+    assert!(frozen[1]["source"].as_str().unwrap().contains("fx"));
+    assert_eq!(frozen[1]["active"], true);
+    // Only the requested item was rendered; the selection is as it was.
+    assert_eq!(
+        reaper
+            .ok("list_takes", json!({"track": 0, "item": 1}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 0, "item": 1}])
+    );
+}
+
+#[test]
 fn glue_items_merges_the_chosen_items_into_one_and_keeps_other_selection() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);
