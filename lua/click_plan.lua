@@ -32,10 +32,12 @@ return function(markers, start_bar, bars)
     local marker = markers[marker_index]
     local beat_qn = 4 / marker.denominator
     local bar_qn = marker.numerator * beat_qn
-    local next_marker = markers[marker_index + 1]
-    if next_marker and next_marker.quarter_notes < qn + bar_qn - 1e-9
-        and (next_marker.numerator ~= marker.numerator or next_marker.denominator ~= marker.denominator) then
-      error("time-signature changes must start at a bar boundary", 0)
+    for i = marker_index + 1, #markers do
+      local later = markers[i]
+      if later.quarter_notes >= qn + bar_qn - 1e-9 then break end
+      if later.numerator ~= marker.numerator or later.denominator ~= marker.denominator then
+        error("time-signature changes must start at a bar boundary", 0)
+      end
     end
     if bar >= start_bar then
       for beat = 0, marker.numerator - 1 do

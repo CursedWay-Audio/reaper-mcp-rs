@@ -3,6 +3,7 @@ local S, handlers = ...
 
 local require_int, resolve_track, undo = S.require_int, S.resolve_track, S.undo
 local plan_click = dofile((debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]") or ".") .. "/../click_plan.lua")
+local add_initial_marker = dofile((debug.getinfo(1, "S").source:sub(2):match("^(.*)[/\\]") or ".") .. "/../tempo_markers.lua")
 
 local function tempo_markers()
   local result = {}
@@ -16,11 +17,14 @@ local function tempo_markers()
       denominator = denominator,
     }
   end
-  if #result == 0 then
-    local numerator, denominator, bpm = reaper.TimeMap_GetTimeSigAtTime(0, 0)
-    result[1] = { quarter_notes = 0, bpm = bpm, numerator = numerator, denominator = denominator }
-  end
-  return result
+  local numerator, denominator = reaper.TimeMap_GetTimeSigAtTime(0, 0)
+  local effective_bpm = reaper.TimeMap2_GetDividedBpmAtTime(0, 0)
+  return add_initial_marker(result, {
+    quarter_notes = 0,
+    bpm = effective_bpm * 4 / denominator,
+    numerator = numerator,
+    denominator = denominator,
+  })
 end
 
 handlers.create_click_track = function(args)

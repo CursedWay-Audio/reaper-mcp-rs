@@ -26,3 +26,18 @@ local meter_change_ok = pcall(plan_click, {
   { quarter_notes = 1, bpm = 120, numerator = 3, denominator = 4 },
 }, 1, 1)
 assert(not meter_change_ok)
+
+local hidden_meter_change_ok = pcall(plan_click, {
+  { quarter_notes = 0, bpm = 120, numerator = 4, denominator = 4 },
+  { quarter_notes = 2, bpm = 100, numerator = 4, denominator = 4 },
+  { quarter_notes = 3, bpm = 100, numerator = 3, denominator = 4 },
+}, 1, 1)
+assert(not hidden_meter_change_ok)
+
+local add_initial_marker = dofile(arg[1] .. "/lua/tempo_markers.lua")
+local markers = add_initial_marker({
+  { quarter_notes = 2, bpm = 90, numerator = 3, denominator = 4 },
+}, { bpm = 120, numerator = 4, denominator = 4 })
+assert(#markers == 2)
+assert(markers[1].quarter_notes == 0 and markers[1].bpm == 120 and markers[1].numerator == 4)
+assert(markers[2].quarter_notes == 2 and markers[2].bpm == 90 and markers[2].numerator == 3)
