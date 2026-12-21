@@ -125,3 +125,82 @@ fn list_inputs_names_the_audio_and_midi_inputs() {
         json!([{"device": 0, "name": "Fake MIDI In"}])
     );
 }
+
+fn lanes(reaper: &common::FakeReaper) {
+    reaper.tracks(&["Vox"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 0.0, "end_seconds": 2.0}),
+    );
+    reaper.ok(
+        "add_take",
+        json!({"track": 0, "item": 0, "path": concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")}),
+    );
+    reaper.ok(
+        "explode_takes",
+        json!({"track": 0, "item": 0, "mode": "lanes"}),
+    );
+}
+
+#[test]
+fn select_comp_lane_plays_only_that_lane() {
+    let reaper = reaper!();
+    lanes(&reaper);
+    let listed = reaper.ok("list_track_lanes", json!({"track": 0}));
+    assert_eq!(listed["lanes"].as_array().unwrap().len(), 2, "{listed}");
+    assert_eq!(listed["lanes"][0]["plays"], true);
+    assert_eq!(listed["lanes"][1]["plays"], false);
+    let selected = reaper.ok("select_comp_lane", json!({"track": 0, "lane": 1}));
+    assert_eq!(selected["lanes"][0]["plays"], false, "{selected}");
+    assert_eq!(selected["lanes"][1]["plays"], true);
+    assert_eq!(selected["lanes"][1]["items"], json!([1]));
+    let error = reaper.call_err("select_comp_lane", json!({"track": 0, "lane": 2}));
+    assert!(error.contains("lane"), "{error}");
+}
+
+#[test]
+fn lanes_of_a_track_without_fixed_lanes_are_refused() {
+    let reaper = reaper!();
+    reaper.tracks(&["Vox"]);
+    let error = reaper.call_err("list_track_lanes", json!({"track": 0}));
+    assert!(error.contains("fixed item lanes"), "{error}");
+}
+
+#[test]
+fn set_record_range_sets_a_punch_range_and_starts_nothing() {
+    let reaper = reaper!();
+    reaper.tracks(&["Vox"]);
+    reaper.ok("set_track", json!({"track": 0, "record_arm": true}));
+    let set = reaper.ok(
+        "set_record_range",
+        json!({"mode": "punch", "start_seconds": 4.0, "end_seconds": 8.0, "lead_in_seconds": 2.0}),
+    );
+    assert_eq!(set["start_seconds"], 4.0, "{set}");
+    assert_eq!(set["end_seconds"], 8.0);
+    assert_eq!(set["cursor_seconds"], 2.0);
+    assert_eq!(set["record_mode"], "time_selection_punch");
+    assert_eq!(set["repeat"], false);
+    assert_eq!(set["armed_tracks"], json!(["Vox"]));
+    assert_eq!(reaper.ok("get_transport", json!({}))["state"], "stopped");
+}
+
+#[test]
+fn set_record_range_loops_over_bars_and_warns_when_nothing_is_armed() {
+    let reaper = reaper!();
+    reaper.tracks(&["Vox"]);
+    let set = reaper.ok(
+        "set_record_range",
+        json!({"mode": "loop", "start_bar": 2, "end_bar": 4}),
+    );
+    // Bars 2 to 4 at 120 BPM in 4/4.
+    assert_eq!(set["start_seconds"], 2.0, "{set}");
+    assert_eq!(set["end_seconds"], 6.0);
+    assert_eq!(set["record_mode"], "normal");
+    assert_eq!(set["repeat"], true);
+    assert!(
+        set["warnings"][0].as_str().unwrap().contains("armed"),
+        "{set}"
+    );
+    let error = reaper.call_err("set_record_range", json!({"mode": "punch"}));
+    assert!(error.contains("start"), "{error}");
+}

@@ -305,6 +305,21 @@ ok("add_take", {"track": before, "item": 0, "path": os.path.join(audio, "Gtr L.w
 exploded = ok("explode_takes", {"track": before, "item": 0, "mode": "lanes"}) or {}
 check("explode_takes reports the two takes", exploded.get("takes") == 2, exploded)
 check("explode_takes made an item per take", len(ok("list_items", {"track": before}) or []) == 2)
+listed = (ok("list_track_lanes", {"track": before}) or {}).get("lanes", [])
+check("list_track_lanes lists a lane per take", len(listed) == 2 and sum(l.get("plays") for l in listed) == 1, listed)
+other = next((l["lane"] for l in listed if not l.get("plays")), 1)
+picked = (ok("select_comp_lane", {"track": before, "lane": other}) or {}).get("lanes", [])
+check("select_comp_lane plays only the chosen lane",
+      [l.get("plays") for l in picked] == [l["lane"] == other for l in picked], picked)
+punch = ok("set_record_range", {"mode": "punch", "start_bar": 2, "end_bar": 4, "lead_in_seconds": 1}) or {}
+check("set_record_range sets the punch range and starts nothing",
+      punch.get("end_seconds", 0) > punch.get("start_seconds", 0) > 0
+      and ok("get_action_state", {"command_id": 40076}).get("state") == "on"
+      and (ok("get_transport") or {}).get("state") == "stopped", punch)
+looped = ok("set_record_range", {"mode": "loop", "start_seconds": 1, "end_seconds": 3}) or {}
+check("set_record_range loop sets repeat and the normal record mode",
+      looped.get("repeat") is True and ok("get_action_state", {"command_id": 40252}).get("state") == "on", looped)
+ok("transport", {"repeat": False})
 ok("add_take", {"track": before, "item": 0, "path": os.path.join(audio, "Gtr L.wav")})
 kept = ok("crop_to_active_take", {"track": before, "item": 0}) or []
 check("crop_to_active_take leaves one take", len(kept) == 1, kept)

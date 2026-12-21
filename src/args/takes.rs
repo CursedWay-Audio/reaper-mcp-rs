@@ -108,3 +108,45 @@ pub(crate) struct SetTakeMarkersArgs {
     /// The take markers of the active take; replaces the existing ones, an empty list removes them.
     pub(crate) markers: Vec<TakeMarker>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct TrackLanesArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SelectCompLaneArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based lane from `list_track_lanes`.
+    pub(crate) lane: u32,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum RecordRangeMode {
+    /// Auto-punch: recording only writes inside the range.
+    Punch,
+    /// Repeat the range, each pass a new take.
+    Loop,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SetRecordRangeArgs {
+    pub(crate) mode: RecordRangeMode,
+    /// Range start in seconds; give with end_seconds, or give bars instead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+    /// First bar of the range, starting at 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_bar: Option<i32>,
+    /// Bar the range ends at (its start), so bars 2 to 4 are two bars.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_bar: Option<i32>,
+    /// Punch only: put the edit cursor this long before the range.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) lead_in_seconds: Option<f64>,
+}

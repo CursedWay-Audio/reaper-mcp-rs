@@ -68,6 +68,7 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "list_take_markers",
     "list_takes",
     "list_track_envelopes",
+    "list_track_lanes",
     "list_tracks",
     "project_snapshot",
     "read_project_file",

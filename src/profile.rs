@@ -116,6 +116,9 @@ const MIDI_TOOLS: &[&str] = &[
     "edit_midi",
     "crop_to_active_take",
     "explode_takes",
+    "list_track_lanes",
+    "select_comp_lane",
+    "set_record_range",
     "export_midi_item",
     "get_eq_bands",
     "set_eq_band",
@@ -205,6 +208,7 @@ const ANALYSIS_TOOLS: &[&str] = &[
     "list_take_markers",
     "list_takes",
     "list_track_envelopes",
+    "list_track_lanes",
     "read_project_file",
 ];
 

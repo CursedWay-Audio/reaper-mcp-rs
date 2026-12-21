@@ -1,6 +1,6 @@
 # Tool reference
 
-All 172 tools with their arguments, generated from the tool definitions. To change a
+All 175 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -923,6 +923,14 @@ List automation envelopes of a track: volume, trim, pan, width and mute envelope
 | `include_all_parameters` | boolean | Also scan every plugin parameter for automation (slow on plugins with thousands of MIDI parameters). |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
+## `list_track_lanes`
+
+List the fixed item lanes of a track: per lane its name, whether it plays and the item indexes on it. explode_takes with mode lanes makes lanes from takes.
+
+| Argument | Type | Description |
+|---|---|---|
+| `track` (required) | integer | Zero-based track index. |
+
 ## `list_tracks`
 
 List current REAPER tracks with zero-based indexes, names, GUIDs, and volume.
@@ -1235,6 +1243,15 @@ Search REAPER's action list (main section) for actions whose name holds every wo
 |---|---|---|
 | `limit` | integer | Most actions to return (default 50). |
 | `query` (required) | string | Words that must all be in the action's name, in any order and case. |
+
+## `select_comp_lane`
+
+Comp by lane: play only this fixed item lane of a track (one undo step). Returns the lanes. To mix parts of several takes, split the items first (split_items); choosing comp areas within a lane is not covered.
+
+| Argument | Type | Description |
+|---|---|---|
+| `lane` (required) | integer | Zero-based lane from `list_track_lanes`. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `select_items`
 
@@ -1584,6 +1601,19 @@ Set the project sample rate in Hz (Project Settings, 'Project sample rate'), for
 | Argument | Type | Description |
 |---|---|---|
 | `sample_rate` (required) | integer | Project sample rate in Hz, a whole number such as 44100, 48000 or 96000. |
+
+## `set_record_range`
+
+Prepare recording of one range without starting it: sets the time selection and loop to the range (seconds or bars), then mode punch turns on time selection auto-punch and puts the cursor lead_in_seconds before it, mode loop sets the normal record mode, repeat on and the cursor at the start. Returns what was set, the armed tracks and a warning when none is armed. Start with transport record.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end_bar` | integer | Bar the range ends at (its start), so bars 2 to 4 are two bars. |
+| `end_seconds` | number |  |
+| `lead_in_seconds` | number | Punch only: put the edit cursor this long before the range. |
+| `mode` (required) | RecordRangeMode |  |
+| `start_bar` | integer | First bar of the range, starting at 1. |
+| `start_seconds` | number | Range start in seconds; give with end_seconds, or give bars instead. |
 
 ## `set_region_render_matrix`
 

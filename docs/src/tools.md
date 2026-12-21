@@ -49,6 +49,11 @@ hardware outputs become what was saved, so ones added since are removed; a send 
 listed in `skipped_sends`. `diff_mixer_snapshots` (read only) compares two snapshots, or one with the
 mixer as it is now. Envelopes, input, take and item FX are not part of a snapshot.
 
+For comping, `list_track_lanes` shows the fixed item lanes of a track and `select_comp_lane` plays one
+of them alone (`explode_takes` with mode `lanes` makes lanes from takes). `set_record_range` prepares a
+punch or loop recording of a range given in seconds or bars (time selection, loop, record mode, repeat,
+cursor) and reports the armed tracks; it does not start recording.
+
 `project_snapshot` returns the whole project in one call: tracks, folders, faders, FX, sends, item
 counts and master FX. Compare two snapshots to see what changed. `read_project_file` reads the same
 facts from a saved `.rpp` file without REAPER, so it works while REAPER is closed or busy and on
