@@ -220,15 +220,8 @@ starts (`start_seconds`, `end_seconds`) limit which notes change.
 `transpose_midi` adds `semitones` to every note and rejects the whole edit if any pitch would leave
 0-127. `snap_midi_to_scale` moves every note to the nearest pitch in `major` or natural `minor`,
 with `root` set to a pitch class from 0 (C) to 11 (B). Equal-distance choices use the lower pitch.
-
-`chord_progression` writes chord names as a new MIDI item: `chords` such as `["C", "Am7", "F/C"]`
-(root A-G with `#` or `b`; `maj`, `m`, `7`, `maj7`, `m7`, `dim`, `dim7`, `aug`, `sus2`, `sus4`, `6`,
-`m6`, `9`, `add9`, `5`; a slash bass sits below the chord) become root-position notes, one chord
-after another, each lasting `beats_per_chord` (default `beats_per_bar`, default 4). `style` is
-`block`, `strum` (`strum_ms` between notes) or `arpeggio` (`arpeggio_step_beats` per note, cycling up
-through the chord); `octave` (default 3, C3 = 48) and `velocity` set register and loudness. The
-tempo is constant: times come from `bpm`, not from the project's tempo map. Chords and parameters
-are checked before anything is written, so a bad chord creates no item.
+`edit_midi` with `operation: "legato"` sets each note end to the next later note start. Notes that
+start together share that next onset, and notes at the final onset keep their existing lengths.
 
 `copy_items` copies items (MIDI and audio) from a track of one open project tab to a track of another,
 by tab index (`list_projects`), without switching tabs: position, length, takes, notes, CC, fades and

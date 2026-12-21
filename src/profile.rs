@@ -99,6 +99,7 @@ const MIDI_TOOLS: &[&str] = &[
     "delete_marker",
     "delete_midi_events",
     "delete_midi_notes",
+    "edit_midi",
     "export_midi_item",
     "get_grid",
     "get_tempo_map",

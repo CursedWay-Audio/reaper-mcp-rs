@@ -290,3 +290,19 @@ pub(crate) struct ChordProgressionArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) arpeggio_step_beats: Option<f64>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum MidiEditOperation {
+    Legato,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct EditMidiArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based index of the MIDI item on the track.
+    pub(crate) item: i32,
+    /// MIDI edit operation to apply.
+    pub(crate) operation: MidiEditOperation,
+}

@@ -89,6 +89,12 @@ ok("add_midi_notes", {"track": 0, "item": 0, "notes": [
 notes = ok("list_midi_notes", {"track": 0, "item": 0}) or {}
 check("eight notes", len(notes.get("notes", [])) == 8, len(notes.get("notes", [])))
 # MIDI editing (#20).
+done = ok("edit_midi", {"track": 0, "item": 0, "operation": "legato"}) or {}
+legato = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
+check("edit_midi legato extends seven notes to the next onset",
+      done.get("edited") == 7 and len(legato) == 8
+      and abs(legato[0].get("end_seconds", 0) - 0.5) < 1e-6
+      and abs(legato[-1].get("end_seconds", 0) - 3.9) < 1e-6, done)
 ok("set_midi_notes", {"track": 0, "item": 0, "notes": [{"index": 0, "velocity": 127}]})
 first = ((ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes") or [{}])[0]
 check("note velocity changed", first.get("velocity") == 127, first)

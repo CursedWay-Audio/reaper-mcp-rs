@@ -96,4 +96,11 @@ impl ReaperMcp {
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "snap_midi_to_scale", to_args(&args)).await
     }
+
+    #[tool(
+        description = "Edit MIDI notes. operation=legato sets each note end to the next later note start; notes at the same start share that next onset, and the final onset keeps its existing lengths."
+    )]
+    async fn edit_midi(&self, Parameters(args): Parameters<EditMidiArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "edit_midi", to_args(&args)).await
+    }
 }
