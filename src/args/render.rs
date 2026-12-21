@@ -275,6 +275,33 @@ pub(crate) struct AnalyzeTrackArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct TuneParamArgs {
+    pub(crate) track: i32,
+    /// Item index on the track: the FX is on its active take.
+    pub(crate) item: i32,
+    /// Zero-based take FX index from `list_fx`.
+    pub(crate) fx: u32,
+    /// Parameter index or name.
+    pub(crate) param: ParamRef,
+    /// A number of the analysis, such as integrated_lufs, rms_dbfs or peak_dbfs.
+    pub(crate) metric: String,
+    /// The value the metric should reach.
+    pub(crate) target: f64,
+    /// How close is close enough (default 0.5).
+    pub(crate) tolerance: Option<f64>,
+    /// Lowest normalized value tried (default 0).
+    pub(crate) min: Option<f64>,
+    /// Highest normalized value tried (default 1).
+    pub(crate) max: Option<f64>,
+    /// The most values tried, 2 to 20 (default 10).
+    pub(crate) max_steps: Option<usize>,
+    /// Start of the measured stretch of the track in project seconds; default: the start.
+    pub(crate) start_seconds: Option<f64>,
+    /// End of the measured stretch; default: the end.
+    pub(crate) end_seconds: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct MeasureChangeArgs {
     /// The edits, as for `batch`: a list of {tool, args}. Each call that works is one undo step,
     /// so list edits only (a read-only call would make the rollback undo too much).

@@ -613,6 +613,43 @@ fn track_name(reaper: &FakeReaper) -> String {
         .to_string()
 }
 
+/// The fake's loudness does not follow parameters: the current level is reached at the first
+/// trial, any other level is out of reach and leaves the parameter as it was.
+#[test]
+fn tune_param_writes_through_the_bridge_only_when_the_target_is_reached() {
+    use reaper_mcp_rs::tune_param::{self, Search};
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    reaper.ok("add_fx", json!({"track": 0, "item": 0, "name": "ReaEQ"}));
+    let fx = json!({"track": 0, "item": 0, "fx": 0});
+    let port = reaper_audio::Measured {
+        bridge: &reaper.client,
+        target: json!({"track": 0, "start_seconds": 0, "end_seconds": 1}),
+    };
+    let mut param = fx.clone();
+    param["param"] = 0.into();
+    let level = reaper_audio::analyze(&reaper.client, port.target.clone(), 1).unwrap();
+    let level = level["rms_dbfs"].as_f64().unwrap();
+    let search = |target: f64| Search {
+        param: param.clone(),
+        metric: "rms_dbfs".into(),
+        target,
+        tolerance: 0.5,
+        min: 0.25,
+        max: 1.0,
+        max_steps: 8,
+    };
+    let missed = tune_param::run(&port, &search(level + 20.0)).unwrap();
+    assert_eq!(missed["reached"], false, "{missed}");
+    // The fake keeps the step names only: the last step is no longer a trial.
+    let history = reaper.ok("undo", json!({}));
+    assert_ne!(history["undone"], json!(["MCP: set FX parameter"]));
+    let reached = tune_param::run(&port, &search(level)).unwrap();
+    assert_eq!(reached["reached"], true, "{reached}");
+    let params = reaper.ok("list_fx_params", fx.clone());
+    assert_eq!(params["params"][0]["normalized"], 0.25);
+}
+
 #[test]
 fn measure_change_keeps_an_edit_that_meets_the_range() {
     let reaper = reaper!();

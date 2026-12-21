@@ -47,6 +47,26 @@ check("analyze_item matches the file's loudness and peak",
       and abs((item.get("peak_dbfs") or 0) - (on_disk.get("peak_dbfs") or 99)) < 0.5, (item, on_disk))
 check("analyze_item reports an item from the project start", item.get("source") == "item"
       and abs(item.get("start_seconds", -1)) < 0.01 and len(item.get("peaks", [])) == 20, item.get("peaks"))
+# tune_param finds a take EQ gain that brings the track 6 dB down, as one undo step. The track's
+# accessor includes take FX; the take's does not.
+EQ = {"track": VOX, "item": 0, "fx": 0}
+ok("add_fx", {"track": VOX, "item": 0, "name": "ReaEQ"})
+gain = lambda: next(p for p in ok("list_fx_params", EQ)["params"] if p["name"] == "Global Gain")
+start_gain = gain()
+level = (ok("analyze_track", {"track": VOX}) or {}).get("rms_dbfs", 0)
+TUNE = {**EQ, "param": "Global Gain", "metric": "rms_dbfs"}
+missed = ok("tune_param", {**TUNE, "target": 40}) or {}
+check("tune_param changes nothing for a target out of reach",
+      missed.get("reached") is False and len(missed.get("trials", [])) == 2
+      and gain()["formatted"] == start_gain["formatted"], missed)
+tuned = ok("tune_param", {**TUNE, "target": level - 6, "max_steps": 20}) or {}
+after = (ok("analyze_track", {"track": VOX}) or {}).get("rms_dbfs", 0)
+check("tune_param reaches the target with the take EQ's gain",
+      tuned.get("reached") is True and abs(after - (level - 6)) <= 0.5, (tuned, after))
+undone = ok("undo")
+check("one undo takes tune_param back and keeps the FX",
+      gain()["formatted"] == start_gain["formatted"], (undone, gain()))
+ok("remove_fx", EQ)
 # measure_change keeps an edit that lands in the range and undoes one that does not. It measures the
 # track: normalize_items sets the item gain, which the track's audio accessor includes and the take's
 # (analyze_item) does not.
@@ -176,7 +196,7 @@ if presets.get("presets"):
     chosen = presets["presets"][-1]
     applied = ok("set_fx_preset", {"track": VOX, "fx": 0, "preset": chosen}) or {}
     check(f"preset {chosen!r} applied", applied.get("preset") == chosen, applied)
-band = (ok("set_eq_band", {"track": VOX, "fx": 1, "band": 1, "type": "high_pass", "frequency": 120,
+band = (ok("set_eq_band", {"track": VOX, "fx": 0, "band": 1, "type": "high_pass", "frequency": 120,
                            "gain_db": -3, "q": 1.41, "enabled": False}) or {}).get("band", {})
 check("set_eq_band sets the values ReaEQ shows",
       band.get("type") == "high_pass" and band.get("enabled") is False

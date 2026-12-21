@@ -3,7 +3,7 @@
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
 use super::{run_blocking, ReaperMcp};
-use crate::{args::*, measure_change, reaper_audio, sections::SectionBy};
+use crate::{args::*, measure_change, reaper_audio, sections::SectionBy, tune_param};
 
 const PEAK_WINDOWS: usize = 20;
 const DEFAULT_THRESHOLD_DBFS: f64 = -50.0;
@@ -133,6 +133,42 @@ impl ReaperMcp {
                 target,
             };
             measure_change::run(&port, &calls, require.as_ref())
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Search one take FX parameter for a measured target: sets it, measures the track (as analyze_track, between start_seconds and end_seconds when given: take FX count, track FX and the fader do not) and repeats, first at min and max and then halving the range, at most max_steps values. Assumes the metric moves one way with the parameter. When a value comes within tolerance of target it is left set, as one undo step (reached true); otherwise nothing is changed (reached false) and the closest value and every trial are reported, so a target out of range shows after two trials."
+    )]
+    async fn tune_param(&self, Parameters(args): Parameters<TuneParamArgs>) -> CallToolResult {
+        let bridge = self.bridge.clone();
+        run_blocking(move || {
+            let mut target = serde_json::json!({"track": args.track});
+            if let Some(start) = args.start_seconds {
+                target["start_seconds"] = start.into();
+            }
+            if let Some(end) = args.end_seconds {
+                target["end_seconds"] = end.into();
+            }
+            let mut param = serde_json::json!({"track": args.track, "item": args.item});
+            param["fx"] = args.fx.into();
+            param["param"] = serde_json::to_value(&args.param)?;
+            let port = reaper_audio::Measured {
+                bridge: &bridge,
+                target,
+            };
+            tune_param::run(
+                &port,
+                &tune_param::Search {
+                    param,
+                    metric: args.metric,
+                    target: args.target,
+                    tolerance: args.tolerance.unwrap_or(0.5),
+                    min: args.min.unwrap_or(0.0),
+                    max: args.max.unwrap_or(1.0),
+                    max_steps: args.max_steps.unwrap_or(10),
+                },
+            )
         })
         .await
     }

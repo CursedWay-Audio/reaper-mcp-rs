@@ -1,6 +1,6 @@
 # Tool reference
 
-All 176 tools with their arguments, generated from the tool definitions. To change a
+All 177 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -1839,6 +1839,25 @@ Transpose every note in a MIDI item by semitones. Rejects changes that would put
 | `item` (required) | integer | Zero-based index of the MIDI item on the track. |
 | `semitones` (required) | integer | Semitones to add to every note, from -127 to 127. |
 | `track` (required) | integer | Zero-based track index. |
+
+## `tune_param`
+
+Search one take FX parameter for a measured target: sets it, measures the track (as analyze_track, between start_seconds and end_seconds when given: take FX count, track FX and the fader do not) and repeats, first at min and max and then halving the range, at most max_steps values. Assumes the metric moves one way with the parameter. When a value comes within tolerance of target it is left set, as one undo step (reached true); otherwise nothing is changed (reached false) and the closest value and every trial are reported, so a target out of range shows after two trials.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end_seconds` | number | End of the measured stretch; default: the end. |
+| `fx` (required) | integer | Zero-based take FX index from `list_fx`. |
+| `item` (required) | integer | Item index on the track: the FX is on its active take. |
+| `max` | number | Highest normalized value tried (default 1). |
+| `max_steps` | integer | The most values tried, 2 to 20 (default 10). |
+| `metric` (required) | string | A number of the analysis, such as integrated_lufs, rms_dbfs or peak_dbfs. |
+| `min` | number | Lowest normalized value tried (default 0). |
+| `param` (required) | ParamRef | Parameter index or name. |
+| `start_seconds` | number | Start of the measured stretch of the track in project seconds; default: the start. |
+| `target` (required) | number | The value the metric should reach. |
+| `tolerance` | number | How close is close enough (default 0.5). |
+| `track` (required) | integer |  |
 
 ## `undo`
 

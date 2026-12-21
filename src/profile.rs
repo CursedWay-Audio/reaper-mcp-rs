@@ -67,6 +67,7 @@ const MIXING_TOOLS: &[&str] = &[
     "list_sends",
     "list_track_envelopes",
     "measure_change",
+    "tune_param",
     "move_fx",
     "move_fx_out_of_container",
     "move_fx_to_container",

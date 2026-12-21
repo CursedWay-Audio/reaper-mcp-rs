@@ -23,6 +23,7 @@ pub mod silence;
 pub mod tab;
 pub mod track_templates;
 pub mod transients;
+pub mod tune_param;
 
 #[cfg(test)]
 mod drum_pattern_test;

@@ -351,6 +351,11 @@ undone and `kept` is false. A call that fails undoes the calls before it. It mea
 `analyze_track` and `analyze_item`, so it sees edits to items, takes and take FX, not track FX or the
 fader. Each call that works counts as one undo step: put edits only in `calls`.
 
+`tune_param` searches one take FX parameter for a measured target, for example the value that brings
+the track to `rms_dbfs` -18 (measured like `analyze_track`, optionally between `start_seconds` and
+`end_seconds`): it tries `min` and `max`, then halves the range, at most `max_steps`
+times. A value within `tolerance` stays set as one undo step; otherwise nothing changes.
+
 `find_silence` (read only) lists the silent stretches of an item's active take: where the peak over
 all channels stays below `threshold_dbfs` (default -50) for at least `min_seconds` (default 0.25).
 `pad_seconds` keeps that much sound on each side of a span so a cut never clips an attack or a

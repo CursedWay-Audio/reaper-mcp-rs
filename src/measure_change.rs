@@ -72,7 +72,7 @@ pub fn check(analysis: &Value, require: &Require) -> Result<bool> {
 }
 
 /// How many calls of a batch result worked, one undo step each.
-fn done(batch: &Value) -> usize {
+pub(crate) fn done(batch: &Value) -> usize {
     let results = batch.get("results").and_then(Value::as_array);
     results
         .into_iter()
@@ -81,7 +81,7 @@ fn done(batch: &Value) -> usize {
         .count()
 }
 
-fn first_error(batch: &Value) -> String {
+pub(crate) fn first_error(batch: &Value) -> String {
     let results = batch.get("results").and_then(Value::as_array);
     results
         .into_iter()
@@ -93,7 +93,7 @@ fn first_error(batch: &Value) -> String {
 
 /// Undoes `steps` steps; the names of the steps undone. Fewer than asked is an error: the history
 /// ran out, so the change is only partly undone.
-fn rollback(port: &dyn Port, steps: usize) -> Result<Value> {
+pub(crate) fn rollback(port: &dyn Port, steps: usize) -> Result<Value> {
     if steps == 0 {
         return Ok(json!([]));
     }
@@ -107,7 +107,7 @@ fn rollback(port: &dyn Port, steps: usize) -> Result<Value> {
 }
 
 /// `error` with what became of the edits: undone, or not and why.
-fn undo_after(port: &dyn Port, steps: usize, error: anyhow::Error) -> anyhow::Error {
+pub(crate) fn undo_after(port: &dyn Port, steps: usize, error: anyhow::Error) -> anyhow::Error {
     match rollback(port, steps) {
         Ok(_) => anyhow!("{error:#}; the change is undone"),
         Err(undo) => anyhow!("{error:#}; the change is still applied: {undo:#}"),
