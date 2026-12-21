@@ -204,7 +204,9 @@ around it, at the edit cursor by default.
 ## MIDI
 
 `create_midi_item`, `add_midi_notes` and `list_midi_notes` (start and end in project seconds,
-pitch, velocity, note count per pitch, `pitch` filter). `set_midi_notes` changes notes by index
+pitch, velocity, note count per pitch, `pitch` filter). `drum_pattern` adds hits from equal-length
+`x`/`-` grids. Each row uses an explicit MIDI pitch; tempo, start, step and note length define timing.
+`set_midi_notes` changes notes by index
 (pitch, velocity, channel, start, end, mute) and `delete_midi_notes` removes them by index, by pitch
 and time range, or all. MIDI channels are 0-15 in these tools.
 

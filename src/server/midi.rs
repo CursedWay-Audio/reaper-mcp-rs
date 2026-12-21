@@ -3,10 +3,16 @@
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
 use super::ReaperMcp;
-use crate::{args::*, bridge::bridge_tool};
+use crate::{args::*, bridge::bridge_tool, drum_pattern::DrumPatternArgs};
 
 #[tool_router(router = midi_router, vis = "pub(crate)")]
 impl ReaperMcp {
+    #[tool(
+        description = "Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MIDI pitch and an equal-length grid of x hits and - rests; beat timing uses the supplied tempo, start, step and note length."
+    )]
+    async fn drum_pattern(&self, Parameters(args): Parameters<DrumPatternArgs>) -> CallToolResult {
+        super::tool_result(crate::drum_pattern::drum_pattern(&self.bridge, &args))
+    }
     #[tool(
         description = "Change MIDI notes by index (from list_midi_notes): pitch, velocity, channel, start, end, mute. Fields that are not given keep their value."
     )]

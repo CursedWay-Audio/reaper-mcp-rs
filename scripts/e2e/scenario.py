@@ -88,6 +88,16 @@ ok("add_midi_notes", {"track": 0, "item": 0, "notes": [
 ]})
 notes = ok("list_midi_notes", {"track": 0, "item": 0}) or {}
 check("eight notes", len(notes.get("notes", [])) == 8, len(notes.get("notes", [])))
+ok("create_midi_item", {"track": 0, "start_seconds": 8, "end_seconds": 10})
+pattern = ok("drum_pattern", {"track": 0, "item": 1, "start_seconds": 8,
+                              "tempo_bpm": 120, "step_beats": 0.5,
+                              "note_length_beats": 0.25, "rows": [
+                                  {"pitch": 36, "grid": "x--x"},
+                                  {"pitch": 42, "grid": "-x-x"}]}) or {}
+pattern_notes = (ok("list_midi_notes", {"track": 0, "item": 1}) or {}).get("notes", [])
+check("drum_pattern adds four grid hits with explicit pitches",
+      pattern.get("added") == 4 and [n.get("pitch") for n in pattern_notes] == [36, 42, 36, 42],
+      pattern_notes)
 # MIDI editing (#20).
 done = ok("edit_midi", {"track": 0, "item": 0, "operation": "legato"}) or {}
 legato = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
