@@ -33,6 +33,7 @@ impl ReaperMcp {
             + Self::batch_router()
             + Self::chords_router()
             + Self::eq_router()
+            + Self::tab_router()
             + Self::render_router()
             + Self::diagnostics_router()
             + Self::project_file_router()

@@ -128,6 +128,7 @@ const MIDI_TOOLS: &[&str] = &[
     "go_to_marker",
     "humanize_midi",
     "import_midi",
+    "import_tab",
     "list_fx",
     "list_fx_params",
     "list_markers",

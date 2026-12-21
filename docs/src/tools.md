@@ -54,6 +54,11 @@ of them alone (`explode_takes` with mode `lanes` makes lanes from takes). `set_r
 punch or loop recording of a range given in seconds or bars (time selection, loop, record mode, repeat,
 cursor) and reports the armed tracks; it does not start recording.
 
+`import_tab` writes ASCII tab or a chord chart (`| C | Am F | % |`) as a MIDI item. A tab bar lasts one
+time signature and a note's time follows its column, after one leading dash of padding; `|: :|` and `xN`
+repeat, `7b9` bends (up to 2 semitones) become pitch bends, and every note carries a text event with its
+string and fret. `tuning` and `capo` set the open strings. The tempo is constant.
+
 `project_snapshot` returns the whole project in one call: tracks, folders, faders, FX, sends, item
 counts and master FX. Compare two snapshots to see what changed. `read_project_file` reads the same
 facts from a saved `.rpp` file without REAPER, so it works while REAPER is closed or busy and on

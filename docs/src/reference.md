@@ -1,6 +1,6 @@
 # Tool reference
 
-All 175 tools with their arguments, generated from the tool definitions. To change a
+All 176 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -702,6 +702,23 @@ Put the notes and CC of a .mid file on a track as a new MIDI item whose tick 0 i
 | `path` (required) | string | Absolute path of the .mid file. |
 | `position_seconds` | number | Project time of the file's first tick in seconds (default 0). A first note later in the file stays later. |
 | `track` (required) | integer |  |
+
+## `import_tab`
+
+Write a part from ASCII tab or a chord chart as a new MIDI item. Tab: systems of 4-7 string lines such as e|-0---3-|, highest string on top; a bar lasts one time signature (default the project's) and a note starts at its column's share of the bar, after one leading dash of padding; |: :| and xN repeat; 7b9 bends (up to 2 semitones, r releases) become pitch bends with one channel per string; x is skipped; each note gets a text event 's&lt;string&gt; f&lt;fret&gt;'. tuning lists the open strings from the lowest (default standard guitar, bass for 4-5 lines), capo raises them. Chart: lines like | C | Am F | % | N.C. |, chords sharing their bar, / holding the one before. The tempo is constant: bpm, default the project tempo. Everything is parsed before anything is written; lines that are neither are listed in ignored_lines.
+
+| Argument | Type | Description |
+|---|---|---|
+| `bpm` | number | Tempo; default: the project tempo at its start. |
+| `capo` | integer | Capo fret, added to every string. |
+| `denominator` | integer | Beat note (4, 8, ...); default: the project time signature. |
+| `numerator` | integer | Beats per bar; default: the project time signature. |
+| `octave` | integer | Root octave of chart chords (default 3). |
+| `start_seconds` | number | Project time where the item starts (default 0). |
+| `text` (required) | string | The ASCII tab or chord chart, lines separated by newlines. |
+| `track` (required) | integer | Zero-based track index. |
+| `tuning` | array | Open strings from the lowest, for example ["D2","A2","D3","G3","B3","E4"]. |
+| `velocity` | integer | Velocity 1-127 (default 90). |
 
 ## `insert_automation_item`
 

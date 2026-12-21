@@ -81,7 +81,7 @@ const QUALITIES: &[(&[&str], &[u8])] = &[
 const MAX_NOTES: usize = 20_000;
 
 /// A note name (`C`, `F#`, `Bb`) at the start of `text`: its pitch class and the rest.
-fn parse_note(text: &str) -> Option<(u8, &str)> {
+pub(crate) fn parse_note(text: &str) -> Option<(u8, &str)> {
     let mut chars = text.chars();
     let letter = match chars.next()? {
         'C' => 0,

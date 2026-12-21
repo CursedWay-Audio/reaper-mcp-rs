@@ -32,6 +32,7 @@ mod regions;
 mod render;
 mod resources;
 mod support;
+mod tab;
 mod takes;
 mod transport;
 

@@ -166,6 +166,15 @@ done = ok("transpose_midi", {"track": 0, "item": 0, "semitones": 2}) or {}
 transposed = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])
 check("transpose_midi shifts eight notes", done.get("transposed") == 8 and transposed[0].get("pitch") == 50, done)
 ok("transpose_midi", {"track": 0, "item": 0, "semitones": -2})
+tab = "e|-----5b7-|\nB|---------|\nG|---------|\nD|---------|\nA|---------|\nE|-0-------|"
+imported = ok("import_tab", {"track": 0, "text": tab, "bpm": 120, "start_seconds": 40}) or {}
+check("import_tab writes the tab's notes", imported.get("notes") == 2, imported)
+tab_at = {"track": 0, "item": imported.get("item", 0)}
+tab_notes = str(ok("list_midi_notes", tab_at))
+tab_events = str(ok("list_midi_events", tab_at))
+check("import_tab keeps string and fret as text and writes the bend",
+      "s6 f0" in tab_events and "s1 f5" in tab_events and "pitch_bend" in tab_events
+      and "40" in tab_notes and "69" in tab_notes, (tab_notes, tab_events))
 chords = call("chord_progression", {"track": 0, "chords": ["C", "Hm7"], "bpm": 120})
 check("chord_progression rejects a bad chord", chords[0] is False and "Hm7" in str(chords[1]), chords)
 chords = ok("chord_progression", {"track": 0, "chords": ["C", "Am7", "F/C"], "bpm": 120, "start_seconds": 20}) or {}
