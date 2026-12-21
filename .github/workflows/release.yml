@@ -92,6 +92,9 @@ jobs:
           cp "target/${{ matrix.target }}/release/$exe" "$stage/"
           cp -R lua scripts skills "$stage/"
           cp LICENSE README.md CHANGELOG.md "$stage/"
+          python3 scripts/mcp-registry.py bundle --version "${{ needs.plan.outputs.version }}" \
+            --target "${{ matrix.target }}" --binary "target/${{ matrix.target }}/release/$exe" \
+            --out "dist/reaper-mcp-rs-${{ matrix.target }}.mcpb"
           cd dist
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             7z a -tzip "reaper-mcp-rs-${{ matrix.target }}.zip" reaper-mcp-rs >/dev/null
@@ -138,6 +141,11 @@ jobs:
           python3 scripts/reapack-index.py --repo "${{ github.repository }}" \
             --version "${{ needs.plan.outputs.version }}" --changelog notes.md \
             --time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > artifacts/index.xml
+
+      - name: MCP registry entry
+        run: |
+          python3 scripts/mcp-registry.py server-json --repo "${{ github.repository }}" \
+            --version "${{ needs.plan.outputs.version }}" --dir artifacts > artifacts/server.json
 
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
