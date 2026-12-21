@@ -119,6 +119,10 @@ normalized value, by the number the plugin displays (`display_value`, solved by 
 its displayed text (`display_text`, for switches and choices). `list_fx_param_choices` lists the
 texts a switch can show, and `format_fx_param` shows how the plugin would display a value.
 
+`get_eq_bands` reads the bands of a ReaEQ (frequency, gain, Q and enabled, each with its parameter index and
+the formatted value) so an agent need not know the parameter layout; change a value with `set_fx_param` and
+`display_value`.
+
 FX containers (REAPER 7): `create_fx_container` adds one at the end of the chain, or with
 `container` inside another container. `move_fx_to_container` moves an FX into a container at any
 depth at a position, and `move_fx_out_of_container` moves one back to the top level. `list_fx_tree`

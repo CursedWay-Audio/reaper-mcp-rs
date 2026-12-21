@@ -600,3 +600,31 @@ fn describe_track_counts_fx_parameter_envelopes() {
         "{notes:?}"
     );
 }
+
+#[test]
+fn get_eq_bands_groups_the_parameters_by_band() {
+    let reaper = reaper!();
+    reaper.tracks(&["A"]);
+    reaper.ok("add_fx", json!({"track": 0, "name": "ReaEQ (bands)"}));
+    let eq = reaper.ok("get_eq_bands", json!({"track": 0, "fx": 0}));
+    let bands = eq["bands"].as_array().unwrap();
+    assert_eq!(bands.len(), 2);
+    assert_eq!(bands[0]["band"], 0);
+    assert_eq!(bands[0]["name"], "Low Shelf");
+    assert_eq!(bands[0]["frequency"]["formatted"], "120.0 Hz");
+    assert_eq!(bands[0]["frequency"]["param"], 0);
+    assert_eq!(bands[0]["gain"]["formatted"], "0.0 dB");
+    assert!(bands[0].get("enabled").is_none());
+    assert_eq!(bands[1]["name"], "Band 2");
+    assert_eq!(bands[1]["gain"]["formatted"], "12.0 dB");
+    assert_eq!(bands[1]["q"]["formatted"], "1.09");
+    assert_eq!(bands[1]["enabled"], true);
+}
+
+#[test]
+fn get_eq_bands_refuses_an_fx_that_is_not_reaeq() {
+    let reaper = reaper!();
+    compressor(&reaper);
+    let error = reaper.call_err("get_eq_bands", json!({"track": 0, "fx": 0}));
+    assert!(error.contains("not a ReaEQ"), "{error}");
+}
