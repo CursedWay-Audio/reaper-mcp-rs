@@ -410,22 +410,15 @@ success, message = call("rename_track", {"index": 9, "name": "x"})
 check("bad index fails with a clean message",
       not success and message.endswith("failed: track index is out of range"), message)
 
-# Drum map discovery (#162): read note names from a track's note map.
+# Drum map discovery (#162): ReaSynDr names its four drums (the note map of REAPER's own instrument;
+# a track state chunk cannot seed names: REAPER drops a MIDINOTENAMES block from it).
 ok("create_track", {"name": "Drum Map"})
 drums = 2
-state = ok("get_track_state_chunk", {"track": drums}) or {}
-chunk = (state.get("chunk") or "").rstrip()
-check("track chunk ends with the closing bracket", chunk.endswith(">"), chunk[-40:])
-chunk = chunk[:-1] + ("<MIDINOTENAMES\n"
-                      "    -1 36 \"Kick\" 0 36\n"
-                      "    -1 38 \"Snare\" 0 38\n"
-                      "    9 42 \"Closed Hat\" 0 42\n"
-                      "  >\n>\n")
-ok("set_track_state_chunk", {"track": drums, "chunk": chunk})
+ok("add_fx", {"track": drums, "name": "ReaSynDr"})
 drum_map = ok("discover_drum_map", {"track": drums}) or {}
-check("discover_drum_map reads omni and channel note names",
-      drum_map.get("count") == 3
-      and [(n.get("pitch"), n.get("name"), n.get("channel")) for n in drum_map.get("notes", [])]
-      == [(36, "Kick", -1), (38, "Snare", -1), (42, "Closed Hat", 9)], drum_map)
+named = [(n.get("pitch"), n.get("name"), n.get("channel")) for n in drum_map.get("notes", [])]
+check("discover_drum_map reads the names ReaSynDr exposes for all channels",
+      drum_map.get("count") == len(named) > 0
+      and named[:4] == [(0, "Kick", -1), (1, "Snare", -1), (2, "Blip", -1), (3, "Tick", -1)], drum_map)
 
 finish()

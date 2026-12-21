@@ -57,7 +57,8 @@ cleanup() {
 trap cleanup EXIT
 
 display=170
-while [[ -e "/tmp/.X11-unix/X$display" ]]; do display=$((display + 1)); done
+# A leftover lock file of a dead server also makes Xvnc refuse the display, so skip those too.
+while [[ -e "/tmp/.X11-unix/X$display" || -e "/tmp/.X$display-lock" ]]; do display=$((display + 1)); done
 if command -v Xvnc >/dev/null; then
   Xvnc ":$display" -geometry 1600x900 -depth 24 -SecurityTypes None -localhost >"$work/x.log" 2>&1 &
 elif command -v Xvfb >/dev/null; then
@@ -68,6 +69,7 @@ else
 fi
 x_pid=$!
 sleep 2
+kill -0 "$x_pid" 2>/dev/null || { echo "the X server did not start on :$display:" >&2; cat "$work/x.log" >&2; exit 1; }
 
 mkdir -p "$work/ipc" "$work/out"
 (cd "$reaper_dir" && exec env -u WAYLAND_DISPLAY DISPLAY=":$display" REAPER_MCP_DIR="$work/ipc" \
