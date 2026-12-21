@@ -137,6 +137,7 @@ local fake_actions = {
   { id = 1007, name = "Transport: Play" },
   { id = 1016, name = "Transport: Stop" },
   { id = 40001, name = "Track: Insert new track" },
+  { id = 90001, name = "Item: Reverse items to new take" },
   { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
   { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
 }
@@ -325,7 +326,19 @@ fake = {
   Main_OnCommand = function(command)
     local action = fake_action(command)
     if action and action.toggle then action.toggle = 1 - action.toggle end
-    if command == 42230 then
+    if command == 90001 then
+      for _, track in ipairs(project.tracks) do
+        for _, item in ipairs(track.items) do
+          if item.selected then
+            local source = item.active.source
+            local reversed = { path = source.path .. ".reversed" }
+            local take = { item = item, source = reversed, name = source.path:match("[^/]*$") .. " reversed", info = {}, markers = {} }
+            table.insert(item.takes, take)
+            item.active = take
+          end
+        end
+      end
+    elseif command == 42230 then
       -- Render with the most recent settings; like REAPER, an existing file gets a -001 sibling.
       for _, path in ipairs(fake_render_targets()) do
         local existing = io.open(path, "rb")
@@ -745,8 +758,15 @@ fake = {
   GetTakeName = function(take) return take.name end,
   GetMediaItemTakeInfo_Value = function(take, key) return take.info[key] or 0 end,
   SetMediaItemTakeInfo_Value = function(take, key, value) take.info[key] = value return true end,
-  GetMediaItemInfo_Value = function(item, key) return item.info[key] or 0 end,
-  SetMediaItemInfo_Value = function(item, key, value) item.info[key] = value return true end,
+  GetMediaItemInfo_Value = function(item, key)
+    if key == "B_UISEL" then return item.selected and 1 or 0 end
+    return item.info[key] or 0
+  end,
+  SetMediaItemInfo_Value = function(item, key, value)
+    item.info[key] = value
+    if key == "B_UISEL" then item.selected = value ~= 0 end
+    return true
+  end,
   CountMediaItems = function()
     local count = 0
     for _, track in ipairs(project.tracks) do count = count + #track.items end
@@ -757,6 +777,10 @@ fake = {
       if index < #track.items then return track.items[index + 1] end
       index = index - #track.items
     end
+  end,
+  kbd_enumerateActions = function(_, index)
+    local action = fake_actions[index + 1]
+    return action and action.id or 0, action and action.name or ""
   end,
   CountTrackMediaItems = function(track) return #track.items end,
   GetTrackMediaItem = function(track, index) return track.items[index + 1] end,

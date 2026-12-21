@@ -144,6 +144,46 @@ handlers.list_takes = function(args)
   return describe_takes(resolve_item(args))
 end
 
+local function reverse_items_action()
+  local index = 0
+  while true do
+    local command, name = reaper.kbd_enumerateActions(0, index)
+    if command == 0 then break end
+    if name == "Item: Reverse items to new take" then return command end
+    index = index + 1
+  end
+  error("REAPER action 'Item: Reverse items to new take' is unavailable", 0)
+end
+
+-- Reverse only the requested item, while restoring the project's existing item selection.
+handlers.reverse_items = function(args)
+  local item = resolve_item(args)
+  local command = reverse_items_action()
+  local count = reaper.CountMediaItems(0)
+  local selected = {}
+  for index = 0, count - 1 do
+    local candidate = reaper.GetMediaItem(0, index)
+    selected[#selected + 1] = { item = candidate, selected = reaper.GetMediaItemInfo_Value(candidate, "B_UISEL") }
+  end
+  local take_count = reaper.GetMediaItemNumTakes(item)
+  return undo("reverse item", function()
+    local ok, failure = pcall(function()
+      for _, entry in ipairs(selected) do reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", 0) end
+      reaper.SetMediaItemInfo_Value(item, "B_UISEL", 1)
+      reaper.Main_OnCommand(command, 0)
+    end)
+    for _, entry in ipairs(selected) do
+      reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
+    end
+    if not ok then error(failure, 0) end
+    if reaper.GetMediaItemNumTakes(item) <= take_count then
+      error("REAPER did not create a reversed take", 0)
+    end
+    reaper.UpdateItemInProject(item)
+    return describe_takes(item)
+  end)
+end
+
 -- Adds a take playing another file; the active take stays unless activate is true.
 handlers.add_take = function(args)
   local item = resolve_item(args)

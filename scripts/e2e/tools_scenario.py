@@ -29,6 +29,9 @@ TAB = next(p["index"] for p in ok("list_projects") if p.get("active"))
 clip = os.path.join(audio, "Lead Vox.wav")
 ok("insert_media", {"track": VOX, "path": clip, "position": 0})
 ok("insert_media", {"track": GTR, "path": os.path.join(audio, "Gtr L.wav"), "position": 0})
+reversed = ok("reverse_items", {"track": GTR, "item": 0}) or []
+check("reverse_items keeps the original and activates the reversed take",
+      len(reversed) == 2 and reversed[0].get("active") is False and reversed[1].get("active") is True, reversed)
 
 # Analysis without rendering: the item reads like its file, the track in project time -------------
 ok("insert_media", {"track": VERB, "path": clip, "position": 2})

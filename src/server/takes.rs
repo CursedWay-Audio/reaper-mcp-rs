@@ -24,6 +24,13 @@ impl ReaperMcp {
         bridge_tool(&self.bridge, "duplicate_items", to_args(&args)).await
     }
 
+    #[tool(
+        description = "Add a take with the active take's content reversed, keeping the original as another take. The reversed take becomes active."
+    )]
+    async fn reverse_items(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {
+        bridge_tool(&self.bridge, "reverse_items", to_args(&args)).await
+    }
+
     #[tool(description = "List the takes of an item: name, source file and which one is active.")]
     async fn list_takes(&self, Parameters(args): Parameters<ItemRefArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "list_takes", to_args(&args)).await

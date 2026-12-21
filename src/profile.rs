@@ -122,6 +122,7 @@ const MIDI_TOOLS: &[&str] = &[
     "snap_midi_to_scale",
     "transpose_midi",
     "rename_track",
+    "reverse_items",
     "set_edit_cursor",
     "set_fx_param",
     "set_item",

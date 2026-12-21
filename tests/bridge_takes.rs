@@ -66,6 +66,41 @@ fn split_items_needs_a_position_and_tracks() {
 }
 
 #[test]
+fn reverse_items_adds_an_active_reversed_take_and_keeps_the_original() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    reaper.ok("create_track", json!({"name": "Other"}));
+    reaper.ok(
+        "insert_media",
+        json!({"track": 1, "path": path.to_str().unwrap(), "position": 0.0}),
+    );
+    reaper.ok("select_items", json!({"items": [{"track": 1, "item": 0}]}));
+    let reversed = reaper.ok("reverse_items", json!({"track": 0, "item": 0}));
+    assert_eq!(reversed.as_array().unwrap().len(), 2);
+    assert_eq!(reversed[0]["source"], path.to_str().unwrap());
+    assert_eq!(reversed[0]["active"], false);
+    assert!(reversed[1]["source"].as_str().unwrap().contains("reversed"));
+    assert_eq!(reversed[1]["active"], true);
+    assert_eq!(
+        reaper
+            .ok("list_takes", json!({"track": 1, "item": 0}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 1, "item": 0}])
+    );
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    approx(&items[0]["position"], 0.0);
+    approx(&items[0]["length"], 2.5);
+}
+
+#[test]
 fn set_item_sets_fades_play_rate_and_pitch() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);
