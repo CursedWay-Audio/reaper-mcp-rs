@@ -23,10 +23,22 @@ pub trait Port {
     fn undo(&self, steps: usize) -> Result<Value>;
 }
 
+/// What the analysis says about the read, not about the sound.
+const READ_FIELDS: &[&str] = &[
+    "seconds",
+    "start_seconds",
+    "end_seconds",
+    "sample_rate",
+    "channels",
+];
+
 /// `after - before` for each number both analyses have.
 pub fn delta(before: &Value, after: &Value) -> Value {
     let mut out = Map::new();
     for (key, after) in after.as_object().into_iter().flatten() {
+        if READ_FIELDS.contains(&key.as_str()) {
+            continue;
+        }
         let both = before.get(key).and_then(Value::as_f64).zip(after.as_f64());
         if let Some((before, after)) = both.filter(|(b, a)| b.is_finite() && a.is_finite()) {
             out.insert(key.clone(), json!(after - before));
@@ -79,44 +91,61 @@ fn first_error(batch: &Value) -> String {
         .to_string()
 }
 
+/// Undoes `steps` steps; the names of the steps undone. Fewer than asked is an error: the history
+/// ran out, so the change is only partly undone.
 fn rollback(port: &dyn Port, steps: usize) -> Result<Value> {
     if steps == 0 {
-        return Ok(json!({"undone": []}));
+        return Ok(json!([]));
     }
-    port.undo(steps).context("the undo failed")
+    let result = port.undo(steps).context("the undo failed")?;
+    let undone = result["undone"].clone();
+    let count = undone.as_array().map_or(0, Vec::len);
+    if count < steps {
+        bail!("only {count} of {steps} steps could be undone ({undone}); check the undo history");
+    }
+    Ok(undone)
+}
+
+/// `error` with what became of the edits: undone, or not and why.
+fn undo_after(port: &dyn Port, steps: usize, error: anyhow::Error) -> anyhow::Error {
+    match rollback(port, steps) {
+        Ok(_) => anyhow!("{error:#}; the change is undone"),
+        Err(undo) => anyhow!("{error:#}; the change is still applied: {undo:#}"),
+    }
 }
 
 /// Measures, applies `calls`, measures again and keeps the change if `require` is met (or absent).
 /// A change that misses it, or fails half way, is undone.
 pub fn run(port: &dyn Port, calls: &[Value], require: Option<&Require>) -> Result<Value> {
+    if calls.is_empty() {
+        bail!("calls must not be empty");
+    }
     let before = port.measure()?;
     // A metric that cannot be read is found out before anything is changed.
     if let Some(require) = require {
         check(&before, require)?;
     }
-    let batch = port.apply(calls)?;
+    let batch = port.apply(calls).context(
+        "the batch did not report back; its edits may be applied: check the undo history",
+    )?;
     let steps = done(&batch);
     if steps < calls.len() {
-        let undone = rollback(port, steps)?;
-        bail!(
-            "a call failed: {}; the {steps} step(s) before it are undone: {}",
-            first_error(&batch),
-            undone["undone"]
-        );
+        let error = anyhow!("a call failed: {}", first_error(&batch));
+        return Err(undo_after(port, steps, error));
     }
-    let after = match port.measure() {
-        Ok(after) => after,
-        Err(error) => {
-            rollback(port, steps)?;
-            return Err(error.context("the second measurement failed; the change is undone"));
-        }
+    let measured = port.measure().and_then(|after| {
+        let met = require.map(|r| check(&after, r)).transpose()?;
+        Ok((after, met))
+    });
+    let (after, met) = match measured {
+        Ok(measured) => measured,
+        Err(error) => return Err(undo_after(port, steps, error)),
     };
-    let met = require.map(|r| check(&after, r)).transpose()?;
     let kept = met != Some(false);
     let undone = if kept {
         json!([])
     } else {
-        rollback(port, steps)?["undone"].clone()
+        rollback(port, steps)?
     };
     Ok(json!({
         "delta": delta(&before, &after),

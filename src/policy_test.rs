@@ -64,6 +64,9 @@ fn a_batch_cannot_hide_a_batch() {
     let policy = Policy::open();
     let nested = json!({"calls": [{"tool": "batch", "args": {"calls": []}}]});
     assert!(policy.check("batch", &nested).is_err());
+    let inside = json!({"calls": [{"tool": "measure_change", "args": {}}]});
+    assert!(policy.check("batch", &inside).is_err());
+    assert!(policy.check("measure_change", &inside).is_err());
 }
 
 #[test]

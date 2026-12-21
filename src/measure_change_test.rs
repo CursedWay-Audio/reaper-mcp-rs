@@ -154,3 +154,76 @@ fn a_metric_the_analysis_lacks_is_refused_before_anything_changes() {
         "only the before read happened"
     );
 }
+
+#[test]
+fn a_metric_that_cannot_be_read_after_the_change_undoes_it() {
+    struct Mute(RefCell<usize>, Fake);
+    impl Port for Mute {
+        fn measure(&self) -> Result<Value> {
+            let first = *self.0.borrow() == 0;
+            *self.0.borrow_mut() += 1;
+            // Silence has no loudness: the analysis reports null.
+            Ok(if first {
+                self.1.measure()?
+            } else {
+                json!({"integrated_lufs": null})
+            })
+        }
+        fn apply(&self, calls: &[Value]) -> Result<Value> {
+            self.1.apply(calls)
+        }
+        fn undo(&self, steps: usize) -> Result<Value> {
+            self.1.undo(steps)
+        }
+    }
+    let port = Mute(RefCell::new(0), Fake::new(&[-20.0], two_ok()));
+    let error = run(
+        &port,
+        &[json!({}), json!({})],
+        Some(&require(Some(-30.0), None)),
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("undone"), "{error}");
+    assert_eq!(*port.1.undone.borrow(), vec![2]);
+}
+
+#[test]
+fn no_calls_is_refused_before_anything_is_measured() {
+    let fake = Fake::new(&[-20.0], two_ok());
+    assert!(run(&fake, &[], None).is_err());
+    assert_eq!(fake.levels.borrow().len(), 1);
+}
+
+#[test]
+fn the_delta_leaves_out_where_and_how_long_the_audio_read_was() {
+    let before =
+        json!({"integrated_lufs": -20.0, "start_seconds": 0.0, "end_seconds": 2.0, "seconds": 2.0});
+    let after =
+        json!({"integrated_lufs": -18.0, "start_seconds": 1.0, "end_seconds": 3.0, "seconds": 2.0});
+    let delta = delta(&before, &after);
+    assert_eq!(delta.as_object().unwrap().len(), 1, "{delta}");
+}
+
+#[test]
+fn an_undo_that_runs_out_of_history_is_reported() {
+    struct Short(Fake);
+    impl Port for Short {
+        fn measure(&self) -> Result<Value> {
+            self.0.measure()
+        }
+        fn apply(&self, calls: &[Value]) -> Result<Value> {
+            self.0.apply(calls)
+        }
+        fn undo(&self, _steps: usize) -> Result<Value> {
+            Ok(json!({"undone": ["MCP: set track"]}))
+        }
+    }
+    let port = Short(Fake::new(&[-20.0, -18.0], two_ok()));
+    let error = run(
+        &port,
+        &[json!({}), json!({})],
+        Some(&require(Some(-15.0), None)),
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("1 of 2"), "{error}");
+}
