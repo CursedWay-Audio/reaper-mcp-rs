@@ -37,12 +37,25 @@ pub struct DrumPatternArgs {
     /// MIDI velocity, 1-127 (default 100).
     #[serde(default = "default_midi_velocity")]
     pub velocity: i32,
+    /// Swing as the percent of each step pair at which the off-beat (odd) step lands:
+    /// 50 is straight (default), 66.7 is triplet, up to 75. Note lengths are unchanged.
+    #[serde(default)]
+    pub swing: Option<f64>,
     /// Rows with explicit MIDI pitch and equal-length `x`/`-` grid.
     pub rows: Vec<DrumPatternRow>,
 }
 
 fn default_midi_velocity() -> i32 {
     100
+}
+
+/// Position of a grid step in steps, with odd steps moved to `swing` percent of their pair.
+fn swung_step(step: usize, swing: f64) -> f64 {
+    if step % 2 == 1 {
+        (step - 1) as f64 + 2.0 * swing / 100.0
+    } else {
+        step as f64
+    }
 }
 
 /// Expand `x`/`-` row grids into MIDI notes in project seconds.
@@ -64,6 +77,10 @@ pub(crate) fn plan(args: &DrumPatternArgs) -> Result<Vec<MidiNote>, String> {
     }
     if !(1..=127).contains(&args.velocity) {
         return Err("velocity must be from 1 to 127".into());
+    }
+    let swing = args.swing.unwrap_or(50.0);
+    if !(50.0..=75.0).contains(&swing) {
+        return Err("swing must be from 50 to 75 percent".into());
     }
     if args.rows.is_empty() {
         return Err("rows must be a non-empty list".into());
@@ -89,8 +106,8 @@ pub(crate) fn plan(args: &DrumPatternArgs) -> Result<Vec<MidiNote>, String> {
             match cell {
                 b'-' => {}
                 b'x' => {
-                    let start_seconds =
-                        args.start_seconds + step as f64 * args.step_beats * 60.0 / args.tempo_bpm;
+                    let start_seconds = args.start_seconds
+                        + swung_step(step, swing) * args.step_beats * 60.0 / args.tempo_bpm;
                     let end_seconds =
                         start_seconds + args.note_length_beats * 60.0 / args.tempo_bpm;
                     if !start_seconds.is_finite() || !end_seconds.is_finite() {
