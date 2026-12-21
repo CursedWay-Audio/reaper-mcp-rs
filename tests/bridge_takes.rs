@@ -136,6 +136,48 @@ fn glue_items_merges_the_chosen_items_into_one_and_keeps_other_selection() {
 }
 
 #[test]
+fn glue_items_restores_the_selection_when_the_action_fails() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    for position in [4.0, 10.0] {
+        reaper.ok(
+            "insert_media",
+            json!({"track": 0, "path": path.to_str().unwrap(), "position": position}),
+        );
+    }
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 2}]}));
+    std::fs::write(reaper.dir.join("fail_glue"), "").unwrap();
+    let error = reaper.call_err("glue_items", json!({"track": 0, "items": [0, 1]}));
+    assert!(error.contains("more than one"), "{error}");
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 0, "item": 2}])
+    );
+}
+
+#[test]
+fn glue_items_restores_the_selection_when_no_glued_item_appears() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("clip.wav");
+    for position in [4.0, 10.0] {
+        reaper.ok(
+            "insert_media",
+            json!({"track": 0, "path": path.to_str().unwrap(), "position": position}),
+        );
+    }
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 0}]}));
+    std::fs::write(reaper.dir.join("empty_glue"), "").unwrap();
+    let error = reaper.call_err("glue_items", json!({"track": 0, "items": [0, 1]}));
+    assert!(error.contains("did not create"), "{error}");
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 0, "item": 0}])
+    );
+}
+
+#[test]
 fn glue_items_rejects_bad_arguments() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);
