@@ -375,7 +375,7 @@ Everything that sets the level and sound of one track: fader, pan, whole-chain F
 
 ## `diff_mixer_snapshots`
 
-Compare mixer snapshot a with snapshot b, or with the mixer as it is now when b is omitted. Returns changes (track, field, from, to; volume_db, pan, mute, solo, phase_inverted, fx_enabled, fx_enabled:&lt;name&gt;, fx when the chain changed), added_tracks and removed_tracks. Changes nothing.
+Compare mixer snapshot a with snapshot b, or with the mixer as it is now when b is omitted. Returns changes (track, field, from, to; volume_db, pan, mute, solo, phase_inverted, fx_enabled, fx_enabled:&lt;name&gt;, fx when the chain changed, fx_param:&lt;fx&gt;:&lt;param&gt; as normalized values, main_send, channels, send:&lt;destination&gt; and hardware_output:&lt;channel&gt;, each with .setting when it changed), added_tracks and removed_tracks. Changes nothing.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1187,7 +1187,7 @@ No arguments.
 
 ## `restore_mixer_snapshot`
 
-Put the mixer back as a snapshot saved it, in one undo step. Tracks are found by their GUID, so a moved or renamed track is still found; a deleted track is listed in missing_tracks. An FX is restored only when the plugin at the same place has the saved name; others are listed in skipped_fx.
+Put the mixer back as a snapshot saved it, in one undo step. Tracks are found by their GUID, so a moved or renamed track is still found; a deleted track is listed in missing_tracks. An FX is restored only when the plugin at the same place has the saved name; others are listed in skipped_fx. Sends and hardware outputs become what was saved (missing ones are created, extra ones removed); a send to a deleted track is listed in skipped_sends.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1212,7 +1212,7 @@ Run a REAPER action by numeric ID or named command. Escape hatch for features wi
 
 ## `save_mixer_snapshot`
 
-Save the mixer under a name in the project (ExtState, saved with the project): per track and the master the fader, pan, mute, solo, phase, FX chain enable and each FX's enabled state. Not media, sends or FX parameters. The same name replaces the snapshot. For a safe A/B of a mix: save, change, restore_mixer_snapshot or diff_mixer_snapshots.
+Save the mixer under a name in the project (ExtState, saved with the project): per track and the master the fader, pan, mute, solo, phase, FX chain enable, main send, channel count, sends, hardware outputs and each track FX's enabled state and parameters. Not media, envelopes, input, take or item FX. The same name replaces the snapshot. For a safe A/B of a mix: save, change, restore_mixer_snapshot or diff_mixer_snapshots.
 
 | Argument | Type | Description |
 |---|---|---|

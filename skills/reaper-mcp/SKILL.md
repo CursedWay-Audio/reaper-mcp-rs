@@ -37,7 +37,7 @@ Always call `health()` first; `tools` in its reply names the active profile (`RE
 `measure_change()` measures a track (or an item), runs the edits, measures again and returns before, after and the delta. Give `require` (a `metric` such as integrated_lufs or peak_dbfs, with `min` and/or `max`) and a change that misses it is undone. Put edits only in `calls`. It sees items and take FX, not track FX or the fader: render and `analyze_audio` for those.
 
 ## A/B a mix
-`save_mixer_snapshot()` before a mix task and again after it (two names), `diff_mixer_snapshots()` shows what moved, `restore_mixer_snapshot()` goes back to either. It covers fader, pan, mute, solo, phase and FX enable, not sends or FX parameters.
+`save_mixer_snapshot()` before a mix task and again after it (two names), `diff_mixer_snapshots()` shows what moved, `restore_mixer_snapshot()` goes back to either. It covers fader, pan, mute, solo, phase, main send, sends, hardware outputs, FX enable and FX parameters, not envelopes or take FX.
 
 ## Large projects
 Use `batch()` for many small calls and `list_midi_notes()` with limit and offset for long MIDI items.
