@@ -243,6 +243,12 @@ starts (`start_seconds`, `end_seconds`) limit which notes change.
 with `root` set to a pitch class from 0 (C) to 11 (B). Equal-distance choices use the lower pitch.
 `edit_midi` with `operation: "legato"` sets each note end to the next later note start. Notes that
 start together share that next onset, and notes at the final onset keep their existing lengths.
+`edit_midi` with `operation: "scale_velocity"` multiplies every velocity by `percent` (80 softens, 120
+pushes) and keeps the result within 1-127. `ramp_velocity` sets velocities linearly by note start,
+from `from_velocity` at the first onset to `to_velocity` at the last (notes that start
+together get the same value, and a single onset gets `from_velocity`). `remove_overlaps` ends a note at the next
+onset of the same pitch when it would still be sounding; notes of other pitches and equal onsets are
+left alone. All operations act on every note of the item and report how many notes changed.
 
 `duplicate_items` repeats items of one track after themselves: `count` copies of the block, each shifted
 by one more `offset_seconds` (default: the block's length, so the copies follow it back to back); takes,

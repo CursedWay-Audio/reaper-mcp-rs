@@ -499,6 +499,152 @@ fn edit_midi_legato_extends_notes_to_the_next_onset_and_keeps_last_note() {
     approx(&notes[3]["end_seconds"], 1.4);
 }
 
+fn velocities(reaper: &FakeReaper) -> Vec<i64> {
+    list_notes(reaper)
+        .iter()
+        .map(|n| n["velocity"].as_i64().unwrap())
+        .collect()
+}
+
+fn item_with_velocities(reaper: &FakeReaper, notes: Value) {
+    reaper.tracks(&["Guitar"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 0.0, "end_seconds": 4.0}),
+    );
+    reaper.ok(
+        "add_midi_notes",
+        json!({"track": 0, "item": 0, "notes": notes}),
+    );
+}
+
+#[test]
+fn edit_midi_scale_velocity_scales_and_clamps_to_1_127() {
+    let reaper = reaper!();
+    item_with_velocities(
+        &reaper,
+        json!([
+            {"start_seconds": 0.0, "end_seconds": 0.4, "pitch": 40, "velocity": 100},
+            {"start_seconds": 0.5, "end_seconds": 0.9, "pitch": 43, "velocity": 60},
+            {"start_seconds": 1.0, "end_seconds": 1.4, "pitch": 45, "velocity": 2}
+        ]),
+    );
+    let result = reaper.ok(
+        "edit_midi",
+        json!({"track": 0, "item": 0, "operation": "scale_velocity", "percent": 150}),
+    );
+    assert_eq!(result["edited"], 3);
+    assert_eq!(velocities(&reaper), vec![127, 90, 3]);
+    reaper.ok(
+        "edit_midi",
+        json!({"track": 0, "item": 0, "operation": "scale_velocity", "percent": 1}),
+    );
+    assert_eq!(velocities(&reaper), vec![1, 1, 1]);
+}
+
+#[test]
+fn edit_midi_scale_velocity_needs_a_positive_percent() {
+    let reaper = reaper!();
+    item_with_velocities(
+        &reaper,
+        json!([{"start_seconds": 0.0, "end_seconds": 0.4, "pitch": 40, "velocity": 100}]),
+    );
+    for args in [
+        json!({"track": 0, "item": 0, "operation": "scale_velocity"}),
+        json!({"track": 0, "item": 0, "operation": "scale_velocity", "percent": 0}),
+    ] {
+        let error = reaper.call_err("edit_midi", args);
+        assert!(error.contains("percent"), "{error}");
+    }
+    assert_eq!(velocities(&reaper), vec![100]);
+}
+
+#[test]
+fn edit_midi_ramp_velocity_interpolates_by_note_start() {
+    let reaper = reaper!();
+    item_with_velocities(
+        &reaper,
+        json!([
+            {"start_seconds": 0.0, "end_seconds": 0.4, "pitch": 40, "velocity": 90},
+            {"start_seconds": 0.0, "end_seconds": 0.4, "pitch": 47, "velocity": 90},
+            {"start_seconds": 1.0, "end_seconds": 1.4, "pitch": 45, "velocity": 90},
+            {"start_seconds": 2.0, "end_seconds": 2.4, "pitch": 43, "velocity": 90},
+            {"start_seconds": 4.0, "end_seconds": 4.4, "pitch": 40, "velocity": 90}
+        ]),
+    );
+    let result = reaper.ok(
+        "edit_midi",
+        json!({"track": 0, "item": 0, "operation": "ramp_velocity",
+               "from_velocity": 20, "to_velocity": 100}),
+    );
+    assert_eq!(result["edited"], 5);
+    assert_eq!(velocities(&reaper), vec![20, 20, 40, 60, 100]);
+}
+
+#[test]
+fn edit_midi_ramp_velocity_needs_both_ends_in_range() {
+    let reaper = reaper!();
+    item_with_velocities(
+        &reaper,
+        json!([{"start_seconds": 0.0, "end_seconds": 0.4, "pitch": 40, "velocity": 90}]),
+    );
+    for args in [
+        json!({"track": 0, "item": 0, "operation": "ramp_velocity", "from_velocity": 20}),
+        json!({"track": 0, "item": 0, "operation": "ramp_velocity",
+               "from_velocity": 0, "to_velocity": 50}),
+        json!({"track": 0, "item": 0, "operation": "ramp_velocity",
+               "from_velocity": 20, "to_velocity": 128}),
+    ] {
+        let error = reaper.call_err("edit_midi", args);
+        assert!(error.contains("velocity"), "{error}");
+    }
+    assert_eq!(velocities(&reaper), vec![90]);
+}
+
+#[test]
+fn edit_midi_remove_overlaps_trims_a_note_at_the_next_same_pitch_onset() {
+    let reaper = reaper!();
+    item_with_velocities(
+        &reaper,
+        json!([
+            {"start_seconds": 0.0, "end_seconds": 1.2, "pitch": 40},
+            {"start_seconds": 0.5, "end_seconds": 1.5, "pitch": 40},
+            {"start_seconds": 1.0, "end_seconds": 1.8, "pitch": 40},
+            {"start_seconds": 0.2, "end_seconds": 2.0, "pitch": 52},
+            {"start_seconds": 3.0, "end_seconds": 3.5, "pitch": 40}
+        ]),
+    );
+    let result = reaper.ok(
+        "edit_midi",
+        json!({"track": 0, "item": 0, "operation": "remove_overlaps"}),
+    );
+    assert_eq!(result["edited"], 2);
+    let notes = list_notes(&reaper);
+    let ends: Vec<(f64, f64)> = notes
+        .iter()
+        .map(|n| {
+            (
+                n["start_seconds"].as_f64().unwrap(),
+                n["end_seconds"].as_f64().unwrap(),
+            )
+        })
+        .collect();
+    let end_of = |start: f64, pitch: i64| {
+        let i = notes
+            .iter()
+            .position(|n| {
+                (n["start_seconds"].as_f64().unwrap() - start).abs() < 1e-6 && n["pitch"] == pitch
+            })
+            .unwrap();
+        ends[i].1
+    };
+    approx(&json!(end_of(0.0, 40)), 0.5);
+    approx(&json!(end_of(0.5, 40)), 1.0);
+    approx(&json!(end_of(1.0, 40)), 1.8);
+    approx(&json!(end_of(0.2, 52)), 2.0);
+    approx(&json!(end_of(3.0, 40)), 3.5);
+}
+
 #[test]
 fn snap_midi_to_scale_uses_nearest_pitch_and_lower_pitch_on_ties() {
     let reaper = reaper!();
