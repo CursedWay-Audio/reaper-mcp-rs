@@ -28,6 +28,7 @@ impl ReaperMcp {
             + Self::containers_router()
             + Self::analysis_router()
             + Self::notes_router()
+            + Self::mixer_snapshots_router()
             + Self::actions_router()
             + Self::batch_router()
             + Self::chords_router()

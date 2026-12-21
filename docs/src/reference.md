@@ -1,6 +1,6 @@
 # Tool reference
 
-All 162 tools with their arguments, generated from the tool definitions. To change a
+All 165 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -342,6 +342,15 @@ Everything that sets the level and sound of one track: fader, pan, whole-chain F
 | Argument | Type | Description |
 |---|---|---|
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
+## `diff_mixer_snapshots`
+
+Compare mixer snapshot a with snapshot b, or with the mixer as it is now when b is omitted. Returns changes (track, field, from, to; volume_db, pan, mute, solo, phase_inverted, fx_enabled, fx_enabled:&lt;name&gt;, fx when the chain changed), added_tracks and removed_tracks. Changes nothing.
+
+| Argument | Type | Description |
+|---|---|---|
+| `a` (required) | string | The snapshot to compare from. |
+| `b` | string | The snapshot to compare to; omitted compares with the mixer as it is now. |
 
 ## `discover_drum_map`
 
@@ -1118,6 +1127,14 @@ Run the bridge script again in the REAPER behind this server's IPC directory (th
 
 No arguments.
 
+## `restore_mixer_snapshot`
+
+Put the mixer back as a snapshot saved it, in one undo step. Tracks are found by their GUID, so a moved or renamed track is still found; a deleted track is listed in missing_tracks. An FX is restored only when the plugin at the same place has the saved name; others are listed in skipped_fx.
+
+| Argument | Type | Description |
+|---|---|---|
+| `name` (required) | string | Snapshot name; saving under an existing name replaces it. |
+
 ## `reverse_items`
 
 Add a take with the active take's content reversed, keeping the original as another take. The reversed take becomes active.
@@ -1134,6 +1151,14 @@ Run a REAPER action by numeric ID or named command. Escape hatch for features wi
 | Argument | Type | Description |
 |---|---|---|
 | `command_id` (required) | ActionId | Numeric action ID or a named command such as `_SWS_SAVEALLSELTRK`. |
+
+## `save_mixer_snapshot`
+
+Save the mixer under a name in the project (ExtState, saved with the project): per track and the master the fader, pan, mute, solo, phase, FX chain enable and each FX's enabled state. Not media, sends or FX parameters. The same name replaces the snapshot. For a safe A/B of a mix: save, change, restore_mixer_snapshot or diff_mixer_snapshots.
+
+| Argument | Type | Description |
+|---|---|---|
+| `name` (required) | string | Snapshot name; saving under an existing name replaces it. |
 
 ## `save_project`
 

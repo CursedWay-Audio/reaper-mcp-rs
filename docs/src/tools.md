@@ -40,6 +40,13 @@ Scope `project` (the default) is saved in the project file, and `get_ext_state` 
 a section; REAPER keeps project keys in upper case and finds them in any case. Scope `global` is
 kept by REAPER for every project, until it quits or, with `persist`, for good; it cannot be listed.
 
+`save_mixer_snapshot` keeps the mixer under a name in the project (ExtState, so it is saved with the
+project): per track and the master the fader, pan, mute, solo, phase, FX chain enable and each FX's
+enabled state. `restore_mixer_snapshot` puts it back in one undo step, finding tracks by GUID (a
+deleted one is listed in `missing_tracks`, an FX that is not the same plugin at the same place in
+`skipped_fx`). `diff_mixer_snapshots` (read only) compares two snapshots, or one with the mixer as it
+is now. Sends and FX parameters are not saved yet.
+
 `project_snapshot` returns the whole project in one call: tracks, folders, faders, FX, sends, item
 counts and master FX. Compare two snapshots to see what changed. `read_project_file` reads the same
 facts from a saved `.rpp` file without REAPER, so it works while REAPER is closed or busy and on

@@ -319,3 +319,18 @@ pub(crate) struct ProbeInstrumentOutputsArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) channels: Option<u32>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct MixerSnapshotNameArgs {
+    /// Snapshot name; saving under an existing name replaces it.
+    pub(crate) name: String,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct DiffMixerSnapshotsArgs {
+    /// The snapshot to compare from.
+    pub(crate) a: String,
+    /// The snapshot to compare to; omitted compares with the mixer as it is now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) b: Option<String>,
+}
