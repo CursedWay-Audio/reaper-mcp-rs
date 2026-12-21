@@ -1,6 +1,6 @@
 # Tool reference
 
-All 156 tools with their arguments, generated from the tool definitions. To change a
+All 157 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -338,6 +338,14 @@ Delete a track. With with_children also everything inside a folder track. The ma
 ## `describe_track`
 
 Everything that sets the level and sound of one track: fader, pan, whole-chain FX enable state, FX chain with pin mappings, automation envelopes (volume, pan, mute, plugin parameters), sends, receives, parent. Notes call out what acts after the plugins, such as an active volume envelope that shifts a limiter's ceiling.
+
+| Argument | Type | Description |
+|---|---|---|
+| `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
+## `discover_drum_map`
+
+Read the track's MIDI note map (drum map) for pitches 0-127: pitch, name and channel of every note name, from an instrument that exposes them or a loaded note name file. channel -1 names all channels; 0-15 names one channel. Empty when the track has no note names.
 
 | Argument | Type | Description |
 |---|---|---|

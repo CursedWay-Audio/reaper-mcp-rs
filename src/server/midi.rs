@@ -14,6 +14,16 @@ impl ReaperMcp {
         super::tool_result(crate::drum_pattern::drum_pattern(&self.bridge, &args))
     }
     #[tool(
+        description = "Read the track's MIDI note map (drum map) for pitches 0-127: pitch, name and channel of every note name, from an instrument that exposes them or a loaded note name file. channel -1 names all channels; 0-15 names one channel. Empty when the track has no note names."
+    )]
+    async fn discover_drum_map(
+        &self,
+        Parameters(args): Parameters<DiscoverDrumMapArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "discover_drum_map", to_args(&args)).await
+    }
+
+    #[tool(
         description = "Change MIDI notes by index (from list_midi_notes): pitch, velocity, channel, start, end, mute. Fields that are not given keep their value."
     )]
     async fn set_midi_notes(

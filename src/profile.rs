@@ -100,6 +100,7 @@ const MIDI_TOOLS: &[&str] = &[
     "delete_marker",
     "delete_midi_events",
     "delete_midi_notes",
+    "discover_drum_map",
     "drum_pattern",
     "edit_midi",
     "export_midi_item",

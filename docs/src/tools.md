@@ -204,7 +204,9 @@ around it, at the edit cursor by default.
 ## MIDI
 
 `create_midi_item`, `add_midi_notes` and `list_midi_notes` (start and end in project seconds,
-pitch, velocity, note count per pitch, `pitch` filter). `drum_pattern` adds hits from equal-length
+pitch, velocity, note count per pitch, `pitch` filter). `discover_drum_map` reads a track's MIDI
+note map (pitch, name, channel) from an instrument that exposes note names or a loaded note name
+file; it is empty when the track has none. `drum_pattern` adds hits from equal-length
 `x`/`-` grids. Each row uses an explicit MIDI pitch; tempo, start, step and note length define timing.
 `set_midi_notes` changes notes by index
 (pitch, velocity, channel, start, end, mute) and `delete_midi_notes` removes them by index, by pitch

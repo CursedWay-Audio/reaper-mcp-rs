@@ -4,7 +4,7 @@
 
 local S, handlers = ...
 
-local midi_take, require_int, undo = S.midi_take, S.require_int, S.undo
+local midi_take, require_int, resolve_track, undo = S.midi_take, S.require_int, S.resolve_track, S.undo
 
 local function byte_range(value, field, low, high, prefix)
   if type(value) ~= "number" or value % 1 ~= 0 or value < low or value > high then
@@ -263,6 +263,30 @@ handlers.delete_midi_events = function(args)
     end
     return { deleted = deleted }
   end)
+end
+
+-- The track's MIDI note map (pitches 0-127): names an instrument exposes or a note name file
+-- loads. channel -1 is the all-channel (omni) name, 0-15 is one channel; a channel entry equal
+-- to the omni name is omitted.
+handlers.discover_drum_map = function(args)
+  local track, index = resolve_track(args.track)
+  local notes = {}
+  for pitch = 0, 127 do
+    local seen = {}
+    local all = reaper.GetTrackMIDINoteNameEx(0, track, pitch, -1)
+    if all and all ~= "" then
+      notes[#notes + 1] = { pitch = pitch, name = all, channel = -1 }
+      seen[all] = true
+    end
+    for channel = 0, 15 do
+      local name = reaper.GetTrackMIDINoteNameEx(0, track, pitch, channel)
+      if name and name ~= "" and not seen[name] then
+        notes[#notes + 1] = { pitch = pitch, name = name, channel = channel }
+        seen[name] = true
+      end
+    end
+  end
+  return { track = index, count = #notes, notes = notes }
 end
 
 local GRID_QN = { ["1/1"] = 4, ["1/2"] = 2, ["1/4"] = 1, ["1/8"] = 0.5, ["1/16"] = 0.25, ["1/32"] = 0.125,
