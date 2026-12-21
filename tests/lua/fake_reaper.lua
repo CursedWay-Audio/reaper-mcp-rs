@@ -11,7 +11,7 @@ local ipc_dir = assert(os.getenv("REAPER_MCP_DIR"), "REAPER_MCP_DIR must be set"
 local project = { tracks = {}, markers = {}, tempos = {}, dirty = false, next_guid = 1, info = {},
   undo = {}, redo = {}, play_state = 0, cursor = 0, ["repeat"] = false }
 local master = { name = "MASTER", guid = "{MASTER}", info = { IP_TRACKNUMBER = -1, D_VOL = 1 },
-  fx = {}, sends = {}, items = {}, envelopes = {}, selected = false }
+  fx = {}, sends = {}, items = {}, envelopes = {}, note_names = {}, selected = false }
 
 local function new_track()
   local guid = string.format("{00000000-0000-4000-8000-%012d}", project.next_guid)
@@ -23,7 +23,7 @@ local function new_track()
       I_NCHAN = 2, B_MAINSEND = 1, I_FXEN = 1, I_RECARM = 0, I_RECINPUT = 0, I_RECMON = 1, I_RECMODE = 0,
       I_CUSTOMCOLOR = 0, I_AUTOMODE = 0 },
     groups = {}, groups_high = {},
-    fx = {}, sends = {}, items = {}, envelopes = {}, selected = false,
+    fx = {}, sends = {}, items = {}, envelopes = {}, note_names = {}, selected = false,
   }
 end
 
@@ -272,6 +272,16 @@ fake = {
   SetTrackStateChunk = function(track, chunk)
     local name = chunk:match('\n%s*NAME%s+"([^"]*)"')
     if name then track.name = name end
+    track.note_names = {}
+    local block = chunk:match("<MIDINOTENAMES[^\n]*\n(.-)\n[ \t]*>")
+    if block then
+      for line in block:gmatch("[^\n]+") do
+        local chan, pitch, note_name = line:match('^%s*(-?%d+)%s+(%d+)%s+"([^"]*)"')
+        if chan then
+          track.note_names[tonumber(chan) .. ":" .. tonumber(pitch)] = note_name
+        end
+      end
+    end
     for key, env in pairs(track.envelopes) do
       if not chunk:find(env.guid, 1, true) then track.envelopes[key] = nil end
     end
@@ -554,6 +564,18 @@ fake = {
       return true
     end
     f.named[key] = value
+    return true
+  end,
+  -- Track note names: an exact channel entry wins over the omni (-1) name of the same pitch.
+  GetTrackMIDINoteNameEx = function(_, track, pitch, chan)
+    local names = track and track.note_names or {}
+    local name = names[chan .. ":" .. pitch]
+    if name == nil and chan >= 0 then name = names["-1:" .. pitch] end
+    return name or ""
+  end,
+  SetTrackMIDINoteNameEx = function(_, track, pitch, chan, name)
+    if not track then return false end
+    track.note_names[chan .. ":" .. pitch] = name
     return true
   end,
   TrackFX_GetIOSize = function() return 2, 2, 2 end,

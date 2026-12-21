@@ -590,3 +590,111 @@ fn drum_pattern_rejects_invalid_grid_without_writing_to_the_fake_bridge() {
     assert!(drum_pattern(&reaper.client, &args).is_err());
     assert!(list_notes(&reaper).is_empty());
 }
+
+fn track_with_note_names(reaper: &FakeReaper, name: &str, lines: &str) {
+    let chunk = format!("<TRACK\n  NAME \"{name}\"\n  <MIDINOTENAMES\n{lines}\n  >\n>\n");
+    reaper.ok("set_track_state_chunk", json!({"track": 0, "chunk": chunk}));
+}
+
+#[test]
+fn discover_drum_map_reads_all_channel_and_channel_note_names() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+    track_with_note_names(
+        &reaper,
+        "Kit",
+        "    -1 36 \"Kick\" 0 36\n    -1 38 \"Snare\" 0 38\n    9 42 \"Closed Hat\" 0 42\n    9 38 \"Rim\" 0 38",
+    );
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(
+        map,
+        json!({
+            "track": 0,
+            "count": 4,
+            "notes": [
+                {"pitch": 36, "name": "Kick", "channel": -1},
+                {"pitch": 38, "name": "Snare", "channel": -1},
+                {"pitch": 38, "name": "Rim", "channel": 9},
+                {"pitch": 42, "name": "Closed Hat", "channel": 9}
+            ]
+        })
+    );
+}
+
+#[test]
+fn discover_drum_map_keeps_equal_names_on_different_channels() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+    track_with_note_names(
+        &reaper,
+        "Kit",
+        "    0 36 \"Kick\" 0 36\n    9 36 \"Kick\" 0 36\n    2 40 \"Tom\" 0 40\n    3 40 \"Tom\" 0 40",
+    );
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(
+        map,
+        json!({
+            "track": 0,
+            "count": 4,
+            "notes": [
+                {"pitch": 36, "name": "Kick", "channel": 0},
+                {"pitch": 36, "name": "Kick", "channel": 9},
+                {"pitch": 40, "name": "Tom", "channel": 2},
+                {"pitch": 40, "name": "Tom", "channel": 3}
+            ]
+        })
+    );
+}
+
+#[test]
+fn discover_drum_map_omits_a_channel_name_equal_to_the_all_channel_name() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+    track_with_note_names(
+        &reaper,
+        "Kit",
+        "    -1 36 \"Kick\" 0 36\n    9 36 \"Kick\" 0 36\n    5 36 \"Boom\" 0 36",
+    );
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(
+        map,
+        json!({
+            "track": 0,
+            "count": 2,
+            "notes": [
+                {"pitch": 36, "name": "Kick", "channel": -1},
+                {"pitch": 36, "name": "Boom", "channel": 5}
+            ]
+        })
+    );
+}
+
+#[test]
+fn discover_drum_map_returns_an_empty_map_when_no_plugin_exposes_names() {
+    let reaper = reaper!();
+    reaper.tracks(&["Audio"]);
+
+    let map = reaper.ok("discover_drum_map", json!({"track": 0}));
+
+    assert_eq!(map, json!({"track": 0, "count": 0, "notes": []}));
+    assert_eq!(
+        reaper.ok("discover_drum_map", json!({"track": -1})),
+        json!({"track": -1, "count": 0, "notes": []})
+    );
+}
+
+#[test]
+fn discover_drum_map_rejects_an_out_of_range_track() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kit"]);
+
+    let error = reaper.call_err("discover_drum_map", json!({"track": 1}));
+
+    assert!(error.contains("track index is out of range"), "{error}");
+}

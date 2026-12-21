@@ -306,3 +306,9 @@ pub(crate) struct EditMidiArgs {
     /// MIDI edit operation to apply.
     pub(crate) operation: MidiEditOperation,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct DiscoverDrumMapArgs {
+    /// Zero-based track index from `list_tracks`; -1 is the master track.
+    pub(crate) track: i32,
+}
