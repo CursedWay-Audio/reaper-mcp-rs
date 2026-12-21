@@ -1,6 +1,6 @@
 # Tool reference
 
-All 157 tools with their arguments, generated from the tool definitions. To change a
+All 158 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
