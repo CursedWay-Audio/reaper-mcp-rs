@@ -4,6 +4,7 @@
 mod common;
 
 use common::FakeReaper;
+use reaper_mcp_rs::{chords, reaper_chords};
 use serde_json::{json, Value};
 
 fn approx(value: &Value, expected: f64) {
@@ -485,4 +486,40 @@ fn snap_midi_to_scale_uses_nearest_pitch_and_lower_pitch_on_ties() {
         .map(|n| n["pitch"].clone())
         .collect();
     assert_eq!(pitches, [json!(60), json!(62), json!(65), json!(65)]);
+}
+
+fn progression(reaper: &FakeReaper, chords: &[&str]) -> anyhow::Result<Value> {
+    let chords: Vec<String> = chords.iter().map(ToString::to_string).collect();
+    // 120 BPM in 4/4: a chord lasts 2 s.
+    reaper_chords::chord_progression(&reaper.client, 0, &chords, &chords::Params::new(120.0))
+}
+
+#[test]
+fn chord_progression_creates_an_item_over_the_whole_span_and_adds_the_notes() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    let result = progression(&reaper, &["C", "Am7", "F/C"]).unwrap();
+    assert_eq!(result["item"], 0);
+    assert_eq!(result["notes"], 11);
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = items.as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    approx(&items[0]["position"], 0.0);
+    approx(&items[0]["length"], 6.0);
+    let notes = list_notes(&reaper);
+    assert_eq!(notes.len(), 11);
+    let first: Vec<_> = notes.iter().filter(|n| n["start_seconds"] == 0.0).collect();
+    assert_eq!(first.len(), 3);
+    let mut pitches = notes.iter().map(|n| n["pitch"].as_i64().unwrap());
+    assert_eq!(pitches.next_back(), Some(60));
+}
+
+#[test]
+fn chord_progression_with_a_bad_chord_creates_no_item() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    let error = progression(&reaper, &["C", "Hm7", "F"]).unwrap_err();
+    assert!(error.to_string().contains("Hm7"), "{error}");
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert_eq!(items.as_array().unwrap().len(), 0, "{items}");
 }

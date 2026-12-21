@@ -16,6 +16,7 @@ mod actions;
 mod analysis;
 mod automation;
 mod batch;
+mod chords;
 mod containers;
 mod diagnostics;
 mod groups;

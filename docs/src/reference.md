@@ -1,6 +1,6 @@
 # Tool reference
 
-All 152 tools with their arguments, generated from the tool definitions. To change a
+All 154 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -117,6 +117,24 @@ Run several tools in one call: calls is a list of {tool, args}. Stops at the fir
 | `calls` (required) | array |  |
 | `continue_on_error` | boolean | Keep going after a failed call (default false: stop at the first error). |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
+
+## `chord_progression`
+
+Write a chord progression as a new MIDI item on a track: chord names (root A-G with # or b; maj, m, 7, maj7, m7, dim, dim7, aug, sus2, sus4, 6, m6, 9, add9, 5; slash bass such as F/C) become root-position notes, one chord after another, each lasting beats_per_chord (default beats_per_bar, default 4). style is block (default), strum (strum_ms apart, default 25) or arpeggio (arpeggio_step_beats per note, default 0.5, cycling up through the chord). octave sets the root register (default 3, root C3 = 48) and velocity the loudness (default 90). The tempo is constant: times come from bpm, not from the project's tempo map. The item spans the whole progression from start_seconds (default 0). Every chord and parameter is checked before anything is written, so a bad chord is rejected and no item is created. Returns the new item index, so list_midi_notes can read it back.
+
+| Argument | Type | Description |
+|---|---|---|
+| `arpeggio_step_beats` | number | arpeggio: length of each note in beats (default 0.5). |
+| `beats_per_bar` | integer | Beats in a bar (default 4). |
+| `beats_per_chord` | number | Beats each chord lasts (default: beats_per_bar). |
+| `bpm` (required) | number | Tempo in beats per minute, greater than 0. Constant: the project's tempo map is not read. |
+| `chords` (required) | array | Chord names in order, for example ["C", "Am7", "F/C", "G7"]. Root A-G with # or b; qualities maj, m (min, -), 7, maj7 (M7), m7, dim, dim7, aug (+), sus2, sus4, 6, m6, 9, add9, 5; an optional slash bass such as F/C. |
+| `octave` | integer | Octave of the chord roots, -1 to 9; 4 puts C at middle C, 60 (default 3). |
+| `start_seconds` | number | Project time in seconds where the item starts (default 0). |
+| `strum_ms` | number | strum: delay between successive notes in milliseconds (default 25). |
+| `style` | ChordStyle | How a chord is played (default block). |
+| `track` (required) | integer | Zero-based track index. |
+| `velocity` | integer | Velocity 1-127 (default 90). |
 
 ## `close_project_tab`
 

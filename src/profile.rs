@@ -91,6 +91,7 @@ const MIDI_TOOLS: &[&str] = &[
     "add_markers",
     "add_midi_events",
     "add_midi_notes",
+    "chord_progression",
     "copy_items",
     "create_midi_item",
     "create_track",

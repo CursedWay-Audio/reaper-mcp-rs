@@ -244,6 +244,53 @@ pub(crate) struct SnapMidiToScaleArgs {
     pub(crate) scale: MidiScale,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ChordStyle {
+    /// All notes of a chord start together.
+    Block,
+    /// The notes start one after another, `strum_ms` apart.
+    Strum,
+    /// The notes play one at a time, cycling up through the chord.
+    Arpeggio,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ChordProgressionArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Chord names in order, for example ["C", "Am7", "F/C", "G7"]. Root A-G with # or b; qualities
+    /// maj, m (min, -), 7, maj7 (M7), m7, dim, dim7, aug (+), sus2, sus4, 6, m6, 9, add9, 5; an
+    /// optional slash bass such as F/C.
+    pub(crate) chords: Vec<String>,
+    /// Tempo in beats per minute, greater than 0. Constant: the project's tempo map is not read.
+    pub(crate) bpm: f64,
+    /// Beats in a bar (default 4).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) beats_per_bar: Option<u32>,
+    /// Beats each chord lasts (default: beats_per_bar).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) beats_per_chord: Option<f64>,
+    /// Project time in seconds where the item starts (default 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    /// How a chord is played (default block).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) style: Option<ChordStyle>,
+    /// Octave of the chord roots, -1 to 9; 4 puts C at middle C, 60 (default 3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) octave: Option<i32>,
+    /// Velocity 1-127 (default 90).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) velocity: Option<i32>,
+    /// strum: delay between successive notes in milliseconds (default 25).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) strum_ms: Option<f64>,
+    /// arpeggio: length of each note in beats (default 0.5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) arpeggio_step_beats: Option<f64>,
+}
+
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum MidiEditOperation {
