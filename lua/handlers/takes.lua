@@ -147,12 +147,12 @@ end
 local function reverse_items_action()
   local index = 0
   while true do
-    local command, name = reaper.kbd_enumerateActions(0, index)
+    local command = reaper.kbd_enumerateActions(0, index)
     if command == 0 then break end
-    if name == "Item: Reverse items to new take" then return command end
+    if command == 40270 then return command end
     index = index + 1
   end
-  error("REAPER action 'Item: Reverse items to new take' is unavailable", 0)
+  error("REAPER action 40270 (Reverse items to new take) is unavailable", 0)
 end
 
 -- Reverse only the requested item, while restoring the project's existing item selection.

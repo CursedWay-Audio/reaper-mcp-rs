@@ -137,7 +137,7 @@ local fake_actions = {
   { id = 1007, name = "Transport: Play" },
   { id = 1016, name = "Transport: Stop" },
   { id = 40001, name = "Track: Insert new track" },
-  { id = 90001, name = "Item: Reverse items to new take" },
+  { id = 40270, name = "Élément : Inverser les éléments en nouvelle prise" },
   { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
   { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
 }
@@ -326,7 +326,7 @@ fake = {
   Main_OnCommand = function(command)
     local action = fake_action(command)
     if action and action.toggle then action.toggle = 1 - action.toggle end
-    if command == 90001 then
+    if command == 40270 then
       for _, track in ipairs(project.tracks) do
         for _, item in ipairs(track.items) do
           if item.selected then
