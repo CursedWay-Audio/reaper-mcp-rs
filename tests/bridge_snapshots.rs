@@ -177,6 +177,34 @@ fn a_snapshot_is_saved_in_the_project_and_overwritten_by_name() {
 }
 
 #[test]
+fn snapshots_are_listed_by_name_and_can_be_deleted() {
+    let reaper = reaper!();
+    reaper.tracks(&["Kick"]);
+    reaper.ok("save_mixer_snapshot", json!({"name": "Zebra"}));
+    reaper.ok("save_mixer_snapshot", json!({"name": "Alpha"}));
+    let listed = reaper.ok("list_mixer_snapshots", json!({}));
+    assert_eq!(listed["snapshots"], json!(["ALPHA", "ZEBRA"]));
+
+    reaper.ok("save_project", json!({}));
+    let deleted = reaper.ok("delete_mixer_snapshot", json!({"name": "Alpha"}));
+    assert_eq!(deleted["name"], "Alpha");
+    assert_eq!(reaper.ok("get_project_info", json!({}))["dirty"], true);
+    assert_eq!(
+        reaper.ok("list_mixer_snapshots", json!({}))["snapshots"],
+        json!(["ZEBRA"])
+    );
+}
+
+#[test]
+fn deleting_an_unknown_or_invalid_snapshot_is_refused() {
+    let reaper = reaper!();
+    let error = reaper.call_err("delete_mixer_snapshot", json!({"name": "nope"}));
+    assert!(error.contains("no mixer snapshot named nope"), "{error}");
+    let error = reaper.call_err("delete_mixer_snapshot", json!({"name": " "}));
+    assert!(error.contains("name must be"), "{error}");
+}
+
+#[test]
 fn an_unknown_or_empty_name_is_refused() {
     let reaper = reaper!();
     reaper.tracks(&["Kick"]);

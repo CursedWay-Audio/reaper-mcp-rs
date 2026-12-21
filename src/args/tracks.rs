@@ -327,6 +327,9 @@ pub(crate) struct MixerSnapshotNameArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ListMixerSnapshotsArgs {}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct DiffMixerSnapshotsArgs {
     /// The snapshot to compare from.
     pub(crate) a: String,

@@ -55,6 +55,27 @@ local function load_snapshot(name, field)
   return json.decode(text)
 end
 
+handlers.list_mixer_snapshots = function()
+  local names, index = {}, 0
+  while true do
+    local found, name = reaper.EnumProjExtState(0, SECTION, index)
+    if not found then break end
+    names[#names + 1] = name
+    index = index + 1
+  end
+  table.sort(names)
+  return { snapshots = names }
+end
+
+handlers.delete_mixer_snapshot = function(args)
+  check_name(args.name, "name")
+  local length = reaper.GetProjExtState(0, SECTION, args.name)
+  if length == 0 then error("no mixer snapshot named " .. args.name, 0) end
+  reaper.SetProjExtState(0, SECTION, args.name, "")
+  reaper.MarkProjectDirty(0)
+  return { name = args.name }
+end
+
 local function by_guid(tracks)
   local map = {}
   for _, track in ipairs(tracks) do map[track.guid] = track end
