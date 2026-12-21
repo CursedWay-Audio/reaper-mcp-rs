@@ -436,15 +436,14 @@ local function legato_end(start_ppq, end_ppq, next_start_ppq)
   return end_ppq
 end
 
-handlers.edit_midi = function(args)
-  local take = midi_take(args)
-  if args.operation ~= "legato" then error("operation must be legato", 0) end
-  local count, notes = note_count(take), {}
-  for i = 0, count - 1 do
-    local _, _, _, start_ppq, end_ppq = reaper.MIDI_GetNote(take, i)
-    notes[i] = { start_ppq = start_ppq, end_ppq = end_ppq }
-  end
-  local ends, changed = {}, 0
+local function clamp_velocity(value)
+  return math.max(1, math.min(127, math.floor(value + 0.5)))
+end
+
+-- Planners are pure: they take notes (0-based, start_ppq/end_ppq/pitch/vel) and return a table of
+-- new { end_ppq, vel } by index, holding only the fields that change.
+local function plan_legato(notes, count)
+  local plan = {}
   for i = 0, count - 1 do
     local next_start_ppq
     for j = i + 1, count - 1 do
@@ -453,16 +452,97 @@ handlers.edit_midi = function(args)
         break
       end
     end
-    ends[i] = legato_end(notes[i].start_ppq, notes[i].end_ppq, next_start_ppq)
-    if ends[i] ~= notes[i].end_ppq then changed = changed + 1 end
+    local end_ppq = legato_end(notes[i].start_ppq, notes[i].end_ppq, next_start_ppq)
+    if end_ppq ~= notes[i].end_ppq then plan[i] = { end_ppq = end_ppq } end
   end
-  return undo("legato MIDI", function()
+  return plan
+end
+
+local function plan_scale_velocity(notes, count, percent)
+  local plan = {}
+  for i = 0, count - 1 do
+    local vel = clamp_velocity(notes[i].vel * percent / 100)
+    if vel ~= notes[i].vel then plan[i] = { vel = vel } end
+  end
+  return plan
+end
+
+-- Velocity follows the note start linearly from the first onset (from_velocity) to the last one
+-- (to_velocity); when every note starts together they all get from_velocity.
+local function plan_ramp_velocity(notes, count, from_velocity, to_velocity)
+  local first, last
+  for i = 0, count - 1 do
+    first = math.min(first or notes[i].start_ppq, notes[i].start_ppq)
+    last = math.max(last or notes[i].start_ppq, notes[i].start_ppq)
+  end
+  local plan = {}
+  for i = 0, count - 1 do
+    local at = last > first and (notes[i].start_ppq - first) / (last - first) or 0
+    local vel = clamp_velocity(from_velocity + (to_velocity - from_velocity) * at)
+    if vel ~= notes[i].vel then plan[i] = { vel = vel } end
+  end
+  return plan
+end
+
+-- A note that is still sounding when the next note of the same pitch starts ends at that onset.
+local function plan_remove_overlaps(notes, count)
+  local plan = {}
+  for i = 0, count - 1 do
+    local next_start_ppq
+    for j = 0, count - 1 do
+      local later = notes[j].start_ppq
+      if notes[j].pitch == notes[i].pitch and later > notes[i].start_ppq
+        and (next_start_ppq == nil or later < next_start_ppq) then
+        next_start_ppq = later
+      end
+    end
+    if next_start_ppq and next_start_ppq < notes[i].end_ppq then plan[i] = { end_ppq = next_start_ppq } end
+  end
+  return plan
+end
+
+local function velocity_arg(value, field)
+  if type(value) ~= "number" or value % 1 ~= 0 or value < 1 or value > 127 then
+    error(field .. " must be a velocity from 1 to 127", 0)
+  end
+  return value
+end
+
+handlers.edit_midi = function(args)
+  local take = midi_take(args)
+  local operation = args.operation
+  local plan_for
+  if operation == "legato" then
+    plan_for = plan_legato
+  elseif operation == "scale_velocity" then
+    local percent = args.percent
+    if type(percent) ~= "number" or percent <= 0 or percent > 1000 then
+      error("percent must be greater than 0 and at most 1000", 0)
+    end
+    plan_for = function(notes, count) return plan_scale_velocity(notes, count, percent) end
+  elseif operation == "ramp_velocity" then
+    local from_velocity = velocity_arg(args.from_velocity, "from_velocity")
+    local to_velocity = velocity_arg(args.to_velocity, "to_velocity")
+    plan_for = function(notes, count) return plan_ramp_velocity(notes, count, from_velocity, to_velocity) end
+  elseif operation == "remove_overlaps" then
+    plan_for = plan_remove_overlaps
+  else
+    error("operation must be legato, scale_velocity, ramp_velocity or remove_overlaps", 0)
+  end
+  local count, notes = note_count(take), {}
+  for i = 0, count - 1 do
+    local _, _, _, start_ppq, end_ppq, _, pitch, vel = reaper.MIDI_GetNote(take, i)
+    notes[i] = { start_ppq = start_ppq, end_ppq = end_ppq, pitch = pitch, vel = vel }
+  end
+  local plan, changed = plan_for(notes, count), 0
+  for _ in pairs(plan) do changed = changed + 1 end
+  return undo(operation .. " MIDI", function()
     for i = 0, count - 1 do
-      if ends[i] ~= notes[i].end_ppq then
-        reaper.MIDI_SetNote(take, i, nil, nil, nil, ends[i], nil, nil, nil, true)
+      if plan[i] then
+        reaper.MIDI_SetNote(take, i, nil, nil, nil, plan[i].end_ppq, nil, nil, plan[i].vel, true)
       end
     end
     reaper.MIDI_Sort(take)
-    return { edited = changed, operation = "legato" }
+    return { edited = changed, operation = operation }
   end)
 end

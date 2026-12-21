@@ -418,12 +418,15 @@ Repeat items of one track after themselves: count copies of the block, each shif
 
 ## `edit_midi`
 
-Edit MIDI notes. operation=legato sets each note end to the next later note start; notes at the same start share that next onset, and the final onset keeps its existing lengths.
+Edit all notes of a MIDI item. operation=legato sets each note end to the next later note start (notes at the same start share that onset; the final onset keeps its lengths). scale_velocity multiplies velocities by percent (kept within 1-127). ramp_velocity sets velocity linearly by note start from from_velocity (first onset) to to_velocity (last onset). remove_overlaps ends a note at the next onset of the same pitch when it would still sound. Returns the number of notes changed.
 
 | Argument | Type | Description |
 |---|---|---|
+| `from_velocity` | integer | ramp_velocity: velocity 1-127 of the first onset. |
 | `item` (required) | integer | Zero-based index of the MIDI item on the track. |
 | `operation` (required) | MidiEditOperation | MIDI edit operation to apply. |
+| `percent` | number | scale_velocity: percent of the current velocity, above 0 up to 1000 (80 softens, 120 pushes); results are kept within 1-127. |
+| `to_velocity` | integer | ramp_velocity: velocity 1-127 of the last onset. |
 | `track` (required) | integer | Zero-based track index. |
 
 ## `explode_takes`

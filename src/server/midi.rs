@@ -123,7 +123,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Edit MIDI notes. operation=legato sets each note end to the next later note start; notes at the same start share that next onset, and the final onset keeps its existing lengths."
+        description = "Edit all notes of a MIDI item. operation=legato sets each note end to the next later note start (notes at the same start share that onset; the final onset keeps its lengths). scale_velocity multiplies velocities by percent (kept within 1-127). ramp_velocity sets velocity linearly by note start from from_velocity (first onset) to to_velocity (last onset). remove_overlaps ends a note at the next onset of the same pitch when it would still sound. Returns the number of notes changed."
     )]
     async fn edit_midi(&self, Parameters(args): Parameters<EditMidiArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "edit_midi", to_args(&args)).await

@@ -310,6 +310,9 @@ pub(crate) struct ChordProgressionArgs {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum MidiEditOperation {
     Legato,
+    ScaleVelocity,
+    RampVelocity,
+    RemoveOverlaps,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
@@ -320,6 +323,16 @@ pub(crate) struct EditMidiArgs {
     pub(crate) item: i32,
     /// MIDI edit operation to apply.
     pub(crate) operation: MidiEditOperation,
+    /// scale_velocity: percent of the current velocity, above 0 up to 1000 (80 softens, 120 pushes);
+    /// results are kept within 1-127.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) percent: Option<f64>,
+    /// ramp_velocity: velocity 1-127 of the first onset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) from_velocity: Option<i32>,
+    /// ramp_velocity: velocity 1-127 of the last onset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) to_velocity: Option<i32>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

@@ -124,6 +124,21 @@ check("edit_midi legato extends seven notes to the next onset",
 ok("set_midi_notes", {"track": 0, "item": 0, "notes": [{"index": 0, "velocity": 127}]})
 first = ((ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes") or [{}])[0]
 check("note velocity changed", first.get("velocity") == 127, first)
+scaled = ok("edit_midi", {"track": 0, "item": 0, "operation": "scale_velocity", "percent": 50}) or {}
+vel = [n.get("velocity") for n in (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])]
+check("edit_midi scale_velocity halves velocities", scaled.get("edited") == 8 and vel[0] == 64 and vel[1] == 50, vel)
+ramped = ok("edit_midi", {"track": 0, "item": 0, "operation": "ramp_velocity",
+                          "from_velocity": 20, "to_velocity": 100}) or {}
+vel = [n.get("velocity") for n in (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])]
+check("edit_midi ramp_velocity runs from first to last onset", vel[0] == 20 and vel[-1] == 100 and vel == sorted(vel), vel)
+ok("create_midi_item", {"track": 0, "start_seconds": 40, "end_seconds": 44})
+last = len(ok("list_items", {"track": 0}) or []) - 1
+ok("add_midi_notes", {"track": 0, "item": last, "notes": [
+    {"start_seconds": 40, "end_seconds": 42, "pitch": 48}, {"start_seconds": 41, "end_seconds": 43, "pitch": 48}]})
+trimmed = ok("edit_midi", {"track": 0, "item": last, "operation": "remove_overlaps"}) or {}
+over = (ok("list_midi_notes", {"track": 0, "item": last}) or {}).get("notes", [])
+check("edit_midi remove_overlaps ends the first note at the next same-pitch onset",
+      trimmed.get("edited") == 1 and len(over) == 2 and abs(over[0].get("end_seconds", 0) - 41) < 1e-6, over)
 ok("add_midi_events", {"track": 0, "item": 0, "events": [
     {"kind": "cc", "time_seconds": 0, "controller": 1, "value": 100, "shape": "linear"},
     {"kind": "pitch_bend", "time_seconds": 1, "value": 4096},
