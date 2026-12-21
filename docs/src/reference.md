@@ -1,6 +1,6 @@
 # Tool reference
 
-All 158 tools with their arguments, generated from the tool definitions. To change a
+All 159 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -1084,6 +1084,15 @@ Render the same tracks as stems several times with different tracks muted or unm
 Run the bridge script again in the REAPER behind this server's IPC directory (the process the heartbeat names, by posting the bridge's own action to its main window; another REAPER is left alone), then wait up to 60 s for the heartbeat: connected says whether it came. When that REAPER is not running it is started from the path in REAPER_MCP_REAPER_EXE (with the same resource directory); without the variable the call fails. With several REAPERs and a heartbeat that names none (an older bridge) nothing is touched. Never closes or kills a process. Windows only.
 
 No arguments.
+
+## `reverse_items`
+
+Add a take with the active take's content reversed, keeping the original as another take. The reversed take becomes active.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
 
 ## `run_action`
 
