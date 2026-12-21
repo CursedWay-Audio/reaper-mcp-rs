@@ -179,6 +179,9 @@ pub(crate) struct AnalyzeItemArgs {
     pub(crate) track: i32,
     /// Item index on the track; its active take is read, with take FX, volume and pitch.
     pub(crate) item: i32,
+    /// Analyse the item once per song section (`regions` or `markers`), cut to the item.
+    #[serde(skip_serializing)]
+    pub(crate) by: Option<crate::sections::SectionBy>,
     /// Start in seconds from the item start; default: the item start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) start_seconds: Option<f64>,
@@ -253,8 +256,12 @@ pub(crate) struct SplitAtTransientsArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct AnalyzeTrackArgs {
     pub(crate) track: i32,
-    /// Analyse each named project region separately instead of the full track (default false).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Analyse each section separately: `regions` (every named region) or `markers` (every marker
+    /// starts a section that ends at the next one). Default: the whole range.
+    #[serde(skip_serializing)]
+    pub(crate) by: Option<crate::sections::SectionBy>,
+    /// Older form of `by: "regions"`.
+    #[serde(skip_serializing)]
     pub(crate) by_regions: Option<bool>,
     /// Start in project seconds; default: the project start.
     #[serde(skip_serializing_if = "Option::is_none")]

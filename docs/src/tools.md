@@ -321,7 +321,14 @@ item is read from its active take, with take FX, take volume and pitch, in secon
 start; a track is read in project time as its items play, before track FX, sends and the fader
 (render to hear those). Both add `peaks`, an overview of `peak_windows` (default 20) stretches in
 project time with the peak of each and `silent` below -60 dBFS, to find where something is loud or
-quiet. One call reads at most 30 minutes.
+quiet. One call reads at most 30 minutes. The numbers include the maximum short-term (3 s)
+loudness and the true peak between the samples (4x oversampling).
+
+Mixing decisions are often per section. `by: "regions"` measures every named region and `by:
+"markers"` lets each marker start a section that ends at the next one (the last runs to the end of
+the audio). There is one row per section, in project time (`analyze_item` cuts the sections to the
+item), and every row after the first has `delta_previous`: its numbers, bands included, minus those
+of the section before.
 
 `measure_change` closes the loop on an edit: it analyses a track (or one item, with `item`), runs
 `calls` as `batch` does, analyses again and returns `before`, `after` and their `delta`. With

@@ -155,8 +155,9 @@ fn k_weighting(rate: f64) -> [Biquad; 2] {
     [shelf, high_pass]
 }
 
-/// Integrated loudness in LUFS and the loudness range in LU.
-fn loudness(audio: &Audio) -> (f64, f64) {
+/// Integrated loudness in LUFS, the loudness range in LU and the loudest 3 s in LUFS (NaN when
+/// the audio is shorter).
+fn loudness(audio: &Audio) -> (f64, f64, f64) {
     let rate = f64::from(audio.rate);
     let [shelf, high_pass] = k_weighting(rate);
     let weighted: Vec<Vec<f64>> = audio
@@ -171,7 +172,7 @@ fn loudness(audio: &Audio) -> (f64, f64) {
     let block = (0.4 * rate) as usize;
     let step = (0.1 * rate) as usize;
     if frames < block {
-        return (f64::NAN, 0.0);
+        return (f64::NAN, 0.0, f64::NAN);
     }
     let mut cumulative = vec![0.0f64; frames + 1];
     for i in 0..frames {
@@ -182,13 +183,19 @@ fn loudness(audio: &Audio) -> (f64, f64) {
         .map(|s| (cumulative[s + block] - cumulative[s]) / block as f64)
         .collect();
     let lufs = |power: f64| -0.691 + db(power);
+    let window = (3.0 * rate) as usize;
+    let short_max = (0..)
+        .map(|n| n * step)
+        .take_while(|s| s + window <= frames)
+        .map(|s| lufs((cumulative[s + window] - cumulative[s]) / window as f64))
+        .fold(f64::NAN, f64::max);
     let absolute: Vec<f64> = blocks
         .iter()
         .copied()
         .filter(|&p| lufs(p) > -70.0)
         .collect();
     if absolute.is_empty() {
-        return (f64::NAN, 0.0);
+        return (f64::NAN, 0.0, f64::NAN);
     }
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
     let relative_gate = lufs(mean(&absolute)) - 10.0;
@@ -199,7 +206,6 @@ fn loudness(audio: &Audio) -> (f64, f64) {
         .collect();
     let integrated = lufs(mean(&gated));
     // Loudness range from 3 s windows, one per second, above the relative gate.
-    let window = (3.0 * rate) as usize;
     let mut shorts: Vec<f64> = Vec::new();
     let mut s = 0usize;
     while s + window <= frames {
@@ -217,7 +223,40 @@ fn loudness(audio: &Audio) -> (f64, f64) {
     } else {
         0.0
     };
-    (integrated, range)
+    (integrated, range, short_max)
+}
+
+/// Taps on each side of an interpolated point.
+const HALF_TAPS: isize = 8;
+
+/// The highest level of the signal between and on the samples (ITU-R BS.1770: 4x oversampling),
+/// as linear amplitude. A Hann-windowed sinc gives the three points between two samples.
+fn true_peak(audio: &Audio, sample_peak: f64) -> f64 {
+    let phases: Vec<Vec<f32>> = (1..4)
+        .map(|phase| {
+            (1 - HALF_TAPS..=HALF_TAPS)
+                .map(|k| {
+                    let x = std::f64::consts::PI * (k as f64 - f64::from(phase) / 4.0);
+                    let window = 0.5 + 0.5 * (x / HALF_TAPS as f64).cos();
+                    (x.sin() / x * window) as f32
+                })
+                .collect()
+        })
+        .collect();
+    let mut peak = sample_peak as f32;
+    for channel in &audio.channels {
+        for i in 0..channel.len() as isize {
+            for taps in &phases {
+                let value: f32 = taps
+                    .iter()
+                    .zip(i + 1 - HALF_TAPS..)
+                    .filter_map(|(tap, n)| Some(tap * channel.get(usize::try_from(n).ok()?)?))
+                    .sum();
+                peak = peak.max(value.abs());
+            }
+        }
+    }
+    f64::from(peak)
 }
 
 /// Long-term power spectrum (Welch, Hann, 50 % overlap) of the channel average. Returns the power
@@ -278,7 +317,11 @@ pub struct Analysis {
     pub channels: usize,
     pub integrated_lufs: f64,
     pub loudness_range_lu: f64,
+    /// The loudest 3 s window (EBU short-term); null when the audio is shorter.
+    pub short_term_max_lufs: f64,
     pub peak_dbfs: f64,
+    /// The peak between the samples (4x oversampling).
+    pub true_peak_dbtp: f64,
     pub rms_dbfs: f64,
     pub crest_db: f64,
     /// Samples above full scale (float files) or at full scale (integer files, already cut off).
@@ -316,7 +359,7 @@ pub fn analyze(audio: &Audio) -> Analysis {
     } else {
         f64::NEG_INFINITY
     };
-    let (lufs, lra) = loudness(audio);
+    let (lufs, lra, short_term) = loudness(audio);
     let (power, bin_hz) = spectrum(audio);
     let bands = MIX_BANDS
         .iter()
@@ -363,7 +406,9 @@ pub fn analyze(audio: &Audio) -> Analysis {
         channels: audio.channels.len(),
         integrated_lufs: lufs,
         loudness_range_lu: lra,
+        short_term_max_lufs: short_term,
         peak_dbfs: peak_db,
+        true_peak_dbtp: 20.0 * true_peak(audio, peak).max(1e-12).log10(),
         rms_dbfs: 20.0 * rms.max(1e-12).log10(),
         crest_db: peak_db - 20.0 * rms.max(1e-12).log10(),
         overloaded_samples: over,

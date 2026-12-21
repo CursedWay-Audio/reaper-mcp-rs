@@ -77,6 +77,18 @@ check("analyze_track by_regions returns named regions with absolute bounds and m
       and regions[0].get("start_seconds") == 0 and regions[0].get("end_seconds") == 2
       and regions[1].get("name") == "Tail" and regions[1].get("start_seconds") == 2
       and regions[1].get("end_seconds") == 8 and "integrated_lufs" in regions[1], regions)
+ok("add_markers", {"markers": [
+    {"name": "Intro", "position_seconds": 0},
+    {"name": "Sing", "position_seconds": 6},
+]})
+rows = (ok("analyze_track", {"track": VERB, "by": "markers"}) or {}).get("sections", [])
+check("analyze_track by markers gives sections with true peak and the delta to the previous one",
+      [r.get("name") for r in rows] == ["Intro", "Sing"] and rows[0].get("end_seconds") == 6
+      and "true_peak_dbtp" in rows[1] and "delta_previous" in rows[1]
+      and rows[1]["true_peak_dbtp"] >= rows[1]["peak_dbfs"] - 0.01, rows)
+rows = (ok("analyze_item", {"track": VERB, "item": 0, "by": "markers"}) or {}).get("sections", [])
+check("analyze_item by markers cuts the sections to the item",
+      len(rows) == 2 and rows[0].get("start_seconds") == 2 and rows[1].get("start_seconds") == 6, rows)
 # The vocal sings 4 s into its file, so the item has a silent lead-in the tool reports.
 silence = ok("find_silence", {"track": VERB, "item": 0, "min_seconds": 1}) or {}
 spans = silence.get("spans", [])

@@ -117,3 +117,55 @@ fn stereo_width_shows_in_side_to_mid() {
     let a = audio::analyze(&audio::read(&wide.0, None, None).unwrap());
     assert!(a.side_to_mid_db > 60.0);
 }
+
+fn tone(rate: u32, seconds: f64, hz: f64, phase: f64) -> reaper_mcp_rs::audio::Audio {
+    let samples = (0..(f64::from(rate) * seconds) as usize)
+        .map(|i| (std::f64::consts::TAU * hz * i as f64 / f64::from(rate) + phase).sin() as f32)
+        .collect::<Vec<_>>();
+    reaper_mcp_rs::audio::Audio {
+        rate,
+        channels: vec![samples],
+        integer: false,
+    }
+}
+
+#[test]
+fn true_peak_finds_the_peak_between_the_samples() {
+    // A quarter of the sample rate at 45 degrees: every sample is 3 dB below the sine's peak.
+    let audio = tone(48_000, 1.0, 12_000.0, std::f64::consts::FRAC_PI_4);
+    let analysis = reaper_mcp_rs::audio::analyze(&audio);
+    assert!(
+        (analysis.peak_dbfs + 3.01).abs() < 0.01,
+        "{}",
+        analysis.peak_dbfs
+    );
+    assert!(
+        analysis.true_peak_dbtp.abs() < 0.2,
+        "{}",
+        analysis.true_peak_dbtp
+    );
+}
+
+#[test]
+fn short_term_max_is_the_loudest_three_seconds() {
+    let mut audio = tone(48_000, 10.0, 1000.0, 0.0);
+    for (i, sample) in audio.channels[0].iter_mut().enumerate() {
+        if i >= 4 * 48_000 {
+            *sample *= 0.1;
+        }
+    }
+    let loud = reaper_mcp_rs::audio::analyze(&tone(48_000, 3.0, 1000.0, 0.0));
+    let analysis = reaper_mcp_rs::audio::analyze(&audio);
+    assert!(
+        (analysis.short_term_max_lufs - loud.integrated_lufs).abs() < 0.2,
+        "{} {}",
+        analysis.short_term_max_lufs,
+        loud.integrated_lufs
+    );
+}
+
+#[test]
+fn short_term_loudness_needs_three_seconds() {
+    let analysis = reaper_mcp_rs::audio::analyze(&tone(48_000, 1.0, 1000.0, 0.0));
+    assert!(analysis.short_term_max_lufs.is_nan());
+}

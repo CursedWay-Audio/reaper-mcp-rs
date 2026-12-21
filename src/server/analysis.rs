@@ -3,7 +3,7 @@
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
 use super::{run_blocking, ReaperMcp};
-use crate::{args::*, measure_change, reaper_audio};
+use crate::{args::*, measure_change, reaper_audio, sections::SectionBy};
 
 const PEAK_WINDOWS: usize = 20;
 const DEFAULT_THRESHOLD_DBFS: f64 = -50.0;
@@ -15,16 +15,20 @@ const DEFAULT_MIN_GAP_SECONDS: f64 = 0.05;
 #[tool_router(router = analysis_router, vis = "pub(crate)")]
 impl ReaperMcp {
     #[tool(
-        description = "Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, not track FX): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start."
+        description = "Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included)."
     )]
     async fn analyze_item(&self, Parameters(args): Parameters<AnalyzeItemArgs>) -> CallToolResult {
         let bridge = self.bridge.clone();
         let windows = args.peak_windows.unwrap_or(PEAK_WINDOWS);
-        run_blocking(move || reaper_audio::analyze(&bridge, to_args(&args), windows)).await
+        run_blocking(move || match args.by {
+            Some(by) => reaper_audio::analyze_item_sections(&bridge, to_args(&args), windows, by),
+            None => reaper_audio::analyze(&bridge, to_args(&args), windows),
+        })
+        .await
     }
 
     #[tool(
-        description = "Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by_regions true to return the same analysis for each named project region with absolute bounds; a region that cannot be read carries an error instead of its metrics."
+        description = "Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by to regions (every named region) or markers (every marker starts a section ending at the next) to get one row per song section with absolute bounds and delta_previous (its numbers minus those of the section before, bands included); the rows are in regions or sections. A section that cannot be read carries an error instead of its metrics."
     )]
     async fn analyze_track(
         &self,
@@ -32,11 +36,11 @@ impl ReaperMcp {
     ) -> CallToolResult {
         let bridge = self.bridge.clone();
         let windows = args.peak_windows.unwrap_or(PEAK_WINDOWS);
-        let by_regions = args.by_regions.unwrap_or(false);
-        run_blocking(move || {
-            reaper_audio::analyze_track(&bridge, to_args(&args), windows, by_regions)
-        })
-        .await
+        let by = args
+            .by
+            .or_else(|| (args.by_regions == Some(true)).then_some(SectionBy::Regions));
+        run_blocking(move || reaper_audio::analyze_track(&bridge, to_args(&args), windows, by))
+            .await
     }
 
     #[tool(

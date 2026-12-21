@@ -4,7 +4,7 @@
 mod common;
 
 use common::FakeReaper;
-use reaper_mcp_rs::reaper_audio;
+use reaper_mcp_rs::{reaper_audio, sections::SectionBy};
 use serde_json::{json, Value};
 
 /// The fake's accessors play a 1 kHz sine at half scale wherever a track has an audio item.
@@ -149,7 +149,13 @@ fn analyze_track_by_regions_returns_named_region_bounds_and_metrics() {
         ]}),
     );
 
-    let result = reaper_audio::analyze_track(&reaper.client, json!({"track": 0}), 4, true).unwrap();
+    let result = reaper_audio::analyze_track(
+        &reaper.client,
+        json!({"track": 0}),
+        4,
+        Some(SectionBy::Regions),
+    )
+    .unwrap();
     let regions = result["regions"].as_array().unwrap();
     assert_eq!(regions.len(), 2, "{result}");
     assert_eq!(regions[0]["name"], "Opening");
@@ -175,7 +181,13 @@ fn analyze_track_by_regions_keeps_other_regions_when_one_cannot_be_read() {
         ]}),
     );
 
-    let result = reaper_audio::analyze_track(&reaper.client, json!({"track": 0}), 4, true).unwrap();
+    let result = reaper_audio::analyze_track(
+        &reaper.client,
+        json!({"track": 0}),
+        4,
+        Some(SectionBy::Regions),
+    )
+    .unwrap();
     let regions = result["regions"].as_array().unwrap();
     assert_eq!(regions.len(), 3, "{result}");
     assert_eq!(regions[0]["name"], "Huge");
@@ -187,6 +199,72 @@ fn analyze_track_by_regions_keeps_other_regions_when_one_cannot_be_read() {
     assert_eq!(regions[2]["name"], "Past");
     assert!(regions[2].get("error").is_none(), "{result}");
     assert_eq!(regions[2]["peaks"][0]["silent"], true);
+}
+
+#[test]
+fn analyze_track_by_markers_measures_each_section_and_the_delta_to_the_previous_one() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    reaper.ok(
+        "add_markers",
+        json!({"markers": [
+            {"name": "Intro", "position_seconds": 0.0},
+            {"name": "Verse", "position_seconds": 1.0},
+            {"name": "End", "position_seconds": 2.0}
+        ]}),
+    );
+
+    let result = reaper_audio::analyze_track(
+        &reaper.client,
+        json!({"track": 0}),
+        4,
+        Some(SectionBy::Markers),
+    )
+    .unwrap();
+    let rows = result["sections"].as_array().unwrap();
+    assert_eq!(rows.len(), 3, "{result}");
+    assert_eq!(rows[1]["name"], "Verse");
+    assert_eq!(rows[1]["start_seconds"], 1.0);
+    assert_eq!(rows[1]["end_seconds"], 2.0);
+    // The last section runs to the end of the track's audio.
+    assert_eq!(rows[2]["end_seconds"], 3.5);
+    assert!(
+        rows[2]["delta_previous"]["peak_dbfs"]
+            .as_f64()
+            .unwrap()
+            .abs()
+            < 0.2,
+        "{result}"
+    );
+}
+
+#[test]
+fn analyze_item_by_markers_cuts_the_sections_to_the_item() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    reaper.ok(
+        "add_markers",
+        json!({"markers": [
+            {"name": "Intro", "position_seconds": 0.0},
+            {"name": "Verse", "position_seconds": 2.0},
+            {"name": "After", "position_seconds": 9.0}
+        ]}),
+    );
+
+    let result = reaper_audio::analyze_item_sections(
+        &reaper.client,
+        json!({"track": 0, "item": 0}),
+        4,
+        SectionBy::Markers,
+    )
+    .unwrap();
+    let rows = result["sections"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "{result}");
+    assert_eq!(rows[0]["start_seconds"], 1.0);
+    assert_eq!(rows[0]["end_seconds"], 2.0);
+    assert_eq!(rows[1]["name"], "Verse");
+    assert_eq!(rows[1]["end_seconds"], 3.5);
+    assert!(rows[1]["integrated_lufs"].is_number(), "{result}");
 }
 
 #[test]

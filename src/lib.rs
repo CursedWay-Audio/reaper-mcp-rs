@@ -14,6 +14,7 @@ pub mod reaper_chords;
 mod reaper_host;
 pub mod render_check;
 pub mod rpp;
+pub mod sections;
 pub mod self_test;
 pub mod server;
 pub mod silence;

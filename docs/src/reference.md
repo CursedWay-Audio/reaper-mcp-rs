@@ -68,10 +68,11 @@ Analyse a rendered WAV file: integrated loudness (LUFS), loudness range, sample 
 
 ## `analyze_item`
 
-Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, not track FX): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start.
+Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included).
 
 | Argument | Type | Description |
 |---|---|---|
+| `by` | SectionBy | Analyse the item once per song section (`regions` or `markers`), cut to the item. |
 | `end_seconds` | number | End in seconds from the item start; default: the item end. |
 | `item` (required) | integer | Item index on the track; its active take is read, with take FX, volume and pitch. |
 | `peak_windows` | integer | Number of windows in the peak overview (default 20). |
@@ -80,11 +81,12 @@ Analyse an item's active take without rendering, read through REAPER's audio acc
 
 ## `analyze_track`
 
-Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by_regions true to return the same analysis for each named project region with absolute bounds; a region that cannot be read carries an error instead of its metrics.
+Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by to regions (every named region) or markers (every marker starts a section ending at the next) to get one row per song section with absolute bounds and delta_previous (its numbers minus those of the section before, bands included); the rows are in regions or sections. A section that cannot be read carries an error instead of its metrics.
 
 | Argument | Type | Description |
 |---|---|---|
-| `by_regions` | boolean | Analyse each named project region separately instead of the full track (default false). |
+| `by` | SectionBy | Analyse each section separately: `regions` (every named region) or `markers` (every marker starts a section that ends at the next one). Default: the whole range. |
+| `by_regions` | boolean | Older form of `by: "regions"`. |
 | `end_seconds` | number | End in project seconds; default: the end of the track's last item. |
 | `peak_windows` | integer | Number of windows in the peak overview (default 20). |
 | `start_seconds` | number | Start in project seconds; default: the project start. |
