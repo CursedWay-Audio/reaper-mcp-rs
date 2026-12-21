@@ -1,6 +1,6 @@
 # Tool reference
 
-All 155 tools with their arguments, generated from the tool definitions. To change a
+All 156 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -432,6 +432,16 @@ Read an action's name and on/off state (on, off, or null for an action without o
 | Argument | Type | Description |
 |---|---|---|
 | `command_id` (required) | ActionId | Numeric action ID or a named command such as `_SWS_SAVEALLSELTRK`. |
+
+## `get_eq_bands`
+
+Read the bands of a ReaEQ without knowing its parameter layout: per band the frequency, gain and Q (parameter index, normalized and formatted value) and whether it is enabled. Set a value with set_fx_param using the returned parameter index and display_value.
+
+| Argument | Type | Description |
+|---|---|---|
+| `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `get_ext_state`
 
