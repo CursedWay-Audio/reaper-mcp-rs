@@ -187,7 +187,7 @@ end
 
 -- Glues the chosen items of one track into one new item (action 41588, "Glue items, ignoring time
 -- selection": the result is rendered with the takes' FX). Other items keep their selection; the
--- glued item ends up selected.
+-- glued item ends up selected. If the action fails, the sources get their selection back.
 handlers.glue_items = function(args)
   local track = resolve_track(args.track)
   if type(args.items) ~= "table" or #args.items == 0 then error("items must be a non-empty list", 0) end
@@ -203,7 +203,8 @@ handlers.glue_items = function(args)
       sources[#sources + 1] = item
     end
   end
-  local others = {}
+  local others, before = {}, {}
+  for _, item in ipairs(sources) do before[#before + 1] = { item = item, selected = reaper.GetMediaItemInfo_Value(item, "B_UISEL") } end
   for index = 0, reaper.CountMediaItems(0) - 1 do
     local item = reaper.GetMediaItem(0, index)
     if not chosen[item] then others[#others + 1] = { item = item, selected = reaper.GetMediaItemInfo_Value(item, "B_UISEL") } end
@@ -226,7 +227,12 @@ handlers.glue_items = function(args)
     for _, entry in ipairs(others) do
       reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
     end
-    if not ok then error(failure, 0) end
+    if not ok then
+      for _, entry in ipairs(before) do
+        reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
+      end
+      error(failure, 0)
+    end
     if not glued then error("REAPER did not create a glued item", 0) end
     return {
       item = glued.item,

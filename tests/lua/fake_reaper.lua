@@ -340,6 +340,9 @@ fake = {
         end
       end
     elseif command == 41588 then
+      -- A fault hook: when this file exists the action does nothing, like a REAPER action that fails.
+      local fault = io.open(ipc_dir .. "/fail_glue", "rb")
+      if fault then fault:close() return end
       for _, track in ipairs(project.tracks) do
         local first, last, selected = math.huge, -math.huge, {}
         for _, item in ipairs(track.items) do
