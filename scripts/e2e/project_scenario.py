@@ -122,8 +122,10 @@ reverb = ok("describe_track", {"track": INDEX["Reverb"]}) or {}
 check("Reverb receives four sends", len(reverb.get("receives", [])) == 4, reverb.get("receives"))
 plugins = ok("list_plugins") or {}
 comp = next((p for p in plugins.get("plugins", []) if "ReaComp" in p.get("name", "")), {})
-installed = ok("list_plugins", {"scope": "installed", "filter": "reasyndr"}) or {}
-check("installed list contains ReaSynDr", installed.get("count", 0) >= 1, installed)
+# ReaSynth ships with every REAPER; the Linux build does not list ReaSynDr as installed.
+installed = ok("list_plugins", {"scope": "installed", "filter": "reasynth", "kind": "instrument"}) or {}
+check("installed list contains the ReaSynth instrument",
+      installed.get("count", 0) >= 1 and all(p.get("instrument") for p in installed.get("plugins", [])), installed)
 check("five ReaComp instances", comp.get("instances") == 5 or comp.get("count") == 5, comp)
 
 # Editing -------------------------------------------------------------------------------------
