@@ -1,6 +1,6 @@
 # Tool reference
 
-All 171 tools with their arguments, generated from the tool definitions. To change a
+All 172 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -517,7 +517,7 @@ Read an action's name and on/off state (on, off, or null for an action without o
 
 ## `get_eq_bands`
 
-Read the bands of a ReaEQ without knowing its parameter layout: per band the frequency, gain and Q (parameter index, normalized and formatted value) and whether it is enabled. Set a value with set_fx_param using the returned parameter index and display_value.
+Read the bands of a ReaEQ (on a track, or on a take FX chain with item): per band its index, name, type, enabled, frequency, gain, bandwidth (octaves, each with parameter index, normalized and shown value) and the Q that width amounts to. Change them with set_eq_band.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1331,6 +1331,23 @@ Write automation points to a track envelope (Volume with value_db, Pan, or an FX
 | `fx` | integer | FX index when the envelope belongs to an FX parameter. |
 | `points` (required) | array |  |
 | `track` (required) | integer |  |
+
+## `set_eq_band`
+
+Set one band of a ReaEQ in one undo step: band (index from get_eq_bands), and any of type (low_shelf, high_shelf, band, band_alt, band_alt2, low_pass, high_pass, all_pass, notch, band_pass, parallel_band_pass), frequency (Hz), gain_db, q or bandwidth_oct, enabled. Values are the ones ReaEQ shows; all are checked before anything changes. Returns the band as it is now.
+
+| Argument | Type | Description |
+|---|---|---|
+| `band` (required) | integer | Band index from `get_eq_bands`, starting at 0. |
+| `bandwidth_oct` | number | Width in octaves, as ReaEQ shows it. |
+| `enabled` | boolean |  |
+| `frequency` | number | Frequency in Hz. |
+| `fx` (required) | integer | Zero-based FX index from `list_fx`. |
+| `gain_db` | number | Gain in dB. |
+| `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
+| `q` | number | Q; give this or bandwidth_oct. |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
+| `type` | string | Band type, for example `band`, `low_shelf`, `high_pass` or `notch`. |
 
 ## `set_ext_state`
 

@@ -115,15 +115,17 @@ FAKE_PLUGINS = {
   ReaEQ = {
     { name = "Gain", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
   },
-  -- ReaEQ with its per-band parameters named "<Kind>-<Band>", as REAPER lists them.
+  -- ReaEQ with its parameters named "Freq-<band>", "Gain-<band>", "BW-<band>" as REAPER 7.86
+  -- lists them; band type and enable state are named config parameters (see BANDTYPE below).
   ["ReaEQ (bands)"] = {
     { name = "Freq-Low Shelf", default = 0.25, format = function(v) return string.format("%.1f Hz", 20 + v * 400) end },
     { name = "Gain-Low Shelf", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
-    { name = "Q-Low Shelf", default = 0.5, format = function(v) return string.format("%.2f", 0.1 + v * 9.9) end },
-    { name = "Freq-Band 2", default = 0.5, format = function(v) return string.format("%.0f Hz", 100 + v * 2000) end },
+    { name = "BW-Low Shelf", default = 0.2, format = function(v) return string.format("%.2f", v * 4) end },
+    { name = "Freq-Band 2", default = 0.5, format = function(v) return string.format("%.1f Hz", 100 + v * 2000) end },
     { name = "Gain-Band 2", default = 0.75, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
-    { name = "Q-Band 2", default = 0.1, format = function(v) return string.format("%.2f", 0.1 + v * 9.9) end },
-    { name = "Enabled-Band 2", default = 1.0, format = function(v) return v < 0.5 and "Off" or "On" end },
+    { name = "BW-Band 2", default = 0.5, format = function(v) return string.format("%.2f", v * 4) end },
+    { name = "Global Gain", default = 0.5, format = function(v) return string.format("%.1f dB", -24 + v * 48) end },
+    named = { BANDTYPE0 = "0", BANDTYPE1 = "8", BANDENABLED0 = "1", BANDENABLED1 = "1" },
   },
 }
 
@@ -645,6 +647,11 @@ fake = {
   TrackFX_GetNamedConfigParm = function(track, fx, key)
     local f = fx_at(track, fx)
     if not f then return false, "" end
+    if key:match("^BAND") then
+      local plugin = FAKE_PLUGINS["ReaEQ (bands)"]
+      local value = (f.eq or {})[key] or plugin.named[key]
+      return value ~= nil, value or ""
+    end
     -- The plugin state as a chunk: every parameter value and the preset index.
     if key == "vst_chunk" then
       local values = {}
@@ -672,6 +679,12 @@ fake = {
   TrackFX_SetNamedConfigParm = function(track, fx, key, value)
     local f = fx_at(track, fx)
     if not f then return false end
+    if key:match("^BAND") then
+      local named = f.eq or {}
+      if named[key] == nil and not FAKE_PLUGINS["ReaEQ (bands)"].named[key] then return false end
+      named[key], f.eq = value, named
+      return false -- REAPER 7.86 sets these but returns false
+    end
     if key == "vst_chunk" then
       local values, preset = value:match("^(.*);(%-?%d+)$")
       local i = 0

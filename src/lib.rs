@@ -6,6 +6,7 @@ pub mod audio;
 pub mod bridge;
 pub mod chords;
 pub mod drum_pattern;
+pub mod eq;
 pub mod measure_change;
 pub mod policy;
 pub mod profile;

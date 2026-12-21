@@ -7,6 +7,7 @@ Usage: python3 -I tools_scenario.py <reaper-mcp-rs binary> <IPC directory> <work
 Expects REAPER with the bridge running. Works in a new project tab and closes it at the end.
 """
 import glob
+import json
 import os
 import subprocess
 import sys
@@ -136,6 +137,17 @@ ok("add_fx", {"track": VOX, "name": "ReaDelay"})
 params = ok("list_fx_params", {"track": VOX, "fx": 0}) or {}
 names = [p.get("name") for p in params.get("params", [])]
 check("ReaComp parameters are listed", names[:2] == ["Threshold", "Ratio"], names[:4])
+with open(os.path.join(HERE, "..", "..", "skills", "reaper-mcp", "fx-layouts.json")) as f:
+    layouts = json.load(f)
+check("the ReaComp layout resource names the parameters REAPER lists",
+      all(names[p["index"]] == p["name"] for p in layouts["ReaComp"]["parameters"]), names)
+ok("add_fx", {"track": VERB, "name": "ReaXcomp"})
+x_names = [p.get("name") for p in (ok("list_fx_params", {"track": VERB, "fx": 0}) or {}).get("params", [])]
+stride = layouts["ReaXcomp"]["parameters_per_band"]
+check("the ReaXcomp layout resource names the parameters REAPER lists",
+      all(len(x_names) > 47 and x_names[b * stride + p["offset"]] == f"{b + 1}-{p['name']}"
+          for b in range(layouts["ReaXcomp"]["bands"]) for p in layouts["ReaXcomp"]["band_parameters"]), x_names[:14])
+ok("remove_fx", {"track": VERB, "fx": 0})
 eq_bands = ok("get_eq_bands", {"track": VOX, "fx": 1}) or {}
 check("ReaEQ bands are listed with frequency and gain", bool(eq_bands.get("bands")) and all("frequency" in b and "gain" in b for b in eq_bands["bands"]), eq_bands)
 shown = ok("format_fx_param", {"track": VOX, "fx": 0, "param": "Ratio", "value": 0.5}) or {}
@@ -164,6 +176,14 @@ if presets.get("presets"):
     chosen = presets["presets"][-1]
     applied = ok("set_fx_preset", {"track": VOX, "fx": 0, "preset": chosen}) or {}
     check(f"preset {chosen!r} applied", applied.get("preset") == chosen, applied)
+band = (ok("set_eq_band", {"track": VOX, "fx": 1, "band": 1, "type": "high_pass", "frequency": 120,
+                           "gain_db": -3, "q": 1.41, "enabled": False}) or {}).get("band", {})
+check("set_eq_band sets the values ReaEQ shows",
+      band.get("type") == "high_pass" and band.get("enabled") is False
+      and abs(float(band.get("frequency", {}).get("formatted", 0)) - 120) <= 1
+      and abs(float(band.get("gain", {}).get("formatted", 0)) + 3) <= 0.1
+      and abs(band.get("q", 0) - 1.41) < 0.05, band)
+
 
 # Take FX: the same tools with `item` work on the vocal item's active take (#52) ------------------
 take = {"track": VOX, "item": 0}

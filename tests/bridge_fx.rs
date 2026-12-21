@@ -601,24 +601,80 @@ fn describe_track_counts_fx_parameter_envelopes() {
     );
 }
 
+fn eq(reaper: &common::FakeReaper) {
+    reaper.tracks(&["A"]);
+    reaper.ok("add_fx", json!({"track": 0, "name": "ReaEQ (bands)"}));
+}
+
 #[test]
 fn get_eq_bands_groups_the_parameters_by_band() {
     let reaper = reaper!();
-    reaper.tracks(&["A"]);
-    reaper.ok("add_fx", json!({"track": 0, "name": "ReaEQ (bands)"}));
+    eq(&reaper);
     let eq = reaper.ok("get_eq_bands", json!({"track": 0, "fx": 0}));
     let bands = eq["bands"].as_array().unwrap();
-    assert_eq!(bands.len(), 2);
+    assert_eq!(bands.len(), 2, "{eq}");
     assert_eq!(bands[0]["band"], 0);
     assert_eq!(bands[0]["name"], "Low Shelf");
+    assert_eq!(bands[0]["type"], "low_shelf");
+    assert_eq!(bands[0]["enabled"], true);
     assert_eq!(bands[0]["frequency"]["formatted"], "120.0 Hz");
     assert_eq!(bands[0]["frequency"]["param"], 0);
     assert_eq!(bands[0]["gain"]["formatted"], "0.0 dB");
-    assert!(bands[0].get("enabled").is_none());
     assert_eq!(bands[1]["name"], "Band 2");
+    assert_eq!(bands[1]["type"], "band");
     assert_eq!(bands[1]["gain"]["formatted"], "12.0 dB");
-    assert_eq!(bands[1]["q"]["formatted"], "1.09");
-    assert_eq!(bands[1]["enabled"], true);
+    assert_eq!(bands[1]["bandwidth"]["formatted"], "2.00");
+    // Q of a two-octave band.
+    assert!(
+        (bands[1]["q"].as_f64().unwrap() - 0.6667).abs() < 1e-3,
+        "{eq}"
+    );
+}
+
+#[test]
+fn set_eq_band_sets_type_frequency_gain_bandwidth_and_enable_in_one_step() {
+    let reaper = reaper!();
+    eq(&reaper);
+    let result = reaper.ok(
+        "set_eq_band",
+        json!({"track": 0, "fx": 0, "band": 1, "type": "high_pass", "frequency": 500.0,
+               "gain_db": -6.0, "bandwidth_oct": 1.0, "enabled": false}),
+    );
+    let band = &result["band"];
+    assert_eq!(band["type"], "high_pass", "{result}");
+    assert_eq!(band["enabled"], false);
+    assert_eq!(band["frequency"]["formatted"], "500.0 Hz");
+    assert_eq!(band["gain"]["formatted"], "-6.0 dB");
+    assert_eq!(band["bandwidth"]["formatted"], "1.00");
+    assert_eq!(
+        reaper.ok("undo", json!({}))["undone"],
+        json!(["MCP: set EQ band"])
+    );
+}
+
+#[test]
+fn set_eq_band_refuses_before_changing_anything() {
+    let reaper = reaper!();
+    eq(&reaper);
+    let error = reaper.call_err(
+        "set_eq_band",
+        json!({"track": 0, "fx": 0, "band": 5, "gain_db": 1.0}),
+    );
+    assert!(error.contains("band"), "{error}");
+    let error = reaper.call_err(
+        "set_eq_band",
+        json!({"track": 0, "fx": 0, "band": 1, "type": "tilt"}),
+    );
+    assert!(error.contains("type"), "{error}");
+    // The frequency is beyond the plugin's range: the type is not changed either.
+    reaper.call_err(
+        "set_eq_band",
+        json!({"track": 0, "fx": 0, "band": 1, "type": "notch", "frequency": 90000.0}),
+    );
+    let bands = reaper.ok("get_eq_bands", json!({"track": 0, "fx": 0}));
+    assert_eq!(bands["bands"][1]["type"], "band");
+    let error = reaper.call_err("set_eq_band", json!({"track": 0, "fx": 0, "band": 1}));
+    assert!(error.contains("nothing"), "{error}");
 }
 
 #[test]

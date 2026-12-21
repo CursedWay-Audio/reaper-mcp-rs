@@ -141,41 +141,6 @@ handlers.list_fx_params = function(args)
   return { fx = fx_name(chain, fx), params = params }
 end
 
--- ReaEQ lists its band parameters as "<Kind>-<Band>", for example "Freq-Band 2". The kinds are
--- grouped per band in the order the bands first appear.
-local EQ_KINDS = { freq = "frequency", gain = "gain", q = "q", bw = "q", enabled = "enabled", enable = "enabled" }
-
-local function eq_band_key(name)
-  local kind, band = name:match("^(%a+)%s*%-%s*(.+)$")
-  local key = kind and EQ_KINDS[kind:lower()]
-  if key then return key, band end
-end
-
-handlers.get_eq_bands = function(args)
-  local chain = resolve_chain(args)
-  local fx = resolve_fx(chain, args.fx)
-  if not fx_name(chain, fx):find("ReaEQ", 1, true) then error("FX " .. fx .. " is not a ReaEQ") end
-  local bands, by_name = {}, {}
-  for i = 0, fx_call(chain, "GetNumParams", fx) - 1 do
-    local param = describe_param(chain, fx, i)
-    local key, label = eq_band_key(param.name)
-    if key then
-      local band = by_name[label]
-      if not band then
-        band = { band = #bands, name = label }
-        by_name[label] = band
-        bands[#bands + 1] = band
-      end
-      if key == "enabled" then
-        band.enabled = param.normalized >= 0.5
-      else
-        band[key] = { param = i, normalized = param.normalized, formatted = param.formatted }
-      end
-    end
-  end
-  return { fx = fx_name(chain, fx), bands = bands }
-end
-
 -- Number shown by a plugin for a parameter, for example "-18.0 dB" -> -18,
 -- "1.2 kHz" -> 1200, "4.0:1" -> 4.
 local INFINITY_SIGN = utf8.char(8734)
@@ -289,6 +254,108 @@ local function solve_target(chain, fx, param, spec)
   end
   if type(spec.display_text) ~= "string" then error("display_text must be a string") end
   return solve_display_text(chain, fx, param, spec.display_text)
+end
+
+-- ReaEQ band types, in the order of the BANDTYPEn named config parameter.
+local EQ_TYPES = { [0] = "low_shelf", "high_shelf", "band_alt2", "low_pass", "high_pass", "all_pass",
+  "notch", "band_pass", "band", "band_alt", "parallel_band_pass" }
+local EQ_KINDS = { Freq = "frequency", Gain = "gain", BW = "bandwidth" }
+
+local function resolve_eq(args)
+  local chain = resolve_chain(args)
+  local fx = resolve_fx(chain, args.fx)
+  if not fx_name(chain, fx):find("ReaEQ", 1, true) then error("FX " .. fx .. " is not a ReaEQ", 0) end
+  return chain, fx
+end
+
+-- The Q of a band that is this many octaves wide.
+local function q_of_bandwidth(octaves)
+  local x = math.log(2) / 2 * octaves
+  local sinh = (math.exp(x) - math.exp(-x)) / 2
+  if sinh > 0 then return 1 / (2 * sinh) end
+end
+
+-- The bands of a ReaEQ: "Freq-<name>" starts a band, "Gain-<name>" and "BW-<name>" belong to it.
+local function eq_bands(chain, fx)
+  local bands = {}
+  for i = 0, fx_call(chain, "GetNumParams", fx) - 1 do
+    local _, name = fx_call(chain, "GetParamName", fx, i, "")
+    local kind, label = name:match("^(%a+)%-(.+)$")
+    local key = kind and EQ_KINDS[kind]
+    if key then
+      if key == "frequency" then bands[#bands + 1] = { band = #bands, name = label } end
+      local band = bands[#bands]
+      if band then
+        local param = describe_param(chain, fx, i)
+        band[key] = { param = i, normalized = param.normalized, formatted = param.formatted }
+      end
+    end
+  end
+  for _, band in ipairs(bands) do
+    local found, kind = fx_call(chain, "GetNamedConfigParm", fx, "BANDTYPE" .. band.band)
+    if found then band.type = EQ_TYPES[tonumber(kind)] or kind end
+    local has, enabled = fx_call(chain, "GetNamedConfigParm", fx, "BANDENABLED" .. band.band)
+    if has then band.enabled = enabled == "1" end
+    local octaves = band.bandwidth and tonumber(band.bandwidth.formatted:match("[%d.]+"))
+    if octaves then band.q = q_of_bandwidth(octaves) end
+  end
+  return bands
+end
+
+handlers.get_eq_bands = function(args)
+  local chain, fx = resolve_eq(args)
+  return { fx = fx_name(chain, fx), bands = eq_bands(chain, fx) }
+end
+
+-- Sets one ReaEQ band. Every value is checked and solved before the first one is written.
+handlers.set_eq_band = function(args)
+  local chain, fx = resolve_eq(args)
+  local bands = eq_bands(chain, fx)
+  local index = require_int(args.band, "band", 0)
+  local band = bands[index + 1]
+  if not band then error("band " .. index .. " is out of range: this ReaEQ has " .. #bands .. " bands", 0) end
+  local type_number
+  if args.type ~= nil then
+    for number, name in pairs(EQ_TYPES) do
+      if name == args.type then type_number = number end
+    end
+    if not type_number then error("unknown band type " .. tostring(args.type) .. "; use " .. table.concat(EQ_TYPES, ", ", 0), 0) end
+  end
+  local writes = {}
+  for _, entry in ipairs({ { "frequency", "frequency" }, { "gain", "gain_db" }, { "bandwidth", "bandwidth_oct" } }) do
+    local key, field = entry[1], entry[2]
+    local target = args[field]
+    if target ~= nil then
+      if type(target) ~= "number" then error(field .. " must be a number", 0) end
+      if not band[key] then error("this band has no " .. key .. " parameter", 0) end
+      local param = band[key].param
+      local low = parse_display_number(format_normalized(chain, fx, param, 0) or "")
+      local high = parse_display_number(format_normalized(chain, fx, param, 1) or "")
+      if low and high and (target < math.min(low, high) or target > math.max(low, high)) then
+        error(string.format("%s %s is outside the range %s to %s", field, tostring(target), tostring(low), tostring(high)), 0)
+      end
+      writes[#writes + 1] = { param = param, normalized = solve_display_number(chain, fx, param, target) }
+    end
+  end
+  if #writes == 0 and type_number == nil and args.enabled == nil then
+    error("nothing to set: give type, frequency, gain_db, q, bandwidth_oct or enabled", 0)
+  end
+  -- REAPER 7.86 returns false from these writes even when they work, so they are read back.
+  local function configure(key, value)
+    fx_call(chain, "SetNamedConfigParm", fx, key, value)
+    local _, now = fx_call(chain, "GetNamedConfigParm", fx, key)
+    if now ~= value then error("REAPER did not set " .. key, 0) end
+  end
+  return undo("set EQ band", function()
+    if type_number then configure("BANDTYPE" .. index, tostring(type_number)) end
+    if args.enabled ~= nil then configure("BANDENABLED" .. index, args.enabled and "1" or "0") end
+    for _, write in ipairs(writes) do
+      if not fx_call(chain, "SetParamNormalized", fx, write.param, write.normalized) then
+        error("FX rejected the parameter value", 0)
+      end
+    end
+    return { fx = fx_name(chain, fx), band = eq_bands(chain, fx)[index + 1] }
+  end)
 end
 
 handlers.set_fx_param = function(args)
