@@ -68,6 +68,20 @@ items = ok("list_items", {"track": VERB}) or []
 check("strip_silence removes the lead-in: the first item now starts later",
       done.get("applied") is True and len(items) >= 1 and items[0].get("position", 0) > 3.5, items)
 ok("delete_item", {"track": VERB, "item": 0})
+# split_at_transients reports the kick attacks first, then splits the item at every one.
+ok("create_track", {"name": "Hits"})
+HITS = 4
+ok("insert_media", {"track": HITS, "path": os.path.join(audio, "Kick.wav"), "position": 0})
+detected = ok("split_at_transients", {"track": HITS, "item": 0}) or {}
+positions = detected.get("positions", [])
+check("split_at_transients dry run lists the kick attacks and changes nothing",
+      detected.get("applied") is False and len(positions) >= 8
+      and len(ok("list_items", {"track": HITS}) or []) == 1
+      and all(0 < p < 16 for p in positions), detected)
+split = ok("split_at_transients", {"track": HITS, "item": 0, "dry_run": False}) or {}
+pieces = ok("list_items", {"track": HITS}) or []
+check("split_at_transients splits the item at every attack",
+      split.get("applied") is True and len(pieces) == len(positions) + 1, (split, pieces))
 
 # Project settings and the render settings ------------------------------------------------------
 info = ok("set_project_sample_rate", {"sample_rate": 44100}) or {}

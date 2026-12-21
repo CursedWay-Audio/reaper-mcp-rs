@@ -408,3 +408,40 @@ handlers.snap_midi_to_scale = function(args)
     return { snapped = count, root = root, scale = args.scale }
   end)
 end
+
+-- Return the legato end for a note. Notes without a later onset keep their existing end.
+local function legato_end(start_ppq, end_ppq, next_start_ppq)
+  if next_start_ppq and next_start_ppq > start_ppq then return next_start_ppq end
+  return end_ppq
+end
+
+handlers.edit_midi = function(args)
+  local take = midi_take(args)
+  if args.operation ~= "legato" then error("operation must be legato", 0) end
+  local count, notes = note_count(take), {}
+  for i = 0, count - 1 do
+    local _, _, _, start_ppq, end_ppq = reaper.MIDI_GetNote(take, i)
+    notes[i] = { start_ppq = start_ppq, end_ppq = end_ppq }
+  end
+  local ends, changed = {}, 0
+  for i = 0, count - 1 do
+    local next_start_ppq
+    for j = i + 1, count - 1 do
+      if notes[j].start_ppq > notes[i].start_ppq then
+        next_start_ppq = notes[j].start_ppq
+        break
+      end
+    end
+    ends[i] = legato_end(notes[i].start_ppq, notes[i].end_ppq, next_start_ppq)
+    if ends[i] ~= notes[i].end_ppq then changed = changed + 1 end
+  end
+  return undo("legato MIDI", function()
+    for i = 0, count - 1 do
+      if ends[i] ~= notes[i].end_ppq then
+        reaper.MIDI_SetNote(take, i, nil, nil, nil, ends[i], nil, nil, nil, true)
+      end
+    end
+    reaper.MIDI_Sort(take)
+    return { edited = changed, operation = "legato" }
+  end)
+end

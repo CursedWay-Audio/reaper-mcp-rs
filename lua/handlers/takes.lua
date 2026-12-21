@@ -102,6 +102,28 @@ handlers.cut_item = function(args)
   end)
 end
 
+-- Splits one item at positions in project seconds, in order and strictly inside the item (#154).
+handlers.split_item = function(args)
+  local item = resolve_item(args)
+  if type(args.positions) ~= "table" or #args.positions == 0 then error("positions must be a non-empty list", 0) end
+  local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+  local stop = position + reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+  local previous = position
+  for _, time in ipairs(args.positions) do
+    if type(time) ~= "number" then error("positions must be numbers of seconds", 0) end
+    if time <= previous or time >= stop then error("positions must be in order and inside the item", 0) end
+    previous = time
+  end
+  return undo("split item", function()
+    local split = 0
+    for i = #args.positions, 1, -1 do
+      if not reaper.SplitMediaItem(item, args.positions[i]) then error("REAPER could not split the item", 0) end
+      split = split + 1
+    end
+    return { splits = split, positions = args.positions }
+  end)
+end
+
 local function describe_takes(item)
   local active = reaper.GetActiveTake(item)
   local takes = {}

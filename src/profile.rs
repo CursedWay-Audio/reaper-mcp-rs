@@ -99,6 +99,7 @@ const MIDI_TOOLS: &[&str] = &[
     "delete_marker",
     "delete_midi_events",
     "delete_midi_notes",
+    "edit_midi",
     "export_midi_item",
     "get_grid",
     "get_tempo_map",
@@ -125,6 +126,7 @@ const MIDI_TOOLS: &[&str] = &[
     "set_tempo_map",
     "set_time_selection",
     "set_track",
+    "split_at_transients",
     "split_items",
     "strip_silence",
 ];

@@ -464,6 +464,37 @@ fn transpose_midi_shifts_every_pitch_and_rejects_out_of_range_results() {
 }
 
 #[test]
+fn edit_midi_legato_extends_notes_to_the_next_onset_and_keeps_last_note() {
+    let reaper = reaper!();
+    reaper.tracks(&["Keys"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 0.0, "end_seconds": 4.0}),
+    );
+    reaper.ok(
+        "add_midi_notes",
+        json!({"track": 0, "item": 0, "notes": [
+            {"start_seconds": 0.0, "end_seconds": 0.7, "pitch": 60},
+            {"start_seconds": 0.0, "end_seconds": 0.3, "pitch": 64},
+            {"start_seconds": 0.5, "end_seconds": 0.8, "pitch": 62},
+            {"start_seconds": 1.0, "end_seconds": 1.4, "pitch": 65}
+        ]}),
+    );
+
+    let result = reaper.ok(
+        "edit_midi",
+        json!({"track": 0, "item": 0, "operation": "legato"}),
+    );
+
+    assert_eq!(result["edited"], 3);
+    let notes = list_notes(&reaper);
+    approx(&notes[0]["end_seconds"], 0.5);
+    approx(&notes[1]["end_seconds"], 0.5);
+    approx(&notes[2]["end_seconds"], 1.0);
+    approx(&notes[3]["end_seconds"], 1.4);
+}
+
+#[test]
 fn snap_midi_to_scale_uses_nearest_pitch_and_lower_pitch_on_ties() {
     let reaper = reaper!();
     reaper.tracks(&["Keys"]);

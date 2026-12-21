@@ -202,10 +202,7 @@ around it, at the edit cursor by default.
 `create_midi_item`, `add_midi_notes` and `list_midi_notes` (start and end in project seconds,
 pitch, velocity, note count per pitch, `pitch` filter). `set_midi_notes` changes notes by index
 (pitch, velocity, channel, start, end, mute) and `delete_midi_notes` removes them by index, by pitch
-and time range, or all. `create_click_track` writes a playable MIDI click source on a track from
-the project tempo map and time signatures; `start_bar` is 1-100000 and `bars` is 1-512. The MIDI
-notes need an instrument to produce audio.
-MIDI channels are 0-15 in these tools.
+and time range, or all. MIDI channels are 0-15 in these tools.
 
 `list_midi_events`, `add_midi_events` and `delete_midi_events` handle everything that is not a
 note: CC (with the curve to the next point: `square`, `linear`, `slow`, `fast_start`, `fast_end`,
@@ -223,6 +220,8 @@ starts (`start_seconds`, `end_seconds`) limit which notes change.
 `transpose_midi` adds `semitones` to every note and rejects the whole edit if any pitch would leave
 0-127. `snap_midi_to_scale` moves every note to the nearest pitch in `major` or natural `minor`,
 with `root` set to a pitch class from 0 (C) to 11 (B). Equal-distance choices use the lower pitch.
+`edit_midi` with `operation: "legato"` sets each note end to the next later note start. Notes that
+start together share that next onset, and notes at the final onset keep their existing lengths.
 
 `copy_items` copies items (MIDI and audio) from a track of one open project tab to a track of another,
 by tab index (`list_projects`), without switching tabs: position, length, takes, notes, CC, fades and
@@ -301,7 +300,13 @@ The fades lie inside the silence, so a cut removes `fade_seconds` less on each s
 faded; a silence at the item's start or end is cut flush, and one shorter than twice the fade or
 covering the whole item is left alone. The pieces stay where they are (gaps remain). `dry_run` is
 on by default and only reports the cuts and the seconds they would remove; pass `dry_run: false`
-to apply them as one undo step. Splitting at transients is not a tool yet (#154).
+to apply them as one undo step.
+
+`split_at_transients` finds the attacks in an item and, with `dry_run: false`, splits it at them.
+A transient is a 5 ms window whose peak over all channels rises clearly above the previous window;
+`sensitivity` (0 to 1, default 0.5) sets how small a rise counts, and `min_gap_seconds` (default
+0.05) keeps a ringing hit to one split. The positions come in project seconds; `dry_run` is on by
+default and only reports them. A hit already sounding at the item start is not a split.
 
 To judge the numbers, the server offers the MCP resource `reaper-mcp://loudness-targets` (JSON, the
 same file as `skills/reaper-mcp/loudness-targets.json`): the integrated loudness and true-peak

@@ -235,6 +235,22 @@ pub(crate) struct StripSilenceArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct SplitAtTransientsArgs {
+    pub(crate) track: i32,
+    /// Item index on the track; its active take is read, with take FX, volume and pitch.
+    pub(crate) item: i32,
+    /// 0 to 1: higher catches softer attacks (default 0.5: 14 dB rise, 0: 24 dB, 1: 3 dB).
+    #[serde(skip_serializing)]
+    pub(crate) sensitivity: Option<f64>,
+    /// Shortest distance between two split positions in seconds (default 0.05).
+    #[serde(skip_serializing)]
+    pub(crate) min_gap_seconds: Option<f64>,
+    /// true (the default) only reports the positions; false splits the item at them.
+    #[serde(skip_serializing)]
+    pub(crate) dry_run: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct AnalyzeTrackArgs {
     pub(crate) track: i32,
     /// Start in project seconds; default: the project start.
