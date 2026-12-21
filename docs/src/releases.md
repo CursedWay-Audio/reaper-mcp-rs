@@ -18,7 +18,7 @@ tool arguments.
 
 2. When the pull request is merged, `.github/workflows/release.yml` builds the archives for
    Linux (x86_64, aarch64), macOS (Apple silicon, Intel) and Windows (x86_64), writes
-   `SHA256SUMS` and the ReaPack index `index.xml` (`scripts/reapack-index.py`), and publishes the GitHub release `vX.Y.Z` with the notes from the changelog.
+   `SHA256SUMS` and the ReaPack index `index.xml` (`scripts/reapack-index.py`), one `.mcpb` bundle per platform and the MCP registry entry `server.json` (`scripts/mcp-registry.py`), and publishes the GitHub release `vX.Y.Z` with the notes from the changelog.
 
 A failed release can be retried with **Actions > Release > Run workflow**: it releases the version
 in `Cargo.toml` if that tag does not exist yet.
@@ -28,3 +28,15 @@ in `Cargo.toml` if that tag does not exist yet.
 Each archive holds the server binary, the Lua bridge (`lua/`), the install scripts (`scripts/`),
 `README.md`, `CHANGELOG.md` and `LICENSE`. The [one-line installers](installation.md) download
 the archive for the platform and check it against `SHA256SUMS`.
+
+## MCP registry and `.mcpb` bundles
+
+The official MCP registry takes a prebuilt binary only as an [MCPB](https://github.com/anthropics/mcpb)
+package, so each release also has `reaper-mcp-rs-<target>.mcpb` (the manifest and the binary) and a
+`server.json` that lists them with their SHA-256. A client that supports MCPB can install a bundle by
+opening it. A manifest can name the operating system but not the CPU, so there is one bundle per target
+and `server.json` lists all of them; a client has to pick the one for its CPU.
+
+Publishing the entry is not automated: the owner runs `mcp-publisher login github` and
+`mcp-publisher publish` with the `server.json` of the release (the registry name is
+`io.github.<owner>/reaper-mcp-rs`). Not yet tried against the live registry or a client.
