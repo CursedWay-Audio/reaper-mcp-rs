@@ -224,13 +224,13 @@ impl Policy {
         if !self.offers(tool) {
             return Err(self.refusal(tool));
         }
-        if tool == "batch" {
+        if tool == "batch" || tool == "measure_change" {
             let calls = args.get("calls").and_then(Value::as_array);
             for (index, call) in calls.into_iter().flatten().enumerate() {
                 let inner = call.get("tool").and_then(Value::as_str).unwrap_or("");
-                if inner == "batch" {
+                if inner == "batch" || inner == "measure_change" {
                     return Err(format!(
-                        "batch call {index}: a batch cannot contain a batch"
+                        "batch call {index}: {inner} cannot be inside {tool}"
                     ));
                 }
                 let inner_args = call.get("args").cloned().unwrap_or(Value::Null);

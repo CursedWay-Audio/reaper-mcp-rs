@@ -1,6 +1,6 @@
 # Tool reference
 
-All 161 tools with their arguments, generated from the tool definitions. To change a
+All 162 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -861,6 +861,19 @@ List automation envelopes of a track: volume, trim, pan, width and mute envelope
 List current REAPER tracks with zero-based indexes, names, GUIDs, and volume.
 
 No arguments.
+
+## `measure_change`
+
+Measure, change, measure again, and undo the change unless it worked: runs the calls (as batch does) between two analyses of a track, or of one item when item is given (as analyze_track or analyze_item: items before track FX and the fader, so it sees edits to items, takes and take FX, not track FX or the fader). Returns before, after, their delta and the batch result. With require {metric, min and/or max} (a number of the analysis, such as integrated_lufs or peak_dbfs) the change is kept only when the second measurement is within the range; otherwise it is undone (kept false, and the undone steps are named). A call that fails undoes the calls before it and reports the error. Each call that works counts as one undo step, so put edits only in calls.
+
+| Argument | Type | Description |
+|---|---|---|
+| `calls` (required) | array | The edits, as for `batch`: a list of {tool, args}. Each call that works is one undo step, so list edits only (a read-only call would make the rollback undo too much). |
+| `end_seconds` | number | End in the same time base; default: the end. |
+| `item` | integer | Item index on the track: measure that item like `analyze_item` (with take FX); omit to measure the track like `analyze_track` (the items, before track FX and the fader). |
+| `require` | MeasureRequire | Keep the change only when the measured `metric` of the second measurement is within `min` and `max` (at least one of them); otherwise it is undone. |
+| `start_seconds` | number | Start in project seconds (track) or seconds from the item start (item); default: the start. |
+| `track` (required) | integer | The track to measure, before and after. |
 
 ## `move_fx`
 

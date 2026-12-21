@@ -305,6 +305,14 @@ start; a track is read in project time as its items play, before track FX, sends
 project time with the peak of each and `silent` below -60 dBFS, to find where something is loud or
 quiet. One call reads at most 30 minutes.
 
+`measure_change` closes the loop on an edit: it analyses a track (or one item, with `item`), runs
+`calls` as `batch` does, analyses again and returns `before`, `after` and their `delta`. With
+`require` (`metric`, and `min` and/or `max`) the change is kept only when the second measurement is
+in the range, for example `{"metric": "integrated_lufs", "min": -16, "max": -14}`; otherwise it is
+undone and `kept` is false. A call that fails undoes the calls before it. It measures like
+`analyze_track` and `analyze_item`, so it sees edits to items, takes and take FX, not track FX or the
+fader. Each call that works counts as one undo step: put edits only in `calls`.
+
 `find_silence` (read only) lists the silent stretches of an item's active take: where the peak over
 all channels stays below `threshold_dbfs` (default -50) for at least `min_seconds` (default 0.25).
 `pad_seconds` keeps that much sound on each side of a span so a cut never clips an attack or a

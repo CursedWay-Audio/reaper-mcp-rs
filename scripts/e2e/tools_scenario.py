@@ -46,6 +46,18 @@ check("analyze_item matches the file's loudness and peak",
       and abs((item.get("peak_dbfs") or 0) - (on_disk.get("peak_dbfs") or 99)) < 0.5, (item, on_disk))
 check("analyze_item reports an item from the project start", item.get("source") == "item"
       and abs(item.get("start_seconds", -1)) < 0.01 and len(item.get("peaks", [])) == 20, item.get("peaks"))
+# measure_change keeps an edit that lands in the range and undoes one that does not.
+RANGE = {"metric": "peak_dbfs", "min": -12.5, "max": -11.5}
+normalize = lambda db: [{"tool": "normalize_items", "args": {"tracks": [VOX], "target_db": db, "mode": "peak"}}]
+kept = ok("measure_change", {"track": VOX, "item": 0, "calls": normalize(-12), "require": RANGE}) or {}
+check("measure_change keeps a normalize that meets the range and reports the delta",
+      kept.get("kept") is True and abs(kept["after"]["peak_dbfs"] + 12) < 0.5
+      and abs(kept["delta"]["peak_dbfs"] - (kept["after"]["peak_dbfs"] - kept["before"]["peak_dbfs"])) < 0.01, kept)
+missed = ok("measure_change", {"track": VOX, "item": 0, "calls": normalize(-20), "require": RANGE}) or {}
+back = ok("analyze_item", {"track": VOX, "item": 0}) or {}
+check("measure_change undoes a normalize that misses the range",
+      missed.get("kept") is False and abs(missed["after"]["peak_dbfs"] + 20) < 0.5
+      and abs(back.get("peak_dbfs", 0) + 12) < 0.5, (missed.get("undone"), back.get("peak_dbfs")))
 # The vocal starts singing 4 s into its file, so 6 s into the project with the item at 2 s.
 track = ok("analyze_track", {"track": VERB, "start_seconds": 0, "end_seconds": 8, "peak_windows": 4}) or {}
 check("the analysis left no temporary audio file in the IPC directory",

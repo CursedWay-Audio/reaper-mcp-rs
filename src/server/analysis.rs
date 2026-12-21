@@ -3,7 +3,7 @@
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
 use super::{run_blocking, ReaperMcp};
-use crate::{args::*, reaper_audio};
+use crate::{args::*, measure_change, reaper_audio};
 
 const PEAK_WINDOWS: usize = 20;
 const DEFAULT_THRESHOLD_DBFS: f64 = -50.0;
@@ -91,6 +91,40 @@ impl ReaperMcp {
                 min_gap,
                 dry_run,
             )
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Measure, change, measure again, and undo the change unless it worked: runs the calls (as batch does) between two analyses of a track, or of one item when item is given (as analyze_track or analyze_item: items before track FX and the fader, so it sees edits to items, takes and take FX, not track FX or the fader). Returns before, after, their delta and the batch result. With require {metric, min and/or max} (a number of the analysis, such as integrated_lufs or peak_dbfs) the change is kept only when the second measurement is within the range; otherwise it is undone (kept false, and the undone steps are named). A call that fails undoes the calls before it and reports the error. Each call that works counts as one undo step, so put edits only in calls."
+    )]
+    async fn measure_change(
+        &self,
+        Parameters(args): Parameters<MeasureChangeArgs>,
+    ) -> CallToolResult {
+        let bridge = self.bridge.clone();
+        run_blocking(move || {
+            let calls: Vec<_> = args.calls.iter().map(to_args).collect();
+            let mut target = serde_json::json!({"track": args.track});
+            if let Some(item) = args.item {
+                target["item"] = item.into();
+            }
+            if let Some(start) = args.start_seconds {
+                target["start_seconds"] = start.into();
+            }
+            if let Some(end) = args.end_seconds {
+                target["end_seconds"] = end.into();
+            }
+            let require = args.require.map(|r| measure_change::Require {
+                metric: r.metric,
+                min: r.min,
+                max: r.max,
+            });
+            let port = reaper_audio::Measured {
+                bridge: &bridge,
+                target,
+            };
+            measure_change::run(&port, &calls, require.as_ref())
         })
         .await
     }
