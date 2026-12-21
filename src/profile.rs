@@ -112,6 +112,8 @@ const MIDI_TOOLS: &[&str] = &[
     "drum_pattern",
     "duplicate_items",
     "edit_midi",
+    "crop_to_active_take",
+    "explode_takes",
     "export_midi_item",
     "get_eq_bands",
     "get_grid",
