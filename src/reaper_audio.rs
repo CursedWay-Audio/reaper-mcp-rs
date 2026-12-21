@@ -126,16 +126,16 @@ fn analysis_regions(markers: &Value) -> Vec<AnalysisRegion> {
         .flatten()
         .filter(|marker| marker["is_region"] == true)
         .filter_map(|marker| {
-            let name = marker["name"].as_str()?.trim();
+            let name = marker["name"].as_str()?;
             let start = marker["position"].as_f64()?;
             let end = marker["region_end"].as_f64()?;
-            (!name.is_empty() && start.is_finite() && end.is_finite() && end > start).then(|| {
-                AnalysisRegion {
+            (!name.trim().is_empty() && start.is_finite() && end.is_finite() && end > start).then(
+                || AnalysisRegion {
                     name: name.to_owned(),
                     start,
                     end,
-                }
-            })
+                },
+            )
         })
         .collect()
 }
@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn analysis_regions_keep_only_named_regions_with_valid_bounds() {
         let regions = analysis_regions(&json!([
-            {"is_region": true, "name": "Part", "position": 2.0, "region_end": 4.0},
+            {"is_region": true, "name": " Part ", "position": 2.0, "region_end": 4.0},
             {"is_region": false, "name": "Marker", "position": 0.0},
             {"is_region": true, "name": "  ", "position": 4.0, "region_end": 5.0},
             {"is_region": true, "name": "Bad", "position": 5.0, "region_end": 5.0}
@@ -393,7 +393,7 @@ mod tests {
         assert_eq!(
             regions,
             vec![AnalysisRegion {
-                name: "Part".into(),
+                name: " Part ".into(),
                 start: 2.0,
                 end: 4.0
             }]
