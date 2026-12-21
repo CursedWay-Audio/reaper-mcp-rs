@@ -263,3 +263,39 @@ pub(crate) struct AnalyzeTrackArgs {
     #[serde(skip_serializing)]
     pub(crate) peak_windows: Option<usize>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct MeasureChangeArgs {
+    /// The edits, as for `batch`: a list of {tool, args}. Each call that works is one undo step,
+    /// so list edits only (a read-only call would make the rollback undo too much).
+    pub(crate) calls: Vec<BatchCall>,
+    /// The track to measure, before and after.
+    pub(crate) track: i32,
+    /// Item index on the track: measure that item like `analyze_item` (with take FX); omit to
+    /// measure the track like `analyze_track` (the items, before track FX and the fader).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
+    /// Start in project seconds (track) or seconds from the item start (item); default: the start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start_seconds: Option<f64>,
+    /// End in the same time base; default: the end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end_seconds: Option<f64>,
+    /// Keep the change only when the measured `metric` of the second measurement is within
+    /// `min` and `max` (at least one of them); otherwise it is undone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) require: Option<MeasureRequire>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct MeasureRequire {
+    /// A number of the analysis, for example integrated_lufs, peak_dbfs, rms_dbfs, crest_db,
+    /// loudness_range_lu or side_to_mid_db.
+    pub(crate) metric: String,
+    /// The lowest value to keep the change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) min: Option<f64>,
+    /// The highest value to keep the change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) max: Option<f64>,
+}

@@ -224,7 +224,7 @@ impl Policy {
         if !self.offers(tool) {
             return Err(self.refusal(tool));
         }
-        if tool == "batch" {
+        if tool == "batch" || tool == "measure_change" {
             let calls = args.get("calls").and_then(Value::as_array);
             for (index, call) in calls.into_iter().flatten().enumerate() {
                 let inner = call.get("tool").and_then(Value::as_str).unwrap_or("");

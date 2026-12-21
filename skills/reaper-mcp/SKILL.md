@@ -33,5 +33,8 @@ Always call `health()` first; `tools` in its reply names the active profile (`RE
 2. `list_fx_params()` then `set_fx_param()` (or `set_fx_params()` for several).
 3. `save_project()` so the state survives a reload.
 
+## Check that an edit worked
+`measure_change()` measures a track (or an item), runs the edits, measures again and returns before, after and the delta. Give `require` (a `metric` such as integrated_lufs or peak_dbfs, with `min` and/or `max`) and a change that misses it is undone. Put edits only in `calls`. It sees items and take FX, not track FX or the fader: render and `analyze_audio` for those.
+
 ## Large projects
 Use `batch()` for many small calls and `list_midi_notes()` with limit and offset for long MIDI items.
