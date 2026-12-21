@@ -353,7 +353,7 @@ Read the track's MIDI note map (drum map) for pitches 0-127: pitch, name and cha
 
 ## `drum_pattern`
 
-Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MIDI pitch and an equal-length grid of x hits and - rests; beat timing uses the supplied tempo, start, step and note length.
+Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MIDI pitch and an equal-length grid of x hits and - rests; beat timing uses the supplied tempo, start, step and note length; optional swing (50-75 percent) delays odd steps.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -362,6 +362,7 @@ Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MI
 | `rows` (required) | array | Rows with explicit MIDI pitch and equal-length `x`/`-` grid. |
 | `start_seconds` (required) | number | Pattern start in project seconds. |
 | `step_beats` (required) | number | Distance between grid cells in quarter-note beats. |
+| `swing` | number | Swing as the percent of each step pair at which the off-beat (odd) step lands: 50 is straight (default), 66.7 is triplet, up to 75. Note lengths are unchanged. |
 | `tempo_bpm` (required) | number | Tempo used to convert beat positions to seconds. |
 | `track` (required) | integer | Zero-based track index. |
 | `velocity` | integer | MIDI velocity, 1-127 (default 100). |

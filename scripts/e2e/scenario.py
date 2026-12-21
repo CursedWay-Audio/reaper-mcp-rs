@@ -98,6 +98,13 @@ pattern_notes = (ok("list_midi_notes", {"track": 0, "item": 1}) or {}).get("note
 check("drum_pattern adds four grid hits with explicit pitches",
       pattern.get("added") == 4 and [n.get("pitch") for n in pattern_notes] == [36, 42, 36, 42],
       pattern_notes)
+ok("create_midi_item", {"track": 0, "start_seconds": 12, "end_seconds": 14})
+ok("drum_pattern", {"track": 0, "item": 2, "start_seconds": 12, "tempo_bpm": 120,
+                    "step_beats": 0.5, "note_length_beats": 0.25, "swing": 75,
+                    "rows": [{"pitch": 42, "grid": "xx"}]})
+swung = (ok("list_midi_notes", {"track": 0, "item": 2}) or {}).get("notes", [])
+check("drum_pattern swing delays the off-beat hit to 75% of the pair",
+      len(swung) == 2 and abs(swung[1].get("start_seconds", 0) - 12.375) < 0.01, swung)
 # MIDI editing (#20).
 done = ok("edit_midi", {"track": 0, "item": 0, "operation": "legato"}) or {}
 legato = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])

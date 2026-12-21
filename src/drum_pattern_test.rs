@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::drum_pattern::{bridge_call, plan, DrumPatternArgs};
 
@@ -88,4 +88,48 @@ fn rejects_an_invalid_grid_before_the_fake_bridge_is_called() {
     }
 
     assert_eq!(bridge_calls, 0);
+}
+
+fn swing_args(swing: Value) -> DrumPatternArgs {
+    serde_json::from_value(json!({
+        "track": 0, "item": 0, "start_seconds": 0.0, "tempo_bpm": 120.0,
+        "step_beats": 0.5, "note_length_beats": 0.25,
+        "swing": swing,
+        "rows": [{"pitch": 42, "grid": "xxxx"}]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn swing_delays_only_odd_steps_by_the_share_of_the_pair() {
+    // step = 0.25 s; a pair is 0.5 s; triplet swing (75%) puts the off-beat at 0.375 s.
+    let starts: Vec<f64> = plan(&swing_args(json!(75.0)))
+        .unwrap()
+        .iter()
+        .map(|note| note.start_seconds)
+        .collect();
+    for (actual, expected) in starts.iter().zip([0.0, 0.375, 0.5, 0.875]) {
+        assert!((actual - expected).abs() < 1e-9, "{starts:?}");
+    }
+}
+
+#[test]
+fn swing_keeps_note_length_and_fifty_percent_is_straight() {
+    let straight = plan(&swing_args(json!(50.0))).unwrap();
+    assert_eq!(straight.len(), 4);
+    assert!((straight[1].start_seconds - 0.25).abs() < 1e-9);
+    let swung = plan(&swing_args(json!(75.0))).unwrap();
+    assert!((swung[1].end_seconds - swung[1].start_seconds - 0.125).abs() < 1e-9);
+}
+
+#[test]
+fn swing_outside_fifty_to_seventy_five_is_rejected() {
+    for swing in [json!(49.0), json!(75.5)] {
+        assert!(serde_json::from_value::<DrumPatternArgs>(json!({
+            "track": 0, "item": 0, "start_seconds": 0.0, "tempo_bpm": 120.0,
+            "step_beats": 0.5, "note_length_beats": 0.25, "swing": swing,
+            "rows": [{"pitch": 42, "grid": "xx"}]
+        }))
+        .map_or(true, |args| plan(&args).is_err()));
+    }
 }
