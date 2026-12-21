@@ -16,6 +16,16 @@ impl ReaperMcp {
     }
 
     #[tool(
+        description = "Read the live peak meters while the project plays or records: per track and channel (the first eight) the current peak and the held peak in dB (-150 is silence), and the loudest of each. Playback only: when the transport is stopped or paused the meters do not move and the result says so. Pick tracks (-1 is the master) or read all; reset_hold clears the held peak after reading. Read only."
+    )]
+    async fn get_track_meters(
+        &self,
+        Parameters(args): Parameters<GetTrackMetersArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "get_track_meters", to_args(&args)).await
+    }
+
+    #[tool(
         description = "Play, stop, pause or record, and/or turn repeat on or off. Record starts recording on the armed tracks. Returns the transport state afterwards."
     )]
     async fn transport(&self, Parameters(args): Parameters<TransportArgs>) -> CallToolResult {

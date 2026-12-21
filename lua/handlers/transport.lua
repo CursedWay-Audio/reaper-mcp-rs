@@ -3,7 +3,7 @@
 
 local S, handlers = ...
 
-local bbt, require_int = S.bbt, S.require_int
+local bbt, get_track_name, gain_to_db, require_int, resolve_track = S.bbt, S.get_track_name, S.gain_to_db, S.require_int, S.resolve_track
 
 -- GetPlayState bits: 1 playing, 2 paused, 4 recording.
 local function play_state()
@@ -12,6 +12,42 @@ local function play_state()
   if bits & 2 ~= 0 then return "paused" end
   if bits & 1 ~= 0 then return "playing" end
   return "stopped"
+end
+
+local METER_CHANNELS = 8 -- a track with more channels reports its first eight
+
+-- One track's meters: per channel the current peak and the held peak in dB, and the loudest of each.
+local function track_meters(track, index, clear_hold)
+  local channels, peak, hold = {}, -150, -150
+  local count = math.min(math.max(math.floor(reaper.GetMediaTrackInfo_Value(track, "I_NCHAN")), 1), METER_CHANNELS)
+  for channel = 0, count - 1 do
+    local peak_db = gain_to_db(reaper.Track_GetPeakInfo(track, channel))
+    -- Track_GetPeakHoldDB returns dB * 0.01.
+    local hold_db = reaper.Track_GetPeakHoldDB(track, channel, clear_hold) * 100
+    channels[#channels + 1] = { channel = channel, peak_db = peak_db, hold_db = hold_db }
+    peak, hold = math.max(peak, peak_db), math.max(hold, hold_db)
+  end
+  return { track = index, name = get_track_name(track), peak_db = peak, hold_db = hold, channels = channels }
+end
+
+-- Peak and peak hold of the tracks (default all, -1 is the master) as REAPER's meters show them.
+-- They move only while the project plays or records.
+handlers.get_track_meters = function(args)
+  local list = args.tracks
+  if list == nil then
+    list = {}
+    for index = 0, reaper.CountTracks(0) - 1 do list[#list + 1] = index end
+  end
+  local tracks = {}
+  for _, ref in ipairs(list) do
+    local track, index = resolve_track(ref, "tracks")
+    tracks[#tracks + 1] = track_meters(track, index, args.reset_hold == true)
+  end
+  local state = play_state()
+  local playing = state == "playing" or state == "recording"
+  local result = { playing = playing, tracks = tracks }
+  if not playing then result.note = "meters move only during playback; the transport is " .. state end
+  return result
 end
 
 local function range(is_loop)

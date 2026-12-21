@@ -74,3 +74,13 @@ pub(crate) struct UndoArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) steps: Option<u32>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct GetTrackMetersArgs {
+    /// Track indexes from `list_tracks`; -1 is the master track. Default: every track.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tracks: Option<Vec<i32>>,
+    /// Clear the peak hold of the chosen tracks after reading it (default false).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) reset_hold: Option<bool>,
+}
