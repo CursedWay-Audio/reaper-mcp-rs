@@ -214,6 +214,20 @@ ok("delete_ext_state", {"scope": "global", "section": "reaper-mcp-e2e", "key": "
 check("global ExtState deleted", (ok("get_ext_state", {"scope": "global", "section": "reaper-mcp-e2e",
                                                        "key": "last"}) or {}).get("value") is None)
 
+# Mixer snapshots: save, change, diff, restore ------------------------------------------------
+ok("save_mixer_snapshot", {"name": "e2e-a"})
+ok("set_track", {"track": 0, "volume_db": -9.0, "pan": 0.5, "mute": True})
+diff = ok("diff_mixer_snapshots", {"a": "e2e-a"}) or {}
+check("diff_mixer_snapshots lists the fader, pan and mute change",
+      {c.get("field") for c in diff.get("changes", [])} >= {"volume_db", "pan", "mute"}, diff)
+restored = ok("restore_mixer_snapshot", {"name": "e2e-a"}) or {}
+check("restore_mixer_snapshot restores every track", not restored.get("missing_tracks"), restored)
+back = ok("get_track", {"track": 0}) or {}
+check("the fader, pan and mute came back", abs(back.get("volume_db", 99) - (diff["changes"][0]["from"])) < 0.01
+      and back.get("pan") == 0 and back.get("mute") is False, back)
+check("nothing differs after the restore", (ok("diff_mixer_snapshots", {"a": "e2e-a"}) or {}).get("changes") == [])
+ok("delete_ext_state", {"section": "reaper-mcp-mixer-snapshots", "key": "e2e-a"})
+
 # Round trip ----------------------------------------------------------------------------------
 before = ok("project_snapshot") or {}
 ok("save_project")

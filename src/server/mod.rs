@@ -23,6 +23,7 @@ mod groups;
 mod handlers;
 mod markers;
 mod midi;
+mod mixer_snapshots;
 mod notes;
 mod outputs;
 mod project_file;
