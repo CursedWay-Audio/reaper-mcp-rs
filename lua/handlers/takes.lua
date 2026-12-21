@@ -156,27 +156,46 @@ local function require_action(command, label)
   error("REAPER action " .. command .. " (" .. label .. ") is unavailable", 0)
 end
 
+-- Runs an action on the requested item only (and, when select_track is set, on its track only),
+-- restoring the project's item and track selection afterwards, also when the action fails.
+local function run_action_on_item(item, command, select_track)
+  local items, tracks = {}, {}
+  for index = 0, reaper.CountMediaItems(0) - 1 do
+    local candidate = reaper.GetMediaItem(0, index)
+    items[#items + 1] = { item = candidate, selected = reaper.GetMediaItemInfo_Value(candidate, "B_UISEL") }
+  end
+  if select_track then
+    for index = 0, reaper.CountTracks(0) - 1 do
+      local track = reaper.GetTrack(0, index)
+      tracks[#tracks + 1] = { track = track, selected = reaper.IsTrackSelected(track) }
+    end
+  end
+  local ok, failure = pcall(function()
+    for _, entry in ipairs(items) do reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", 0) end
+    reaper.SetMediaItemInfo_Value(item, "B_UISEL", 1)
+    if select_track then
+      local own = reaper.GetMediaItem_Track(item)
+      for _, entry in ipairs(tracks) do reaper.SetTrackSelected(entry.track, entry.track == own) end
+    end
+    reaper.Main_OnCommand(command, 0)
+  end)
+  -- The action may add or remove items and tracks; only the ones that were there get a selection back.
+  for _, entry in ipairs(items) do
+    if reaper.ValidatePtr2(0, entry.item, "MediaItem*") then
+      reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
+    end
+  end
+  for _, entry in ipairs(tracks) do reaper.SetTrackSelected(entry.track, entry.selected) end
+  if not ok then error(failure, 0) end
+end
+
 -- Runs an action that adds a take to the requested item only, restoring the project's item selection.
 local function add_take_with_action(args, id, label, undo_name, failure_message)
   local item = resolve_item(args)
   local command = require_action(id, label)
-  local count = reaper.CountMediaItems(0)
-  local selected = {}
-  for index = 0, count - 1 do
-    local candidate = reaper.GetMediaItem(0, index)
-    selected[#selected + 1] = { item = candidate, selected = reaper.GetMediaItemInfo_Value(candidate, "B_UISEL") }
-  end
   local take_count = reaper.GetMediaItemNumTakes(item)
   return undo(undo_name, function()
-    local ok, failure = pcall(function()
-      for _, entry in ipairs(selected) do reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", 0) end
-      reaper.SetMediaItemInfo_Value(item, "B_UISEL", 1)
-      reaper.Main_OnCommand(command, 0)
-    end)
-    for _, entry in ipairs(selected) do
-      reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
-    end
-    if not ok then error(failure, 0) end
+    run_action_on_item(item, command)
     if reaper.GetMediaItemNumTakes(item) <= take_count then error(failure_message, 0) end
     reaper.UpdateItemInProject(item)
     return describe_takes(item)
@@ -190,6 +209,41 @@ end
 -- Action 40209 "Apply track/take FX to items": renders the item through its take and track FX into a new take.
 handlers.freeze_item_fx = function(args)
   return add_take_with_action(args, 40209, "Apply track/take FX to items", "freeze item FX", "REAPER did not create a frozen take")
+end
+
+-- Explode modes: the action, its name and whether it works on the selected track instead of the item.
+local EXPLODE = {
+  in_place = { 40642, "Take: Explode takes of items in place" },
+  in_order = { 40643, "Take: Explode takes of items in order" },
+  tracks = { 40224, "Take: Explode takes of items across tracks" },
+  lanes = { 42635, "Take: Explode takes on selected tracks to fixed lanes", true },
+}
+
+-- Spreads the takes of one item into items of their own (#157): in place, in order, on new tracks
+-- or in the fixed lanes of its track (comp lanes). Other items and tracks keep their selection.
+handlers.explode_takes = function(args)
+  local item = resolve_item(args)
+  local mode = EXPLODE[args.mode]
+  if not mode then error("mode must be in_place, in_order, tracks or lanes", 0) end
+  local command = require_action(mode[1], mode[2])
+  local takes = reaper.GetMediaItemNumTakes(item)
+  if takes < 2 then error("the item has fewer than two takes", 0) end
+  local tracks = reaper.CountTracks(0)
+  return undo("explode takes", function()
+    run_action_on_item(item, command, mode[3])
+    return { mode = args.mode, takes = takes, tracks_added = reaper.CountTracks(0) - tracks }
+  end)
+end
+
+-- Keeps only the active take of one item (action 40131); returns what is left.
+handlers.crop_to_active_take = function(args)
+  local item = resolve_item(args)
+  local command = require_action(40131, "Take: Crop to active take in items")
+  return undo("crop to active take", function()
+    run_action_on_item(item, command)
+    reaper.UpdateItemInProject(item)
+    return describe_takes(item)
+  end)
 end
 
 -- Glues the chosen items of one track into one new item (action 40362, "Glue items, ignoring time

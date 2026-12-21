@@ -39,6 +39,26 @@ pub(crate) struct AddTakeArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ExplodeMode {
+    InPlace,
+    InOrder,
+    Tracks,
+    Lanes,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ExplodeTakesArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based item index from `list_items`.
+    pub(crate) item: i32,
+    /// `in_place`: one item per take at the same position; `in_order`: one after another;
+    /// `tracks`: a new track for every take after the first; `lanes`: fixed lanes of the track (comp lanes).
+    pub(crate) mode: ExplodeMode,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetActiveTakeArgs {
     /// Zero-based track index.
     pub(crate) track: i32,

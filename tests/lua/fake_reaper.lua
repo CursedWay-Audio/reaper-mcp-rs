@@ -141,6 +141,11 @@ local fake_actions = {
   { id = 40270, name = "Élément : Inverser les éléments en nouvelle prise" },
   { id = 41588, name = "Item: Glue items, expanding to time selection if any" },
   { id = 40362, name = "Item: Glue items, ignoring time selection" },
+  { id = 40131, name = "Take: Crop to active take in items" },
+  { id = 40224, name = "Take: Explode takes of items across tracks" },
+  { id = 40642, name = "Take: Explode takes of items in place" },
+  { id = 40643, name = "Take: Explode takes of items in order" },
+  { id = 42635, name = "Take: Explode takes on selected tracks to fixed lanes" },
   { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
   { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
 }
@@ -384,6 +389,40 @@ fake = {
           take.source = { path = source.path .. ".glued" }
           take.name = "glued"
           glued.selected = true
+        end
+      end
+    elseif command == 40131 then
+      for _, track in ipairs(project.tracks) do
+        for _, item in ipairs(track.items) do
+          if item.selected then item.takes = { item.active } end
+        end
+      end
+    elseif command == 40224 or command == 40642 or command == 40643 or command == 42635 then
+      -- Every take of a selected item becomes an item of its own, which replaces the original:
+      -- in place and fixed lanes stack them, in order puts them one after another, across tracks
+      -- gives every take after the first a new track below the last one.
+      for _, track in ipairs(project.tracks) do
+        local exploded = {}
+        for _, item in ipairs(track.items) do
+          if #item.takes > 1 and (command == 42635 and track.selected or command ~= 42635 and item.selected) then
+            exploded[#exploded + 1] = item
+          end
+        end
+        for _, item in ipairs(exploded) do
+          local length = item.info.D_LENGTH
+          fake.DeleteTrackMediaItem(track, item)
+          for i, take in ipairs(item.takes) do
+            local target = track
+            if command == 40224 and i > 1 then
+              fake.InsertTrackAtIndex(#project.tracks)
+              target = project.tracks[#project.tracks]
+            end
+            local piece = fake.AddMediaItemToTrack(target)
+            for key, value in pairs(item.info) do piece.info[key] = value end
+            if command == 40643 then piece.info.D_POSITION = item.info.D_POSITION + (i - 1) * length end
+            take.item = piece
+            piece.takes, piece.active = { take }, take
+          end
         end
       end
     elseif command == 42230 then
@@ -839,6 +878,12 @@ fake = {
     return false
   end,
   UpdateItemInProject = function() end,
+  GetMediaItem_Track = function(item) return item.track end,
+  -- Only items are validated here: true while the item is still on its track.
+  ValidatePtr2 = function(_, item)
+    for _, candidate in ipairs(item.track.items) do if candidate == item then return true end end
+    return false
+  end,
   TakeIsMIDI = function(take) return take.midi ~= nil end,
 
   -- Audio accessors: every audio take plays a 1 kHz sine at half scale. A take's accessor reads

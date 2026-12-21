@@ -266,6 +266,17 @@ check("create_click_track writes four MIDI notes on bar 2",
       click.get("note_count") == 4 and click_notes.get("note_count") == 4
       and abs(click.get("start_seconds", -1) - 2) < 0.01, (click, click_notes))
 ok("delete_track", {"track": before})
+# Takes as comp lanes (#157): crop keeps the active take, explode spreads the takes.
+ok("create_track", {"name": "Comp"})
+ok("insert_media", {"track": before, "path": os.path.join(audio, "Gtr L.wav"), "position": 0})
+ok("add_take", {"track": before, "item": 0, "path": os.path.join(audio, "Gtr L.wav"), "activate": True})
+exploded = ok("explode_takes", {"track": before, "item": 0, "mode": "lanes"}) or {}
+check("explode_takes reports the two takes", exploded.get("takes") == 2, exploded)
+check("explode_takes made an item per take", len(ok("list_items", {"track": before}) or []) == 2)
+ok("add_take", {"track": before, "item": 0, "path": os.path.join(audio, "Gtr L.wav")})
+kept = ok("crop_to_active_take", {"track": before, "item": 0}) or []
+check("crop_to_active_take leaves one take", len(kept) == 1, kept)
+ok("delete_track", {"track": before})
 reloaded = ok("reload_bridge") or {}
 check("the bridge reloaded its handlers", reloaded.get("reloaded") is True, reloaded)
 check("the bridge still answers after the reload", (ok("health") or {}).get("connected") is True)

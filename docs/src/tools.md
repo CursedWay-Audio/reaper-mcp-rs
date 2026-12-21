@@ -184,7 +184,9 @@ Takes: `list_takes`, `add_take` (another file as a new take; the active take sta
 `activate`), `reverse_items` (reverse the active take as a new take, keeping the original),
 `freeze_item_fx` (render the item with its take and track FX into a new active take, keeping the original),
 `glue_items` (glue the given items of one track into one new item, rendered with their FX; the glued
-item ends up selected, other items keep their selection) and `set_active_take`. Stretch markers (`list_stretch_markers`, `set_stretch_markers`)
+item ends up selected, other items keep their selection), `explode_takes` (spread the takes of one item
+into items in place, in order, on new tracks or in the fixed lanes of its track, for comping),
+`crop_to_active_take` (delete all takes but the active one) and `set_active_take`. Stretch markers (`list_stretch_markers`, `set_stretch_markers`)
 pin a source position to a position on the item, so the audio between markers stretches; take
 markers (`list_take_markers`, `set_take_markers`) are named points in a take's source. Both set
 tools replace the markers of the active take; an empty list removes them.

@@ -249,6 +249,110 @@ fn glue_items_rejects_bad_arguments() {
     );
 }
 
+/// One item with two takes on track 0, plus a second item that stays selected.
+fn with_two_takes(reaper: &FakeReaper) {
+    with_item(reaper, 0.0);
+    let other = reaper.dir.join("other.wav");
+    std::fs::write(&other, b"x").unwrap();
+    reaper.ok(
+        "add_take",
+        json!({"track": 0, "item": 0, "path": other.to_str().unwrap()}),
+    );
+    let path = reaper.dir.join("clip.wav");
+    reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 10.0}),
+    );
+    reaper.ok("select_items", json!({"items": [{"track": 0, "item": 1}]}));
+}
+
+#[test]
+fn explode_takes_in_order_makes_one_item_per_take_and_keeps_the_selection() {
+    let reaper = reaper!();
+    with_two_takes(&reaper);
+    let result = reaper.ok(
+        "explode_takes",
+        json!({"track": 0, "item": 0, "mode": "in_order"}),
+    );
+    assert_eq!(result["mode"], "in_order");
+    assert_eq!(result["takes"], 2);
+    assert_eq!(result["tracks_added"], 0);
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert_eq!(items.as_array().unwrap().len(), 3);
+    // The exploded item is replaced, so the item that stayed selected moves up to index 0.
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 0, "item": 0}])
+    );
+}
+
+#[test]
+fn explode_takes_across_tracks_adds_a_track_per_extra_take() {
+    let reaper = reaper!();
+    with_two_takes(&reaper);
+    let result = reaper.ok(
+        "explode_takes",
+        json!({"track": 0, "item": 0, "mode": "tracks"}),
+    );
+    assert_eq!(result["tracks_added"], 1);
+    assert_eq!(
+        reaper
+            .ok("list_tracks", json!({}))
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn explode_takes_to_lanes_restores_the_track_selection() {
+    let reaper = reaper!();
+    with_two_takes(&reaper);
+    reaper.tracks(&["Bass"]);
+    reaper.ok("select_tracks", json!({"tracks": [1]}));
+    let result = reaper.ok(
+        "explode_takes",
+        json!({"track": 0, "item": 0, "mode": "lanes"}),
+    );
+    assert_eq!(result["takes"], 2);
+    assert_eq!(reaper.ok("get_selection", json!({}))["tracks"], json!([1]));
+}
+
+#[test]
+fn explode_takes_rejects_a_single_take_and_an_unknown_mode() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let error = reaper.call_err(
+        "explode_takes",
+        json!({"track": 0, "item": 0, "mode": "in_order"}),
+    );
+    assert!(error.contains("fewer than two takes"), "{error}");
+    let error = reaper.call_err(
+        "explode_takes",
+        json!({"track": 0, "item": 0, "mode": "sideways"}),
+    );
+    assert!(
+        error.contains("sideways") || error.contains("mode"),
+        "{error}"
+    );
+}
+
+#[test]
+fn crop_to_active_take_drops_the_other_takes_and_keeps_the_selection() {
+    let reaper = reaper!();
+    with_two_takes(&reaper);
+    reaper.ok("set_active_take", json!({"track": 0, "item": 0, "take": 1}));
+    let takes = reaper.ok("crop_to_active_take", json!({"track": 0, "item": 0}));
+    assert_eq!(takes.as_array().unwrap().len(), 1);
+    assert_eq!(takes[0]["name"], "other.wav");
+    assert_eq!(takes[0]["active"], true);
+    assert_eq!(
+        reaper.ok("get_selection", json!({}))["items"],
+        json!([{"track": 0, "item": 1}])
+    );
+}
+
 #[test]
 fn set_item_sets_fades_play_rate_and_pitch() {
     let reaper = reaper!();

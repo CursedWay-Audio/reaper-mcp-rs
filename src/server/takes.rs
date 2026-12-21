@@ -58,6 +58,26 @@ impl ReaperMcp {
     }
 
     #[tool(
+        description = "Spread the takes of one item into items of their own (REAPER's explode takes): in_place, in_order, tracks (a new track per extra take) or lanes (the fixed lanes of the track, for comping). The original item is replaced. Returns the mode, the number of takes and the tracks added."
+    )]
+    async fn explode_takes(
+        &self,
+        Parameters(args): Parameters<ExplodeTakesArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "explode_takes", to_args(&args)).await
+    }
+
+    #[tool(
+        description = "Keep only the active take of an item and delete the other takes (REAPER's crop to active take). Returns the takes that are left."
+    )]
+    async fn crop_to_active_take(
+        &self,
+        Parameters(args): Parameters<ItemRefArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "crop_to_active_take", to_args(&args)).await
+    }
+
+    #[tool(
         description = "Choose the active take of an item by its index from list_takes. Returns the takes."
     )]
     async fn set_active_take(

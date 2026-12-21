@@ -1,6 +1,6 @@
 # Tool reference
 
-All 168 tools with their arguments, generated from the tool definitions. To change a
+All 170 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -260,6 +260,15 @@ Create a named track at the end of the current REAPER project.
 |---|---|---|
 | `name` (required) | string | Name to assign to the new track. |
 
+## `crop_to_active_take`
+
+Keep only the active take of an item and delete the other takes (REAPER's crop to active take). Returns the takes that are left.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `track` (required) | integer | Zero-based track index. |
+
 ## `delete_automation_item`
 
 Delete one automation item from an envelope. Returns the remaining automation items.
@@ -415,6 +424,16 @@ Edit MIDI notes. operation=legato sets each note end to the next later note star
 |---|---|---|
 | `item` (required) | integer | Zero-based index of the MIDI item on the track. |
 | `operation` (required) | MidiEditOperation | MIDI edit operation to apply. |
+| `track` (required) | integer | Zero-based track index. |
+
+## `explode_takes`
+
+Spread the takes of one item into items of their own (REAPER's explode takes): in_place, in_order, tracks (a new track per extra take) or lanes (the fixed lanes of the track, for comping). The original item is replaced. Returns the mode, the number of takes and the tracks added.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based item index from `list_items`. |
+| `mode` (required) | ExplodeMode | `in_place`: one item per take at the same position; `in_order`: one after another; `tracks`: a new track for every take after the first; `lanes`: fixed lanes of the track (comp lanes). |
 | `track` (required) | integer | Zero-based track index. |
 
 ## `export_fx_chain`
