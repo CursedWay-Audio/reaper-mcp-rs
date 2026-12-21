@@ -357,6 +357,7 @@ Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MI
 
 | Argument | Type | Description |
 |---|---|---|
+| `groove` | string | Named groove applied as swing. `shuffle` places off-beats at 66.7% of each pair. |
 | `item` (required) | integer | Zero-based MIDI item index on the track. |
 | `note_length_beats` (required) | number | Note duration in quarter-note beats; must not exceed `step_beats`. |
 | `rows` (required) | array | Rows with explicit MIDI pitch and equal-length `x`/`-` grid. |

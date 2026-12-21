@@ -211,6 +211,7 @@ pitch, velocity, note count per pitch, `pitch` filter). `discover_drum_map` read
 note map (pitch, name, channel) from an instrument that exposes note names or a loaded note name
 file; it is empty when the track has none. `drum_pattern` adds hits from equal-length
 `x`/`-` grids. Each row uses an explicit MIDI pitch; tempo, start, step and note length define timing. Optional `swing` (50-75, default 50 = straight; 66.7 = triplet) moves every odd step to that percent of its step pair.
+Optional `groove: "shuffle"` applies the same 66.7% timing; provide either `swing` or `groove`.
 `set_midi_notes` changes notes by index
 (pitch, velocity, channel, start, end, mute) and `delete_midi_notes` removes them by index, by pitch
 and time range, or all. MIDI channels are 0-15 in these tools.

@@ -105,6 +105,15 @@ ok("drum_pattern", {"track": 0, "item": 2, "start_seconds": 12, "tempo_bpm": 120
 swung = (ok("list_midi_notes", {"track": 0, "item": 2}) or {}).get("notes", [])
 check("drum_pattern swing delays the off-beat hit to 75% of the pair",
       len(swung) == 2 and abs(swung[1].get("start_seconds", 0) - 12.375) < 0.01, swung)
+ok("create_midi_item", {"track": 0, "start_seconds": 16, "end_seconds": 18})
+ok("drum_pattern", {"track": 0, "item": 3, "start_seconds": 16, "tempo_bpm": 120,
+                    "step_beats": 0.5, "note_length_beats": 0.25, "groove": "shuffle",
+                    "rows": [{"pitch": 42, "grid": "xxxx"}]})
+shuffle = (ok("list_midi_notes", {"track": 0, "item": 3}) or {}).get("notes", [])
+check("drum_pattern shuffle places off-beats at 66.7% of the pair",
+      len(shuffle) == 4
+      and abs(shuffle[1].get("start_seconds", 0) - 16.3335) < 0.01
+      and abs(shuffle[3].get("start_seconds", 0) - 16.8335) < 0.01, shuffle)
 # MIDI editing (#20).
 done = ok("edit_midi", {"track": 0, "item": 0, "operation": "legato"}) or {}
 legato = (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])

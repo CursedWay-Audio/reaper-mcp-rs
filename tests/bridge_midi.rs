@@ -569,6 +569,36 @@ fn drum_pattern_notes_round_trip_through_the_fake_bridge() {
 }
 
 #[test]
+fn drum_pattern_applies_shuffle_groove_through_the_fake_bridge() {
+    let reaper = reaper!();
+    reaper.tracks(&["Grid"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 4.0, "end_seconds": 6.0}),
+    );
+    let args: DrumPatternArgs = serde_json::from_value(json!({
+        "track": 0,
+        "item": 0,
+        "start_seconds": 4.0,
+        "tempo_bpm": 120.0,
+        "step_beats": 0.5,
+        "note_length_beats": 0.25,
+        "groove": "shuffle",
+        "rows": [{"pitch": 42, "grid": "xxxx"}]
+    }))
+    .unwrap();
+
+    let result = drum_pattern(&reaper.client, &args).unwrap();
+
+    assert_eq!(result["added"], 4);
+    let notes = list_notes(&reaper);
+    assert_eq!(notes.len(), 4);
+    for (note, expected) in notes.iter().zip([4.0, 4.3335, 4.5, 4.8335]) {
+        approx(&note["start_seconds"], expected);
+    }
+}
+
+#[test]
 fn drum_pattern_rejects_invalid_grid_without_writing_to_the_fake_bridge() {
     let reaper = reaper!();
     reaper.tracks(&["Grid"]);

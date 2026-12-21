@@ -41,6 +41,9 @@ pub struct DrumPatternArgs {
     /// 50 is straight (default), 66.7 is triplet, up to 75. Note lengths are unchanged.
     #[serde(default)]
     pub swing: Option<f64>,
+    /// Named groove applied as swing. `shuffle` places off-beats at 66.7% of each pair.
+    #[serde(default)]
+    pub groove: Option<String>,
     /// Rows with explicit MIDI pitch and equal-length `x`/`-` grid.
     pub rows: Vec<DrumPatternRow>,
 }
@@ -55,6 +58,17 @@ fn swung_step(step: usize, swing: f64) -> f64 {
         (step - 1) as f64 + 2.0 * swing / 100.0
     } else {
         step as f64
+    }
+}
+
+fn resolve_swing(swing: Option<f64>, groove: Option<&str>) -> Result<f64, String> {
+    if swing.is_some() && groove.is_some() {
+        return Err("swing and groove cannot be used together".into());
+    }
+    match groove {
+        Some("shuffle") => Ok(66.7),
+        Some(name) => Err(format!("unsupported groove '{name}'")),
+        None => Ok(swing.unwrap_or(50.0)),
     }
 }
 
@@ -78,7 +92,7 @@ pub(crate) fn plan(args: &DrumPatternArgs) -> Result<Vec<MidiNote>, String> {
     if !(1..=127).contains(&args.velocity) {
         return Err("velocity must be from 1 to 127".into());
     }
-    let swing = args.swing.unwrap_or(50.0);
+    let swing = resolve_swing(args.swing, args.groove.as_deref())?;
     if !(50.0..=75.0).contains(&swing) {
         return Err("swing must be from 50 to 75 percent".into());
     }
