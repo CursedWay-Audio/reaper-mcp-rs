@@ -24,7 +24,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent."
+        description = "Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by_regions true to return the same analysis for each named project region with absolute bounds; a region that cannot be read carries an error instead of its metrics."
     )]
     async fn analyze_track(
         &self,
@@ -32,7 +32,11 @@ impl ReaperMcp {
     ) -> CallToolResult {
         let bridge = self.bridge.clone();
         let windows = args.peak_windows.unwrap_or(PEAK_WINDOWS);
-        run_blocking(move || reaper_audio::analyze(&bridge, to_args(&args), windows)).await
+        let by_regions = args.by_regions.unwrap_or(false);
+        run_blocking(move || {
+            reaper_audio::analyze_track(&bridge, to_args(&args), windows, by_regions)
+        })
+        .await
     }
 
     #[tool(

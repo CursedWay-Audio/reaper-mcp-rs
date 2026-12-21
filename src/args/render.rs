@@ -253,6 +253,9 @@ pub(crate) struct SplitAtTransientsArgs {
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct AnalyzeTrackArgs {
     pub(crate) track: i32,
+    /// Analyse each named project region separately instead of the full track (default false).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) by_regions: Option<bool>,
     /// Start in project seconds; default: the project start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) start_seconds: Option<f64>,
