@@ -4,7 +4,11 @@
 mod common;
 
 use common::FakeReaper;
-use reaper_mcp_rs::{chords, reaper_chords};
+use reaper_mcp_rs::{
+    chords,
+    drum_pattern::{drum_pattern, DrumPatternArgs},
+    reaper_chords,
+};
 use serde_json::{json, Value};
 
 fn approx(value: &Value, expected: f64) {
@@ -522,4 +526,67 @@ fn chord_progression_with_a_bad_chord_creates_no_item() {
     assert!(error.to_string().contains("Hm7"), "{error}");
     let items = reaper.ok("list_items", json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 0, "{items}");
+}
+
+#[test]
+fn drum_pattern_notes_round_trip_through_the_fake_bridge() {
+    let reaper = reaper!();
+    reaper.tracks(&["Grid"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 4.0, "end_seconds": 6.0}),
+    );
+    let args: DrumPatternArgs = serde_json::from_value(json!({
+        "track": 0,
+        "item": 0,
+        "start_seconds": 4.0,
+        "tempo_bpm": 120.0,
+        "step_beats": 0.5,
+        "note_length_beats": 0.25,
+        "rows": [
+            {"pitch": 36, "grid": "x--x"},
+            {"pitch": 42, "grid": "-x-x"}
+        ]
+    }))
+    .unwrap();
+
+    let result = drum_pattern(&reaper.client, &args).unwrap();
+
+    assert_eq!(result["added"], 4);
+    let notes = list_notes(&reaper);
+    assert_eq!(notes.len(), 4);
+    assert_eq!(
+        notes
+            .iter()
+            .map(|note| note["pitch"].as_i64().unwrap())
+            .collect::<Vec<_>>(),
+        [36, 42, 36, 42]
+    );
+    approx(&notes[0]["start_seconds"], 4.0);
+    approx(&notes[1]["start_seconds"], 4.25);
+    approx(&notes[2]["start_seconds"], 4.75);
+    approx(&notes[3]["start_seconds"], 4.75);
+}
+
+#[test]
+fn drum_pattern_rejects_invalid_grid_without_writing_to_the_fake_bridge() {
+    let reaper = reaper!();
+    reaper.tracks(&["Grid"]);
+    reaper.ok(
+        "create_midi_item",
+        json!({"track": 0, "start_seconds": 4.0, "end_seconds": 6.0}),
+    );
+    let args: DrumPatternArgs = serde_json::from_value(json!({
+        "track": 0,
+        "item": 0,
+        "start_seconds": 4.0,
+        "tempo_bpm": 120.0,
+        "step_beats": 0.5,
+        "note_length_beats": 0.25,
+        "rows": [{"pitch": 36, "grid": "x?"}]
+    }))
+    .unwrap();
+
+    assert!(drum_pattern(&reaper.client, &args).is_err());
+    assert!(list_notes(&reaper).is_empty());
 }

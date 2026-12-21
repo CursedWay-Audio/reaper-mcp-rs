@@ -1,6 +1,6 @@
 # Tool reference
 
-All 154 tools with their arguments, generated from the tool definitions. To change a
+All 155 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -342,6 +342,21 @@ Everything that sets the level and sound of one track: fader, pan, whole-chain F
 | Argument | Type | Description |
 |---|---|---|
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
+## `drum_pattern`
+
+Add a grid-based MIDI pattern to an existing item. Each row gives an explicit MIDI pitch and an equal-length grid of x hits and - rests; beat timing uses the supplied tempo, start, step and note length.
+
+| Argument | Type | Description |
+|---|---|---|
+| `item` (required) | integer | Zero-based MIDI item index on the track. |
+| `note_length_beats` (required) | number | Note duration in quarter-note beats; must not exceed `step_beats`. |
+| `rows` (required) | array | Rows with explicit MIDI pitch and equal-length `x`/`-` grid. |
+| `start_seconds` (required) | number | Pattern start in project seconds. |
+| `step_beats` (required) | number | Distance between grid cells in quarter-note beats. |
+| `tempo_bpm` (required) | number | Tempo used to convert beat positions to seconds. |
+| `track` (required) | integer | Zero-based track index. |
+| `velocity` | integer | MIDI velocity, 1-127 (default 100). |
 
 ## `edit_midi`
 
