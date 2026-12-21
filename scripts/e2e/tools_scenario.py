@@ -225,6 +225,13 @@ ok("run_action", {"command_id": 40001})  # Track: Insert new track
 check("run_action inserted a track", len(ok("list_tracks") or []) == before + 1, before)
 deleted = ok("delete_track", {"track": before}) or {}
 check("delete_track removed it", deleted.get("track_count") == before, deleted)
+# Glue two clips on a scratch track, then remove it
+ok("create_track", {"name": "Glue"})
+for position in (0, 30):
+    ok("insert_media", {"track": before, "path": os.path.join(audio, "Gtr L.wav"), "position": position})
+glued = ok("glue_items", {"track": before, "items": [0, 1]}) or {}
+check("glue_items merged two items into one", glued.get("items_glued") == 2 and glued.get("length", 0) > 30, glued)
+ok("delete_track", {"track": before})
 reloaded = ok("reload_bridge") or {}
 check("the bridge reloaded its handlers", reloaded.get("reloaded") is True, reloaded)
 check("the bridge still answers after the reload", (ok("health") or {}).get("connected") is True)

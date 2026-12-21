@@ -174,8 +174,9 @@ and shape: `linear`, `fast_start`, `fast_end`, `fast_start_steep`, `fast_end_ste
 and its pitch in semitones; `list_items` reports them.
 
 Takes: `list_takes`, `add_take` (another file as a new take; the active take stays unless
-`activate`), `reverse_items` (reverse the active take as a new take, keeping the original) and
-`set_active_take`. Stretch markers (`list_stretch_markers`, `set_stretch_markers`)
+`activate`), `reverse_items` (reverse the active take as a new take, keeping the original),
+`glue_items` (glue the given items of one track into one new item, rendered with their FX; the glued
+item ends up selected, other items keep their selection) and `set_active_take`. Stretch markers (`list_stretch_markers`, `set_stretch_markers`)
 pin a source position to a position on the item, so the audio between markers stretches; take
 markers (`list_take_markers`, `set_take_markers`) are named points in a take's source. Both set
 tools replace the markers of the active take; an empty list removes them.

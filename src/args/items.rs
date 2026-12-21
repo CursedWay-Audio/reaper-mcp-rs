@@ -279,3 +279,11 @@ pub(crate) struct ImportMidiArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) import_tempo_map: Option<bool>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct GlueItemsArgs {
+    /// Zero-based track index.
+    pub(crate) track: i32,
+    /// Zero-based indexes of the items to glue (`list_items`).
+    pub(crate) items: Vec<i32>,
+}

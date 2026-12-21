@@ -144,21 +144,22 @@ handlers.list_takes = function(args)
   return describe_takes(resolve_item(args))
 end
 
-local function reverse_items_action()
+-- Action ids are stable across platforms and languages; names are localized, so resolve by id.
+local function require_action(command, label)
   local index = 0
   while true do
-    local command = reaper.kbd_enumerateActions(0, index)
-    if command == 0 then break end
-    if command == 40270 then return command end
+    local found = reaper.kbd_enumerateActions(0, index)
+    if found == 0 then break end
+    if found == command then return command end
     index = index + 1
   end
-  error("REAPER action 40270 (Reverse items to new take) is unavailable", 0)
+  error("REAPER action " .. command .. " (" .. label .. ") is unavailable", 0)
 end
 
 -- Reverse only the requested item, while restoring the project's existing item selection.
 handlers.reverse_items = function(args)
   local item = resolve_item(args)
-  local command = reverse_items_action()
+  local command = require_action(40270, "Reverse items to new take")
   local count = reaper.CountMediaItems(0)
   local selected = {}
   for index = 0, count - 1 do
@@ -181,6 +182,58 @@ handlers.reverse_items = function(args)
     end
     reaper.UpdateItemInProject(item)
     return describe_takes(item)
+  end)
+end
+
+-- Glues the chosen items of one track into one new item (action 41588, "Glue items, ignoring time
+-- selection": the result is rendered with the takes' FX). Other items keep their selection; the
+-- glued item ends up selected.
+handlers.glue_items = function(args)
+  local track = resolve_track(args.track)
+  if type(args.items) ~= "table" or #args.items == 0 then error("items must be a non-empty list", 0) end
+  local command = require_action(41588, "Glue items, ignoring time selection")
+  local total = reaper.CountTrackMediaItems(track)
+  local sources, chosen = {}, {}
+  for _, index in ipairs(args.items) do
+    local i = require_int(index, "items", 0)
+    if i >= total then error("item " .. i .. " is out of range", 0) end
+    local item = reaper.GetTrackMediaItem(track, i)
+    if not chosen[item] then
+      chosen[item] = true
+      sources[#sources + 1] = item
+    end
+  end
+  local others = {}
+  for index = 0, reaper.CountMediaItems(0) - 1 do
+    local item = reaper.GetMediaItem(0, index)
+    if not chosen[item] then others[#others + 1] = { item = item, selected = reaper.GetMediaItemInfo_Value(item, "B_UISEL") } end
+  end
+  return undo("glue items", function()
+    local glued
+    local ok, failure = pcall(function()
+      for _, entry in ipairs(others) do reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", 0) end
+      for _, item in ipairs(sources) do reaper.SetMediaItemInfo_Value(item, "B_UISEL", 1) end
+      reaper.Main_OnCommand(command, 0)
+      -- Only the glued item is selected now; read it before the other selection comes back.
+      for index = 0, reaper.CountTrackMediaItems(track) - 1 do
+        local item = reaper.GetTrackMediaItem(track, index)
+        if reaper.GetMediaItemInfo_Value(item, "B_UISEL") == 1 then
+          if glued then error("REAPER glued more than one item", 0) end
+          glued = { item = index, handle = item }
+        end
+      end
+    end)
+    for _, entry in ipairs(others) do
+      reaper.SetMediaItemInfo_Value(entry.item, "B_UISEL", entry.selected)
+    end
+    if not ok then error(failure, 0) end
+    if not glued then error("REAPER did not create a glued item", 0) end
+    return {
+      item = glued.item,
+      items_glued = #sources,
+      position = reaper.GetMediaItemInfo_Value(glued.handle, "D_POSITION"),
+      length = reaper.GetMediaItemInfo_Value(glued.handle, "D_LENGTH"),
+    }
   end)
 end
 
