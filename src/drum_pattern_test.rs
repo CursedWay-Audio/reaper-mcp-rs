@@ -133,3 +133,47 @@ fn swing_outside_fifty_to_seventy_five_is_rejected() {
         .map_or(true, |args| plan(&args).is_err()));
     }
 }
+
+#[test]
+fn shuffle_groove_places_odd_steps_at_two_thirds_of_the_pair() {
+    let args: DrumPatternArgs = serde_json::from_value(json!({
+        "track": 0, "item": 0, "start_seconds": 0.0, "tempo_bpm": 120.0,
+        "step_beats": 0.5, "note_length_beats": 0.25, "groove": "shuffle",
+        "rows": [{"pitch": 42, "grid": "xxxx"}]
+    }))
+    .unwrap();
+
+    let starts: Vec<f64> = plan(&args)
+        .unwrap()
+        .iter()
+        .map(|note| note.start_seconds)
+        .collect();
+    for (actual, expected) in starts.iter().zip([0.0, 0.3335, 0.5, 0.8335]) {
+        assert!((actual - expected).abs() < 1e-9, "{starts:?}");
+    }
+}
+
+#[test]
+fn rejects_unsupported_groove_and_explicit_swing_with_groove() {
+    for (input, expected_error) in [
+        (
+            json!({
+            "track": 0, "item": 0, "start_seconds": 0.0, "tempo_bpm": 120.0,
+            "step_beats": 0.5, "note_length_beats": 0.25, "groove": "unknown",
+            "rows": [{"pitch": 42, "grid": "xx"}]
+            }),
+            "unsupported groove 'unknown'",
+        ),
+        (
+            json!({
+            "track": 0, "item": 0, "start_seconds": 0.0, "tempo_bpm": 120.0,
+            "step_beats": 0.5, "note_length_beats": 0.25, "swing": 60.0,
+            "groove": "shuffle", "rows": [{"pitch": 42, "grid": "xx"}]
+            }),
+            "swing and groove cannot be used together",
+        ),
+    ] {
+        let args: DrumPatternArgs = serde_json::from_value(input).unwrap();
+        assert_eq!(plan(&args).unwrap_err(), expected_error);
+    }
+}
