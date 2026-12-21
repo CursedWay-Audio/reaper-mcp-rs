@@ -138,7 +138,9 @@ local fake_actions = {
   { id = 1016, name = "Transport: Stop" },
   { id = 40001, name = "Track: Insert new track" },
   { id = 40270, name = "Élément : Inverser les éléments en nouvelle prise" },
-  { id = 41588, name = "Élément : Coller les éléments, en ignorant la sélection temporelle" },
+  { id = 40362, name = "Élément : Coller les éléments, en ignorant la sélection temporelle" },
+  -- Not the one glue_items wants: it expands to the time selection, so the fake leaves it inert.
+  { id = 41588, name = "Élément : Coller les éléments, en étendant à la sélection temporelle le cas échéant" },
   { id = 40364, name = "Options: Toggle metronome", toggle = 0 },
   { id = 55001, name = "Script: my_script.lua", named = "RS1234abcd" },
 }
@@ -339,7 +341,7 @@ fake = {
           end
         end
       end
-    elseif command == 41588 then
+    elseif command == 40362 then
       for _, track in ipairs(project.tracks) do
         local first, last, selected = math.huge, -math.huge, {}
         for _, item in ipairs(track.items) do

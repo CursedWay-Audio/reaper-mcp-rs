@@ -185,13 +185,13 @@ handlers.reverse_items = function(args)
   end)
 end
 
--- Glues the chosen items of one track into one new item (action 41588, "Glue items, ignoring time
+-- Glues the chosen items of one track into one new item (action 40362, "Glue items, ignoring time
 -- selection": the result is rendered with the takes' FX). Other items keep their selection; the
 -- glued item ends up selected.
 handlers.glue_items = function(args)
   local track = resolve_track(args.track)
   if type(args.items) ~= "table" or #args.items == 0 then error("items must be a non-empty list", 0) end
-  local command = require_action(41588, "Glue items, ignoring time selection")
+  local command = require_action(40362, "Glue items, ignoring time selection")
   local total = reaper.CountTrackMediaItems(track)
   local sources, chosen = {}, {}
   for _, index in ipairs(args.items) do
