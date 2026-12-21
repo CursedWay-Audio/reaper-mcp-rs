@@ -24,7 +24,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by_regions true to return the same analysis for each named project region with absolute bounds."
+        description = "Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated loudness, loudness range, sample peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by_regions true to return the same analysis for each named project region with absolute bounds; a region that cannot be read carries an error instead of its metrics."
     )]
     async fn analyze_track(
         &self,

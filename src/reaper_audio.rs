@@ -157,16 +157,16 @@ pub fn analyze_track(
             let mut region_args = args.clone();
             region_args["start_seconds"] = json!(region.start);
             region_args["end_seconds"] = json!(region.end);
-            let mut result = analyze(bridge, region_args, peak_windows)?;
-            let fields = result
-                .as_object_mut()
-                .ok_or_else(|| anyhow!("analysis is not an object"))?;
-            fields.insert("name".into(), json!(region.name));
-            fields.insert("start_seconds".into(), json!(region.start));
-            fields.insert("end_seconds".into(), json!(region.end));
-            Ok(result)
+            let mut result = analyze(bridge, region_args, peak_windows)
+                .unwrap_or_else(|error| json!({"error": error.to_string()}));
+            if let Some(fields) = result.as_object_mut() {
+                fields.insert("name".into(), json!(region.name));
+                fields.insert("start_seconds".into(), json!(region.start));
+                fields.insert("end_seconds".into(), json!(region.end));
+            }
+            result
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<Vec<_>>();
     Ok(json!({"source": "track", "track": args["track"], "regions": regions}))
 }
 
