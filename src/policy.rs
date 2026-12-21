@@ -43,6 +43,7 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "get_tempo_map",
     "get_track",
     "get_track_groups",
+    "get_track_meters",
     "get_transport",
     "health",
     "inspect_reaper_windows",

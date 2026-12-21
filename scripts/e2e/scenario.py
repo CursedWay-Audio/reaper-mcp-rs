@@ -350,6 +350,14 @@ if len(level) == 3:
 # Transport, cursor, ranges and undo (#16).
 state = ok("get_transport") or {}
 check("transport is stopped", state.get("state") == "stopped", state.get("state"))
+meters = ok("get_track_meters", {"tracks": [-1]}) or {}
+check("meters say they are idle when stopped", meters.get("playing") is False and "note" in meters, meters)
+ok("transport", {"action": "play"})
+meters = ok("get_track_meters", {"tracks": [-1], "reset_hold": True}) or {}
+master = (meters.get("tracks") or [{}])[0]
+check("meters read the master while playing", meters.get("playing") is True and master.get("track") == -1
+      and isinstance(master.get("peak_db"), (int, float)) and isinstance(master.get("hold_db"), (int, float)), meters)
+ok("transport", {"action": "stop"})
 state = ok("set_edit_cursor", {"bar": 2, "beat": 3}) or {}
 check("edit cursor at bar 2 beat 3", state.get("edit_cursor_bbt") == "2.3.00", state.get("edit_cursor_bbt"))
 state = ok("set_time_selection", {"loop": True, "start_bar": 1, "end_bar": 3}) or {}

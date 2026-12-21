@@ -1,6 +1,6 @@
 # Tool reference
 
-All 170 tools with their arguments, generated from the tool definitions. To change a
+All 171 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -623,6 +623,15 @@ List the track groups a track belongs to, with the parameters it leads and follo
 | Argument | Type | Description |
 |---|---|---|
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
+
+## `get_track_meters`
+
+Read the live peak meters while the project plays or records: per track and channel (the first eight) the current peak and the held peak in dB (-150 is silence), and the loudest of each. Playback only: when the transport is stopped or paused the meters do not move and the result says so. Pick tracks (-1 is the master) or read all; reset_hold clears the held peak after reading. Read only.
+
+| Argument | Type | Description |
+|---|---|---|
+| `reset_hold` | boolean | Clear the peak hold of the chosen tracks after reading it (default false). |
+| `tracks` | array | Track indexes from `list_tracks`; -1 is the master track. Default: every track. |
 
 ## `get_transport`
 

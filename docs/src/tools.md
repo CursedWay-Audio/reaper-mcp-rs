@@ -64,6 +64,9 @@ edit cursor in seconds and bar.beat, the time selection, the loop range and whet
 `set_edit_cursor` moves the cursor to seconds or to a bar and beat; `set_time_selection` sets or
 clears the time selection, or with `loop` the loop range, by seconds or bars. With REAPER's default
 setting the loop points are linked to the time selection, so the other range follows.
+`get_track_meters` reads the live peak and peak hold of tracks (or the master) in dB, per channel,
+as REAPER's meters show them. It is for playback only: the meters move while the project plays or
+records, and a stopped or paused transport returns silence with a note saying so.
 
 `undo` and `redo` step through REAPER's undo history (`steps`, default one) and return the names of
 the steps, for example `MCP: rename track`, so an agent can take back its own edits.

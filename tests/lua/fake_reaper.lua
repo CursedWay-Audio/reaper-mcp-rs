@@ -215,6 +215,22 @@ fake = {
     if value >= 0 then project["repeat"] = value == 1 end
     return project["repeat"] and 1 or 0
   end,
+  -- Meters: while playing, channel 1 peaks at half the fader gain and channel 2 at a quarter; the
+  -- hold keeps the loudest reading in dB (REAPER returns it as dB * 0.01, rounded to 0.01 dB).
+  Track_GetPeakInfo = function(track, channel)
+    if project.play_state & 1 == 0 then return 0 end
+    local gain = track.info.D_VOL or 1
+    local peak = (channel == 0 and 0.5 or 0.25) * gain
+    track.hold = track.hold or {}
+    local db = math.floor(20 * math.log(peak, 10) * 100 + 0.5) / 100
+    if track.hold[channel] == nil or db > track.hold[channel] then track.hold[channel] = db end
+    return peak
+  end,
+  Track_GetPeakHoldDB = function(track, channel, clear)
+    local held = (track.hold or {})[channel] or -150
+    if clear then track.hold[channel] = nil end
+    return held * 0.01
+  end,
   GetCursorPosition = function() return project.cursor end,
   SetEditCurPos = function(time) project.cursor = time end,
   -- Loop points linked to the time selection, REAPER's default: setting one sets both.

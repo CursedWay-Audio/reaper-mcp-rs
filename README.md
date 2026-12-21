@@ -61,7 +61,7 @@ agent to call `health`, or to describe the open project.
 | Area | Tools |
 |---|---|
 | Project | open, save, project tabs, notes and ExtState, sample rate, tempo map with time signatures, markers and regions (add, edit, delete), whole-project snapshot, transport, edit cursor, time selection and loop, undo and redo |
-| Tracks | create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, color, record arm, input and monitoring, automation mode, groups, selection, multi-output instruments |
+| Tracks | create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, color, record arm, input and monitoring, automation mode, groups, selection, multi-output instruments, live peak and hold meters (playback only) |
 | FX | add, remove, move, enable, parameters by name and displayed value, presets, pins, FX chains and track templates, containers, LFO and sidechain modulation, parameter links; the same on take FX |
 | Routing | sends with channels, mode, level and phase; hardware outputs |
 | Items | insert media, move by bars and beats or grid, split, fades, play rate and pitch, takes (including reversing and freezing FX to a new take), glue, stretch and take markers, slip, gain, take pan, channel mode, normalization |
@@ -73,7 +73,7 @@ agent to call `health`, or to describe the open project.
 ## REAPER API coverage
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
-(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 252 of them, about 34%.
+(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 254 of them, about 34%.
 The count understates what the tools can do, because REAPER exposes most track, item, take, send and
 project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. `scripts/check-api-coverage.py` keeps the numbers current.
@@ -82,7 +82,7 @@ project properties through a few generic `Get*Info_Value` / `GetSet*Info_String`
 |---|---|---|---|
 | Track FX (`TrackFX_*`) | 24 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain`, FX containers at any depth, parameter modulation (LFO, audio control signal) and parameter links | offline state, record-input FX, MIDI learn |
 | Take FX (`TakeFX_*`) | 24 / 43 | the FX tools with `item`: list, add, remove, move, enable, parameters by value, display value or text, presets, pins, FX envelopes, modulation and links | FX chain files and containers on takes, take FX for a take other than the active one |
-| Tracks | 22 / 64 | list, create, rename, delete, reorder, folders, fader, pan, mute, solo, phase, master send, channels, templates, color, record arm, record input, monitoring and record mode, automation mode, track groups, selection of tracks and items, project play rate | track visibility, layouts, track UI state |
+| Tracks | 24 / 64 | list, create, rename, delete, reorder, folders, fader, pan, mute, solo, live peak and hold meters, phase, master send, channels, templates, color, record arm, record input, monitoring and record mode, automation mode, track groups, selection of tracks and items, project play rate | track visibility, layouts, track UI state |
 | Sends and receives | 5 / 15 | list, create, edit (level, pan, channels, mode, mute, phase), remove; hardware outputs the same way | the send UI functions (the `*UI*` variants for control surfaces) |
 | Media items and takes | 32 / 57 | list, insert media, move by musical time, position, length, offset, gain, take pan, channel mode, source, delete, normalize, split, fades, play rate and pitch, takes and the active take, take FX (see Take FX) | item lanes, item locks |
 | MIDI | 25 / 75 | create grid-based patterns with explicit MIDI pitches; read track note maps (drum map discovery); create MIDI items; copy items between open projects; export and import .mid files; list, add, change and delete notes; transpose and snap notes to scale; legato, velocity scale and ramp, and overlap removal; CC with shapes, pitch bend, program change, channel pressure, poly aftertouch, text, lyric and sysex events; quantize and humanize; list MIDI inputs | MIDI editor actions and lyrics tracks |

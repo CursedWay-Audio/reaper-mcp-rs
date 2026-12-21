@@ -136,3 +136,58 @@ fn undo_and_redo_report_the_steps_by_name() {
     );
     assert_eq!(undone["next_undo"], Value::Null);
 }
+
+#[test]
+fn track_meters_report_peak_and_hold_while_playing() {
+    let reaper = reaper!();
+    reaper.tracks(&["Bass", "Keys"]);
+    reaper.ok("transport", json!({ "action": "play" }));
+    let meters = reaper.ok("get_track_meters", json!({}));
+    assert_eq!(meters["playing"], true);
+    let tracks = meters["tracks"].as_array().unwrap();
+    assert_eq!(tracks.len(), 2);
+    assert_eq!(tracks[1]["name"], "Keys");
+    let left = &tracks[0]["channels"][0];
+    approx(&left["peak_db"], -6.020599913279624);
+    approx(&left["hold_db"], -6.02);
+    approx(&tracks[0]["peak_db"], -6.020599913279624);
+    assert_eq!(tracks[0]["channels"].as_array().unwrap().len(), 2);
+    assert!(meters.get("note").is_none(), "{meters}");
+}
+
+#[test]
+fn track_meters_pick_tracks_reset_hold_and_follow_the_fader() {
+    let reaper = reaper!();
+    reaper.tracks(&["Bass", "Keys"]);
+    reaper.ok("set_track", json!({ "track": 1, "volume_db": -6.0 }));
+    reaper.ok("transport", json!({ "action": "play" }));
+    let meters = reaper.ok("get_track_meters", json!({ "tracks": [1, -1] }));
+    let tracks = meters["tracks"].as_array().unwrap();
+    assert_eq!(tracks.len(), 2);
+    assert_eq!(tracks[0]["track"], 1);
+    assert_eq!(tracks[1]["track"], -1);
+    approx(&tracks[0]["peak_db"], -12.020599913279624);
+    // The hold keeps the loudest level until it is reset.
+    reaper.ok("set_track", json!({ "track": 1, "volume_db": -20.0 }));
+    let held = reaper.ok("get_track_meters", json!({ "tracks": [1] }));
+    approx(&held["tracks"][0]["channels"][0]["hold_db"], -12.02);
+    let reset = reaper.ok(
+        "get_track_meters",
+        json!({ "tracks": [1], "reset_hold": true }),
+    );
+    approx(&reset["tracks"][0]["channels"][0]["hold_db"], -12.02);
+    let after = reaper.ok("get_track_meters", json!({ "tracks": [1] }));
+    approx(&after["tracks"][0]["channels"][0]["hold_db"], -26.02);
+}
+
+#[test]
+fn track_meters_say_they_are_silent_when_nothing_plays() {
+    let reaper = reaper!();
+    reaper.tracks(&["Bass"]);
+    let meters = reaper.ok("get_track_meters", json!({}));
+    assert_eq!(meters["playing"], false);
+    assert!(meters["note"].as_str().unwrap().contains("playback"));
+    assert!(meters["tracks"][0]["peak_db"].as_f64().unwrap() <= -150.0);
+    let error = reaper.call_err("get_track_meters", json!({ "tracks": [9] }));
+    assert!(error.contains("out of range"), "{error}");
+}
