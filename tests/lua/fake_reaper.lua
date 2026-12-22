@@ -830,7 +830,10 @@ fake = {
     return take
   end,
   GetMediaItemNumTakes = function(item) return #item.takes end,
-  GetMediaItemTake = function(item, index) return item.takes[index + 1] end,
+  GetMediaItemTake = function(item, index)
+    local take = item.takes[index + 1]
+    if take and not take.empty then return take end
+  end,
   SetActiveTake = function(take) take.item.active = take end,
   -- Splits like REAPER: the right part starts at `time` and plays on in the source.
   SplitMediaItem = function(item, time)
@@ -881,16 +884,27 @@ fake = {
   end,
   DeleteTakeMarker = function(take, index) return table.remove(take.markers, index + 1) ~= nil end,
   SetMediaItemTake_Source = function(take, source)
+    -- A file named empty.lane turns the take into an empty take lane (#227).
+    take.empty = source.path:match("empty%.lane$") ~= nil
     take.source = source
     take.name = source.path:match("[^/]*$")
   end,
   GetMediaItemTake_Source = function(take) return take.source end,
-  GetActiveTake = function(item) return item.active or item.takes[1] end,
+  GetActiveTake = function(item)
+    local take = item.active or item.takes[1]
+    if take and not take.empty then return take end
+  end,
   GetTakeName = function(take) return take.name end,
   GetMediaItemTakeInfo_Value = function(take, key) return take.info[key] or 0 end,
   SetMediaItemTakeInfo_Value = function(take, key, value) take.info[key] = value return true end,
   GetMediaItemInfo_Value = function(item, key)
     if key == "B_UISEL" then return item.selected and 1 or 0 end
+    if key == "I_CURTAKE" then
+      for i, take in ipairs(item.takes) do
+        if take == item.active then return i - 1 end
+      end
+      return 0
+    end
     return item.info[key] or 0
   end,
   SetMediaItemInfo_Value = function(item, key, value)

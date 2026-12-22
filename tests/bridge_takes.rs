@@ -414,6 +414,39 @@ fn takes_are_listed_and_the_active_one_can_be_chosen() {
 }
 
 #[test]
+fn an_empty_take_lane_is_listed_and_can_be_the_active_one() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let add = |name: &str, activate: bool| {
+        let path = reaper.dir.join(name);
+        std::fs::write(&path, b"x").unwrap();
+        reaper.ok(
+            "add_take",
+            json!({"track": 0, "item": 0, "path": path.to_str().unwrap(), "activate": activate}),
+        )
+    };
+    add("empty.lane", false);
+    let takes = add("other.wav", false);
+    assert_eq!(takes.as_array().unwrap().len(), 3);
+    assert_eq!(takes[0]["active"], true);
+    assert_eq!(
+        takes[1],
+        json!({"index": 1, "empty": true, "active": false})
+    );
+    assert_eq!(takes[2]["name"], "other.wav");
+
+    add("empty.lane", true);
+    let takes = reaper.ok("list_takes", json!({"track": 0, "item": 0}));
+    let active: Vec<_> = takes
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| &t["active"])
+        .collect();
+    assert_eq!(active, [false, false, false, true]);
+}
+
+#[test]
 fn stretch_markers_are_set_listed_and_cleared() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);

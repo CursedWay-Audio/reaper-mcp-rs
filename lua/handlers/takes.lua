@@ -124,18 +124,23 @@ handlers.split_item = function(args)
   end)
 end
 
+-- An empty take lane has no take object; it is still listed, so the indexes match REAPER's.
 local function describe_takes(item)
-  local active = reaper.GetActiveTake(item)
+  local current = reaper.GetMediaItemInfo_Value(item, "I_CURTAKE")
   local takes = {}
   for i = 0, reaper.GetMediaItemNumTakes(item) - 1 do
     local take = reaper.GetMediaItemTake(item, i)
-    local source = reaper.GetMediaItemTake_Source(take)
-    takes[#takes + 1] = {
-      index = i,
-      name = reaper.GetTakeName(take),
-      active = take == active,
-      source = source and reaper.GetMediaSourceFileName(source, "") or nil,
-    }
+    if take then
+      local source = reaper.GetMediaItemTake_Source(take)
+      takes[#takes + 1] = {
+        index = i,
+        name = reaper.GetTakeName(take),
+        active = i == current,
+        source = source and reaper.GetMediaSourceFileName(source, "") or nil,
+      }
+    else
+      takes[#takes + 1] = { index = i, empty = true, active = i == current }
+    end
   end
   return takes
 end
