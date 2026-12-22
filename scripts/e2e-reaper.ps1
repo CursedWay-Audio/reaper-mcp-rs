@@ -167,6 +167,8 @@ try {
     Write-Host '== projects that open a blocking window'
     if ((Invoke-Python (Join-Path $scenarios 'dialogs_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
 
+    Write-Host '== call log scenario'
+    if ((Invoke-Python (Join-Path $scenarios 'call_log_scenario.py') $server $ipc) -ne 0) { $status = 1 }
     Write-Host '== several instances and clients scenario'
     $env:REAPER_MCP_DIR = $ipcB
     $second = Start-Process -FilePath $reaperExe -WorkingDirectory $ReaperDir -PassThru -ArgumentList (Get-ReaperArguments)

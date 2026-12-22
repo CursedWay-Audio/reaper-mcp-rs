@@ -35,6 +35,8 @@ The server and the bridge exchange files in the IPC directory:
 | `response.json` | bridge | `{"id": "<same uuid>", "ok": true, "result": …}` or `{"id": …, "ok": false, "error": "…"}` |
 | `heartbeat` | bridge | Unix time in seconds, rewritten every second |
 | `generation` | bridge | ID of the running bridge copy; a newer copy makes the older one stop |
+| `calls.log` | bridge | The last 200 calls, tab-separated: Unix time, status, milliseconds, command |
+| `paused` | log window | Empty file; while it exists the bridge refuses commands that may change something |
 
 Both sides publish files with an atomic rename, so the other side never reads half a file. The
 server serializes requests and removes a request that timed out.

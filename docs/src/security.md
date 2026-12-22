@@ -45,6 +45,10 @@ What these do not cover: REAPER itself still reads the media and plugins a proje
 and a render without a directory argument (for example one started through an action) writes where
 the project's render settings say. With `REAPER_MCP_ALLOW_ACTIONS=0` the agent cannot start one.
 
+The pause switch of the [call log window](tools.md#the-call-log-window) stops the bridge from
+running changes while you look. It is the `paused` file in the IPC directory, so a program with
+access to your files can remove it; to restrict an agent use `REAPER_MCP_READ_ONLY`.
+
 ## Recommendations
 
 - Back up projects before letting an agent work on them, or work on a copy.

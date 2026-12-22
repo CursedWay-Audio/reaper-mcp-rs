@@ -13,6 +13,7 @@
 | `src/reaper_host.rs` | Windows-only helpers that work without the bridge. |
 | `lua/reaper_mcp_bridge.lua` | The loop inside REAPER: reads requests, runs handlers, writes responses and the heartbeat. |
 | `lua/reaper_mcp_handlers.lua`, `lua/handlers/` | One handler per command, grouped by area (`project`, `tracks`, `items`, `fx`, `envelopes`, `render`); shared helpers in `support.lua`. Reloadable with `reload_bridge`. |
+| `lua/call_log.lua`, `lua/reaper_mcp_log_window.lua` | The call log with its pause switch, and the window that shows it. |
 | `tests/lua/fake_reaper.lua` | In-memory fake of the ReaScript API for tests. |
 | `docs/` | This book (mdBook). |
 
