@@ -142,12 +142,7 @@ fn a_paused_bridge_allows_what_a_read_only_server_allows() {
         .0;
     let mut reads: Vec<&str> = list.split_whitespace().collect();
     // Commands the server sends on behalf of reading tools.
-    for internal in [
-        "get_track_state_chunk",
-        "list_mixer_snapshots",
-        "read_audio",
-        "reload",
-    ] {
+    for internal in ["get_track_state_chunk", "read_audio", "reload"] {
         let index = reads
             .iter()
             .position(|name| *name == internal)
