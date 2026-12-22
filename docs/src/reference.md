@@ -47,7 +47,7 @@ Add notes to an existing MIDI item (times in project seconds).
 
 ## `add_take`
 
-Add a take that plays another audio file to an item (for comp takes or alternatives). The active take stays unless activate is true. Returns the takes.
+Add a take that plays another audio file to an item (for comp takes or alternatives). The active take, or active empty take lane, stays unless activate is true. Returns the takes.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1305,7 +1305,7 @@ Switch a toggle action on or off: it runs only when its state differs from the o
 
 ## `set_active_take`
 
-Choose the active take of an item by its index from list_takes. Returns the takes.
+Choose the active take of an item by its index from list_takes, an empty take lane included. Returns the takes.
 
 | Argument | Type | Description |
 |---|---|---|

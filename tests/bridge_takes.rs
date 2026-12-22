@@ -446,6 +446,59 @@ fn an_empty_take_lane_is_listed_and_can_be_the_active_one() {
     assert_eq!(active, [false, false, false, true]);
 }
 
+/// One item whose takes are: clip.wav, an empty lane, other.wav; the first is active.
+fn with_an_empty_lane(reaper: &FakeReaper) {
+    with_item(reaper, 0.0);
+    for name in ["empty.lane", "other.wav"] {
+        let path = reaper.dir.join(name);
+        std::fs::write(&path, b"x").unwrap();
+        reaper.ok(
+            "add_take",
+            json!({"track": 0, "item": 0, "path": path.to_str().unwrap()}),
+        );
+    }
+}
+
+fn active_lanes(takes: &Value) -> Vec<bool> {
+    takes
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["active"].as_bool().unwrap())
+        .collect()
+}
+
+#[test]
+fn set_active_take_chooses_an_empty_lane_and_rejects_one_past_the_last() {
+    let reaper = reaper!();
+    with_an_empty_lane(&reaper);
+    let takes = reaper.ok("set_active_take", json!({"track": 0, "item": 0, "take": 1}));
+    assert_eq!(active_lanes(&takes), [false, true, false]);
+    let takes = reaper.ok("set_active_take", json!({"track": 0, "item": 0, "take": 2}));
+    assert_eq!(active_lanes(&takes), [false, false, true]);
+    let error = reaper.call_err("set_active_take", json!({"track": 0, "item": 0, "take": 3}));
+    assert!(error.ends_with("take index is out of range"), "{error}");
+}
+
+#[test]
+fn add_take_keeps_an_active_empty_lane_unless_asked_to_activate() {
+    let reaper = reaper!();
+    with_an_empty_lane(&reaper);
+    reaper.ok("set_active_take", json!({"track": 0, "item": 0, "take": 1}));
+    let path = reaper.dir.join("third.wav");
+    std::fs::write(&path, b"x").unwrap();
+    let takes = reaper.ok(
+        "add_take",
+        json!({"track": 0, "item": 0, "path": path.to_str().unwrap(), "activate": false}),
+    );
+    assert_eq!(active_lanes(&takes), [false, true, false, false]);
+    let takes = reaper.ok(
+        "add_take",
+        json!({"track": 0, "item": 0, "path": path.to_str().unwrap(), "activate": true}),
+    );
+    assert_eq!(active_lanes(&takes), [false, false, false, false, true]);
+}
+
 #[test]
 fn stretch_markers_are_set_listed_and_cleared() {
     let reaper = reaper!();

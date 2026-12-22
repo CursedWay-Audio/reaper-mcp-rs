@@ -51,7 +51,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Add a take that plays another audio file to an item (for comp takes or alternatives). The active take stays unless activate is true. Returns the takes."
+        description = "Add a take that plays another audio file to an item (for comp takes or alternatives). The active take, or active empty take lane, stays unless activate is true. Returns the takes."
     )]
     async fn add_take(&self, Parameters(args): Parameters<AddTakeArgs>) -> CallToolResult {
         bridge_tool(&self.bridge, "add_take", to_args(&args)).await
@@ -78,7 +78,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Choose the active take of an item by its index from list_takes. Returns the takes."
+        description = "Choose the active take of an item by its index from list_takes, an empty take lane included. Returns the takes."
     )]
     async fn set_active_take(
         &self,
