@@ -16,7 +16,7 @@ local response_path = ipc_dir .. separator .. "response.json"
 local heartbeat_path = ipc_dir .. separator .. "heartbeat"
 local last_heartbeat = 0
 local last_generation_check = 0
-local handlers
+local handlers, call_log, log_lines
 
 reaper.RecursiveCreateDirectory(ipc_dir, 0)
 local my_generation = string.format("%d-%d", os.time(), math.floor(reaper.time_precise() * 1000))
@@ -41,6 +41,7 @@ local function load_handlers()
   local loaded = assert(loadfile(handlers_path))(script_dir)
   if type(loaded) ~= "table" then error("handlers module did not return a table") end
   handlers = loaded
+  call_log = dofile(script_dir .. "/call_log.lua")
 end
 
 local function read_request()
@@ -121,6 +122,10 @@ local function run_request(request)
     response.error = "unknown command: " .. tostring(request.command)
     return response
   end
+  if call_log.paused(ipc_dir) and call_log.is_change(request.command, request.args or {}) then
+    response.error = "the user paused changes in REAPER's call log window: only reading tools run until they resume"
+    return response, "refused"
+  end
   local ok, result = pcall(handler, request.args or {})
   if ok then
     response.ok = true
@@ -130,6 +135,21 @@ local function run_request(request)
     response.error = (tostring(result):gsub("^[^\n]-%.lua:%d+: ", "", 1))
   end
   return response
+end
+
+-- Adds the call to the log. Only a known command name is kept (no arguments, no error text), and
+-- a failure to log is ignored: it must not affect the call.
+local function log_call(request, response, status, milliseconds)
+  local command = request.command
+  if command ~= "reload" and not handlers[command] then command = "unknown" end
+  if not status then
+    status = response.ok and "ok" or "error"
+    local results = response.ok and command == "batch" and response.result.results
+    for _, result in ipairs(results or {}) do
+      if not result.ok then status = "error" end
+    end
+  end
+  pcall(call_log.append, ipc_dir, log_lines, status, milliseconds, command)
 end
 
 local function superseded()
@@ -146,7 +166,12 @@ local function loop()
 
   local request = read_request()
   if request then
-    write_response(run_request(request))
+    local started = reaper.time_precise()
+    local response, status = run_request(request)
+    local milliseconds = (reaper.time_precise() - started) * 1000
+    write_response(response)
+    -- After the response, so the caller does not wait for the log.
+    log_call(request, response, status, milliseconds)
     -- Long commands (project load, render) stall the loop; refresh at once.
     write_heartbeat()
   end
@@ -154,5 +179,8 @@ local function loop()
 end
 
 load_handlers()
+log_lines = call_log.read(ipc_dir)
+-- Puts the log window into the action list.
+pcall(reaper.AddRemoveReaScript, true, 0, script_dir .. "/reaper_mcp_log_window.lua", true)
 write_text(generation_path, my_generation)
 loop()

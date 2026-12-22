@@ -51,6 +51,11 @@ class BuildIndex(unittest.TestCase):
         )
         self.assertEqual(sorted(urls), sorted(FILES))
 
+    def test_the_log_window_is_an_action_too(self):
+        sources = build(files=FILES + ["reaper_mcp_log_window.lua"]).findall(".//source")
+        mains = sorted(s.get("file") for s in sources if s.get("main"))
+        self.assertEqual(mains, ["reaper_mcp_bridge.lua", "reaper_mcp_log_window.lua"])
+
     def test_changelog_is_escaped_and_kept(self):
         self.assertEqual(build().findtext(".//changelog"), "### Features\n- a <b> & c")
 

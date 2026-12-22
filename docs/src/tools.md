@@ -21,6 +21,25 @@ visible owned dialogs of that REAPER (the process the heartbeat names) whose tit
 bridge script again in the REAPER behind the IPC directory (the process the heartbeat names), or
 starts that REAPER from `REAPER_MCP_REAPER_EXE` when it is not running. None of them terminates REAPER.
 
+## The call log window
+
+The action list in REAPER has `Script: reaper_mcp_log_window.lua` once the bridge has started. Its
+window lists the latest calls the bridge ran, newest first: time, status (`ok`, `error`, or
+`refused` while paused), duration in milliseconds and the command. **Pause changes** (or the P
+key) makes the bridge refuse every command that may change something, a `batch` with one in it
+included; the tools that read, the same ones as with `REAPER_MCP_READ_ONLY`, keep working. **Resume
+changes** lifts it. Closing the window (Esc) does not: the pause lasts, also across a restart of
+REAPER, until you resume.
+
+![The call log window, paused](img/call-log-window.png)
+
+- The log names the command the server sends to the bridge, which can differ from the tool: the
+  analysis of a track shows as `read_audio`. Tools that do not go through the bridge are not listed.
+- The log holds the last 200 calls and no arguments, results or error messages.
+- The pause takes effect at the next command. A tool that sends several commands may stop halfway
+  if you pause while it runs.
+- It is a switch for you, not a security boundary: see [Security](security.md).
+
 ## Projects and tabs
 
 `get_project_info` (name, tempo, time signature, track count, sample rate, length, and the play

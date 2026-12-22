@@ -97,6 +97,10 @@ fi
 echo "== remaining tools scenario"
 mkdir -p "$work/tools"
 python3 -I "$repo_root/scripts/e2e/tools_scenario.py" "$server" "$work/ipc" "$work/tools" || status=1
+echo "== call log and its window scenario"
+# REAPER_MCP_E2E_SCREENSHOT=<file.png> keeps a picture of the window.
+DISPLAY=":$display" python3 -I "$repo_root/scripts/e2e/call_log_scenario.py" "$server" "$work/ipc" \
+  "${REAPER_MCP_E2E_SCREENSHOT:-$work/call-log.png}" || status=1
 echo "== several instances and clients scenario"
 mkdir -p "$work/ipc-b"
 (cd "$reaper_dir" && exec env -u WAYLAND_DISPLAY DISPLAY=":$display" REAPER_MCP_DIR="$work/ipc-b" \

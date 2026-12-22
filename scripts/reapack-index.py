@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 LOADER = "reaper_mcp_bridge.lua"
+ACTIONS = (LOADER, "reaper_mcp_log_window.lua")  # listed in REAPER's action list
 DESCRIPTION = "Bridge between REAPER and the reaper-mcp-rs MCP server"
 
 
@@ -31,7 +32,7 @@ def build_index(repo: str, version: str, files: list[str], time: str, changelog:
     ET.SubElement(entry, "changelog").text = changelog
     for path in sorted(files):
         url = f"https://raw.githubusercontent.com/{repo}/v{version}/lua/{path}"
-        attrs = {"main": "main"} if path == LOADER else {}
+        attrs = {"main": "main"} if path in ACTIONS else {}
         source = ET.SubElement(entry, "source", file=path, **attrs)
         source.text = url
     ET.indent(index)
