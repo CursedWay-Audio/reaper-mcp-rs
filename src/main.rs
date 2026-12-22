@@ -10,7 +10,7 @@ Start it from an MCP client, for example:
 
 The Lua bridge must be running inside REAPER. Set REAPER_MCP_DIR in both REAPER and
 the server to move the IPC directory. Documentation:
-  https://ansromanov.github.io/reaper-mcp-rs/
+  https://cursedway-audio.github.io/reaper-mcp-rs/
 
 Options:
   -h, --help     print this help

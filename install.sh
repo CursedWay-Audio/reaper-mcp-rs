@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs reaper-mcp-rs from the latest GitHub release on Linux and macOS:
 #
-#   curl -fsSL https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/CursedWay-Audio/reaper-mcp-rs/main/install.sh | sh
 #
 # Settings (environment variables):
 #   REAPER_MCP_VERSION   release tag such as v0.2.0 (default: the latest release)
@@ -11,7 +11,7 @@
 #   REAPER_MCP_SKILL     1 to copy the agent skill into ~/.claude/skills/reaper-mcp
 set -eu
 
-repo="ansromanov/reaper-mcp-rs"
+repo="CursedWay-Audio/reaper-mcp-rs"
 version="${REAPER_MCP_VERSION:-latest}"
 bin_dir="${REAPER_MCP_BIN_DIR:-$HOME/.local/bin}"
 

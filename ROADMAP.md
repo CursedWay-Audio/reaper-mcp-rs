@@ -1,7 +1,7 @@
 # Roadmap
 
 > Last updated: 2026-11-30. A living document: it explains the order of work, and GitHub issues track the
-> details. The gaps listed here come from [REAPER API coverage](https://ansromanov.github.io/reaper-mcp-rs/api-coverage.html).
+> details. The gaps listed here come from [REAPER API coverage](https://cursedway-audio.github.io/reaper-mcp-rs/api-coverage.html).
 
 ## Goal
 
@@ -24,8 +24,8 @@ to `run_action` or back to the human.
 - **0.2** (2026-11-30): everyday editing (transport, cursor, time selection, undo, splits, fades, takes,
   stretch and take markers, track color and recording, single markers, time signatures), MIDI editing, take
   envelopes and automation items, automation modes, track groups and selection, hardware outputs, region
-  rendering, FX containers, parameter modulation and links ([#16](https://github.com/ansromanov/reaper-mcp-rs/issues/16)–[#25](https://github.com/ansromanov/reaper-mcp-rs/issues/25)); end-to-end runs on a realistic
-  project and on Cockos sample projects ([#36](https://github.com/ansromanov/reaper-mcp-rs/issues/36)).
+  rendering, FX containers, parameter modulation and links ([#16](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/16)–[#25](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/25)); end-to-end runs on a realistic
+  project and on Cockos sample projects ([#36](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/36)).
 
 ## How a feature is done
 
@@ -39,25 +39,25 @@ coverage tables are updated.
 Every tool now runs against a real REAPER except the three Windows-only ones; this version also closes
 the platforms that have never run end to end.
 
-- [x] Every tool runs against a real REAPER, and CI fails when a tool is not covered ([#49](https://github.com/ansromanov/reaper-mcp-rs/issues/49)).
+- [x] Every tool runs against a real REAPER, and CI fails when a tool is not covered ([#49](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/49)).
 - The end-to-end scenarios on Windows, the main platform: the Windows-only tools and the PowerShell installers
-  ([#48](https://github.com/ansromanov/reaper-mcp-rs/issues/48)).
-- [x] Opening some projects blocks REAPER with a modal window: the server can close it ([#37](https://github.com/ansromanov/reaper-mcp-rs/issues/37)).
-- A project built from real multitrack stems, downloaded by hand ([#50](https://github.com/ansromanov/reaper-mcp-rs/issues/50)).
-- [x] Several MCP clients per IPC directory and several REAPER instances ([#51](https://github.com/ansromanov/reaper-mcp-rs/issues/51)).
+  ([#48](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/48)).
+- [x] Opening some projects blocks REAPER with a modal window: the server can close it ([#37](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/37)).
+- A project built from real multitrack stems, downloaded by hand ([#50](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/50)).
+- [x] Several MCP clients per IPC directory and several REAPER instances ([#51](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/51)).
 
 ## 0.4: take FX and deeper editing
 
-- [x] Take FX through the same tools as track FX: one code path with a target of track or take ([#52](https://github.com/ansromanov/reaper-mcp-rs/issues/52)).
-- [x] Analyze an item or a track without rendering, through audio accessors and peaks ([#53](https://github.com/ansromanov/reaper-mcp-rs/issues/53)).
-- [x] Project notes and ExtState, so that an agent can leave notes in the project ([#54](https://github.com/ansromanov/reaper-mcp-rs/issues/54)).
-- [x] Nested FX containers ([#55](https://github.com/ansromanov/reaper-mcp-rs/issues/55)).
-- [x] Humanize MIDI ([#56](https://github.com/ansromanov/reaper-mcp-rs/issues/56)).
-- [x] Marker navigation and action discovery (search actions, toggle state) ([#57](https://github.com/ansromanov/reaper-mcp-rs/issues/57)).
+- [x] Take FX through the same tools as track FX: one code path with a target of track or take ([#52](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/52)).
+- [x] Analyze an item or a track without rendering, through audio accessors and peaks ([#53](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/53)).
+- [x] Project notes and ExtState, so that an agent can leave notes in the project ([#54](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/54)).
+- [x] Nested FX containers ([#55](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/55)).
+- [x] Humanize MIDI ([#56](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/56)).
+- [x] Marker navigation and action discovery (search actions, toggle state) ([#57](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/57)).
 
 ## Later
 
 - Work found by studying eight other REAPER MCP servers, with priorities: docs/ROADMAP.md.
 
-- The plugin version REAPER has actually loaded, not only the one on disk ([#58](https://github.com/ansromanov/reaper-mcp-rs/issues/58)).
+- The plugin version REAPER has actually loaded, not only the one on disk ([#58](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/58)).
 - Track visibility, heights and layouts.

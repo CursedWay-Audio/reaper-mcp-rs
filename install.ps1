@@ -1,6 +1,6 @@
 # Installs reaper-mcp-rs from the latest GitHub release on Windows:
 #
-#   irm https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/CursedWay-Audio/reaper-mcp-rs/main/install.ps1 | iex
 #
 # Settings (environment variables):
 #   REAPER_MCP_VERSION   release tag such as v0.2.0 (default: the latest release)
@@ -10,7 +10,7 @@
 #   REAPER_MCP_SKILL     1 to copy the agent skill into ~\.claude\skills\reaper-mcp
 $ErrorActionPreference = 'Stop'
 
-$repo = 'ansromanov/reaper-mcp-rs'
+$repo = 'CursedWay-Audio/reaper-mcp-rs'
 $version = if ($env:REAPER_MCP_VERSION) { $env:REAPER_MCP_VERSION } else { 'latest' }
 $binDir = if ($env:REAPER_MCP_BIN_DIR) { $env:REAPER_MCP_BIN_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\reaper-mcp-rs' }
 $base = if ($env:REAPER_MCP_BASE_URL) { $env:REAPER_MCP_BASE_URL }

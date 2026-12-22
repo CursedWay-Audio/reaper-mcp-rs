@@ -51,6 +51,18 @@ check("analyze_item reports an item from the project start", item.get("source") 
 # accessor includes take FX; the take's does not.
 EQ = {"track": VOX, "item": 0, "fx": 0}
 ok("add_fx", {"track": VOX, "item": 0, "name": "ReaEQ"})
+# analyze_item hears the take FX, and only its own item: the overlapping one is left out and keeps
+# playing afterwards.
+ok("insert_media", {"track": VOX, "path": clip, "position": 0})
+both = (ok("analyze_track", {"track": VOX}) or {}).get("rms_dbfs", 0)
+ok("set_fx_param", {**EQ, "param": "Global Gain", "value": 1})
+heard = (ok("analyze_item", {"track": VOX, "item": 0}) or {}).get("rms_dbfs", 0)
+check("analyze_item hears the take FX and not the overlapping item",
+      abs(heard - item.get("rms_dbfs", 0) - 12) < 0.5, (heard, item.get("rms_dbfs")))
+ok("set_fx_param", {**EQ, "param": "Global Gain", "display_value": 0})
+again = (ok("analyze_track", {"track": VOX}) or {}).get("rms_dbfs", 0)
+check("analyze_item leaves the overlapping item unmuted", abs(again - both) < 0.1, (again, both))
+ok("delete_item", {"track": VOX, "item": 1})
 gain = lambda: next(p for p in ok("list_fx_params", EQ)["params"] if p["name"] == "Global Gain")
 start_gain = gain()
 level = (ok("analyze_track", {"track": VOX}) or {}).get("rms_dbfs", 0)
@@ -68,8 +80,7 @@ check("one undo takes tune_param back and keeps the FX",
       gain()["formatted"] == start_gain["formatted"], (undone, gain()))
 ok("remove_fx", EQ)
 # measure_change keeps an edit that lands in the range and undoes one that does not. It measures the
-# track: normalize_items sets the item gain, which the track's audio accessor includes and the take's
-# (analyze_item) does not.
+# track: normalize_items sets the item gain, which the track's audio accessor includes.
 RANGE = {"metric": "peak_dbfs", "min": -12.5, "max": -11.5}
 normalize = lambda db: [{"tool": "normalize_items", "args": {"tracks": [VOX], "target_db": db, "mode": "peak"}}]
 kept = ok("measure_change", {"track": VOX, "calls": normalize(-12), "require": RANGE}) or {}

@@ -10,13 +10,13 @@ folder.
 **Linux and macOS:**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/CursedWay-Audio/reaper-mcp-rs/main/install.sh | sh
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/CursedWay-Audio/reaper-mcp-rs/main/install.ps1 | iex
 ```
 
 The installer downloads the latest release for your platform, checks its SHA-256 checksum,
@@ -42,7 +42,7 @@ Environment variables change what the installer does:
 For example, to install and start the bridge with REAPER on Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ansromanov/reaper-mcp-rs/main/install.sh | REAPER_MCP_STARTUP=1 sh
+curl -fsSL https://raw.githubusercontent.com/CursedWay-Audio/reaper-mcp-rs/main/install.sh | REAPER_MCP_STARTUP=1 sh
 ```
 
 ## Start the bridge in REAPER
@@ -56,7 +56,7 @@ handlers after an update without restarting REAPER.
 
 ## From a release archive
 
-Every [release](https://github.com/ansromanov/reaper-mcp-rs/releases) has an archive per
+Every [release](https://github.com/CursedWay-Audio/reaper-mcp-rs/releases) has an archive per
 platform with the binary, the bridge (`lua/`), the install scripts and `SHA256SUMS`. Unpack it
 and run:
 
@@ -83,7 +83,7 @@ binary still comes from a release archive.
 ## From source
 
 ```sh
-git clone https://github.com/ansromanov/reaper-mcp-rs
+git clone https://github.com/CursedWay-Audio/reaper-mcp-rs
 cd reaper-mcp-rs
 cargo build --release
 scripts/install-bridge.sh            # Windows: scripts\install-bridge.ps1

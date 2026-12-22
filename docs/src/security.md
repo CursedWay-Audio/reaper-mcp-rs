@@ -56,5 +56,5 @@ the project's render settings say. With `REAPER_MCP_ALLOW_ACTIONS=0` the agent c
 ## Reporting a vulnerability
 
 Please report security problems privately through
-[GitHub security advisories](https://github.com/ansromanov/reaper-mcp-rs/security/advisories/new)
+[GitHub security advisories](https://github.com/CursedWay-Audio/reaper-mcp-rs/security/advisories/new)
 rather than in a public issue.
