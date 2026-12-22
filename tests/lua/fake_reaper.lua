@@ -908,6 +908,12 @@ fake = {
     return item.info[key] or 0
   end,
   SetMediaItemInfo_Value = function(item, key, value)
+    -- Like REAPER, I_CURTAKE chooses the active lane by index, an empty one included.
+    if key == "I_CURTAKE" then
+      if not item.takes[value + 1] then return false end
+      item.active = item.takes[value + 1]
+      return true
+    end
     item.info[key] = value
     if key == "B_UISEL" then item.selected = value ~= 0 end
     return true

@@ -316,7 +316,9 @@ handlers.add_take = function(args)
     error("path must be the path of an existing audio file", 0)
   end
   return undo("add take", function()
-    local previous = reaper.GetActiveTake(item)
+    -- The active lane by index: GetActiveTake returns nothing for an empty take lane.
+    local previous = reaper.GetMediaItemNumTakes(item) > 0
+      and reaper.GetMediaItemInfo_Value(item, "I_CURTAKE") or nil
     local source = reaper.PCM_Source_CreateFromFile(args.path)
     if not source then error("REAPER could not read the file", 0) end
     local take = reaper.AddTakeToMediaItem(item)
@@ -324,19 +326,20 @@ handlers.add_take = function(args)
     if args.activate == true or not previous then
       reaper.SetActiveTake(take)
     else
-      reaper.SetActiveTake(previous)
+      reaper.SetMediaItemInfo_Value(item, "I_CURTAKE", previous)
     end
     reaper.UpdateItemInProject(item)
     return describe_takes(item)
   end)
 end
 
+-- Chosen by lane index, so an empty take lane (no take object) can be made active too.
 handlers.set_active_take = function(args)
   local item = resolve_item(args)
-  local take = reaper.GetMediaItemTake(item, require_int(args.take, "take", 0))
-  if not take then error("take index is out of range", 0) end
+  local index = require_int(args.take, "take", 0)
+  if index >= reaper.GetMediaItemNumTakes(item) then error("take index is out of range", 0) end
   return undo("set active take", function()
-    reaper.SetActiveTake(take)
+    reaper.SetMediaItemInfo_Value(item, "I_CURTAKE", index)
     reaper.UpdateItemInProject(item)
     return describe_takes(item)
   end)

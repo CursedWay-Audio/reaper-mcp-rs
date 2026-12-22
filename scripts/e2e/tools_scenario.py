@@ -367,7 +367,25 @@ for active, marker in ((0, "TAKE NULL"), (1, "TAKE NULL SEL")):
     check(f"list_takes lists an empty lane, active take {active}",
           [t.get("empty", False) for t in listed] == [False, True, False]
           and [t.get("active") for t in listed] == [i == active for i in range(3)], listed)
-spare = next(p["index"] for p in ok("list_projects") if p.get("active"))
+# The empty lane is the active one now (#229): adding a take keeps it, and it can be chosen by index.
+def active_lanes(takes):
+    return [t.get("active") for t in takes or []]
+
+
+item = {"track": 0, "item": 0}
+extra = {**item, "path": os.path.join(audio, "Gtr L.wav")}
+listed = ok("add_take", {**extra, "activate": False})
+check("add_take keeps the empty lane active", active_lanes(listed) == [False, True, False, False], listed)
+listed = ok("set_active_take", {**item, "take": 2})
+check("set_active_take leaves the empty lane", active_lanes(listed) == [False, False, True, False], listed)
+listed = ok("set_active_take", {**item, "take": 1})
+check("set_active_take chooses the empty lane", active_lanes(listed) == [False, True, False, False], listed)
+success, error = call("set_active_take", {**item, "take": 4})
+check("set_active_take rejects an index past the last lane", not success and "out of range" in error, error)
+listed = ok("add_take", {**extra, "activate": True})
+check("add_take activates the new take when asked", active_lanes(listed) == [False] * 4 + [True], listed)
+ok("open_project", {"path": path, "discard_unsaved": True})  # a dirty tab cannot be closed below
+spare =next(p["index"] for p in ok("list_projects") if p.get("active"))
 ok("switch_project", {"index": TAB})
 call("close_project_tab", {"index": spare})
 ok("delete_track", {"track": before})
