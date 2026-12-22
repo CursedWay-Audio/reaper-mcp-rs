@@ -52,6 +52,23 @@ local function mute_neighbours(track, item, from, to)
   return muted
 end
 
+-- Mutes the items on fixed lanes that do not play and returns them: they are not heard, but the
+-- track's accessor mixes them in all the same.
+local function mute_silent_lanes(track)
+  local muted = {}
+  if reaper.GetMediaTrackInfo_Value(track, "I_FREEMODE") ~= 2 then return muted end
+  for i = 0, reaper.CountTrackMediaItems(track) - 1 do
+    local item = reaper.GetTrackMediaItem(track, i)
+    local lane = math.floor(reaper.GetMediaItemInfo_Value(item, "I_FIXEDLANE"))
+    if reaper.GetMediaTrackInfo_Value(track, "C_LANEPLAYS:" .. lane) == 0
+      and reaper.GetMediaItemInfo_Value(item, "B_MUTE") == 0 then
+      reaper.SetMediaItemInfo_Value(item, "B_MUTE", 1)
+      muted[#muted + 1] = item
+    end
+  end
+  return muted
+end
+
 -- args: track, optional item (its active take; seconds count from the item start, else they are
 -- project time), start_seconds, end_seconds, sample_rate, file (where the samples go).
 handlers.read_audio = function(args)
@@ -81,7 +98,12 @@ handlers.read_audio = function(args)
   end
   -- An item is read through its track's accessor too: a take's accessor gives the raw source,
   -- without take FX, take volume or pan.
-  local muted = item and mute_neighbours(track, item, offset, offset + result.item_length) or {}
+  local muted
+  if item then
+    muted = mute_neighbours(track, item, offset, offset + result.item_length)
+  else
+    muted = mute_silent_lanes(track)
+  end
   local accessor = reaper.CreateTrackAudioAccessor(track)
   local ok, problem = pcall(function()
     if not accessor then error("REAPER could not open the audio", 0) end

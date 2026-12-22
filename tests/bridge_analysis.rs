@@ -66,6 +66,39 @@ fn read_audio_of_an_item_takes_a_range_from_the_item_start() {
 }
 
 #[test]
+fn read_audio_of_a_track_leaves_out_fixed_lanes_that_do_not_play() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("vox2.wav");
+    std::fs::write(&path, b"x").unwrap();
+    reaper.ok(
+        "add_take",
+        json!({"track": 0, "item": 0, "path": path.to_str().unwrap()}),
+    );
+    reaper.ok(
+        "explode_takes",
+        json!({"track": 0, "item": 0, "mode": "lanes"}),
+    );
+    reaper.ok("select_comp_lane", json!({"track": 0, "lane": 1}));
+    let file = reaper.dir.join("lanes.f32");
+    reaper.ok(
+        "read_audio",
+        json!({"track": 0, "file": file.to_str().unwrap(), "sample_rate": 8000}),
+    );
+    let peak = std::fs::read(&file)
+        .unwrap()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b).abs())
+        .fold(0.0f32, f32::max);
+    // One lane at half scale; both together would reach full scale.
+    assert!((peak - 0.5).abs() < 0.01, "peak {peak}");
+    let items = reaper.ok("list_items", json!({"track": 0}));
+    assert!(items.as_array().unwrap().iter().all(|i| i["mute"] == false));
+}
+
+#[test]
 fn read_audio_of_a_track_reads_project_time() {
     let reaper = reaper!();
     with_item(&reaper, 1.0);
