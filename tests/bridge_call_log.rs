@@ -159,3 +159,11 @@ fn a_paused_bridge_allows_what_a_read_only_server_allows() {
     expected.sort_unstable();
     assert_eq!(reads, expected);
 }
+
+#[test]
+fn a_paused_bridge_survives_a_batch_with_malformed_arguments() {
+    let reaper = reaper!();
+    fs::write(reaper.dir.join("paused"), "").unwrap();
+    reaper.call_err("batch", json!(5));
+    reaper.ok("list_tracks", json!({}));
+}

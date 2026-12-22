@@ -27,7 +27,8 @@ for name in READS:gmatch("%S+") do reads[name] = true end
 -- Whether the command may change something. A batch does when any of its calls may.
 function M.is_change(command, args)
   if command ~= "batch" then return not reads[command] end
-  for _, call in ipairs(type(args.calls) == "table" and args.calls or {}) do
+  if type(args) ~= "table" or type(args.calls) ~= "table" then return true end
+  for _, call in ipairs(args.calls) do
     if type(call) ~= "table" or not reads[call.tool] then return true end
   end
   return false
