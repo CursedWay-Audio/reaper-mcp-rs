@@ -15,7 +15,7 @@ const DEFAULT_MIN_GAP_SECONDS: f64 = 0.05;
 #[tool_router(router = analysis_router, vis = "pub(crate)")]
 impl ReaperMcp {
     #[tool(
-        description = "Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included)."
+        description = "Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, item volume and fades, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included)."
     )]
     async fn analyze_item(&self, Parameters(args): Parameters<AnalyzeItemArgs>) -> CallToolResult {
         let bridge = self.bridge.clone();

@@ -2,10 +2,10 @@
 
 Thanks for helping. Bug reports, feature requests and pull requests are welcome.
 
-- **Bugs and ideas:** open an [issue](https://github.com/ansromanov/reaper-mcp-rs/issues/new/choose).
+- **Bugs and ideas:** open an [issue](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/new/choose).
   For a feature, describe the REAPER task an agent should be able to do.
 - **Security problems:** report them privately, see [SECURITY.md](SECURITY.md).
-- **Code:** read [Development](https://ansromanov.github.io/reaper-mcp-rs/development.html) for the
+- **Code:** read [Development](https://cursedway-audio.github.io/reaper-mcp-rs/development.html) for the
   layout, the tests and how to add a tool. In short:
 
   ```sh

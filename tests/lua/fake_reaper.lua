@@ -931,7 +931,8 @@ fake = {
   TakeIsMIDI = function(take) return take.midi ~= nil end,
 
   -- Audio accessors: every audio take plays a 1 kHz sine at half scale. A take's accessor reads
-  -- from the item start, a track's reads project time (its items, silence between them).
+  -- the raw source from the item start; a track's reads project time (its items, silence between
+  -- them) with take volume and take FX (here each FX halves the level), muted items left out.
   CreateTakeAudioAccessor = function(take) return { take = take } end,
   CreateTrackAudioAccessor = function(track) return { track = track } end,
   DestroyAudioAccessor = function(accessor) accessor.destroyed = true end,
@@ -953,25 +954,30 @@ fake = {
     return last
   end,
   GetAudioAccessorSamples = function(accessor, rate, channels, start, count, buffer)
-    local function playing(time)
-      if accessor.take then
-        -- A source whose file name starts with "gap" is silent from 1 s to 2 s of the item.
-        local name = accessor.take.source and accessor.take.source.path:match("[^/]*$") or ""
-        if name:find("^gap") and time >= 1 and time < 2 then return false end
-        -- A source whose file name starts with "hits" plays 0.2 s hits every 0.5 s, from 0.5 s.
-        if name:find("^hits") then return time >= 0.5 and time % 0.5 < 0.2 end
-        return time >= 0 and time < accessor.take.item.info.D_LENGTH
-      end
+    local function playing(take, time)
+      -- A source whose file name starts with "gap" is silent from 1 s to 2 s of the item.
+      local name = take.source and take.source.path:match("[^/]*$") or ""
+      if name:find("^gap") and time >= 1 and time < 2 then return false end
+      -- A source whose file name starts with "hits" plays 0.2 s hits every 0.5 s, from 0.5 s.
+      if name:find("^hits") then return time >= 0.5 and time % 0.5 < 0.2 end
+      return time >= 0 and time < take.item.info.D_LENGTH
+    end
+    local function gain(time)
+      if accessor.take then return playing(accessor.take, time) and 1 or 0 end
+      local sum = 0
       for _, item in ipairs(accessor.track.items) do
         local take = item.active or item.takes[1]
-        if take and not take.midi and time >= item.info.D_POSITION
-          and time < item.info.D_POSITION + item.info.D_LENGTH then return true end
+        local at = time - item.info.D_POSITION
+        if take and not take.midi and item.info.B_MUTE ~= 1 and at < item.info.D_LENGTH
+          and playing(take, at) then
+          sum = sum + take.info.D_VOL * 0.5 ^ #take.fx
+        end
       end
-      return false
+      return sum
     end
     for frame = 0, count - 1 do
       local time = start + frame / rate
-      local value = playing(time) and 0.5 * math.sin(2 * math.pi * 1000 * time) or 0
+      local value = gain(time) * 0.5 * math.sin(2 * math.pi * 1000 * time)
       for channel = 1, channels do buffer[frame * channels + channel] = value end
     end
     return 1

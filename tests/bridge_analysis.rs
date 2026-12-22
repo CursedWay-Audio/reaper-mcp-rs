@@ -87,6 +87,60 @@ fn read_audio_of_a_track_reads_project_time() {
     assert!((8000..16000).any(|f| sample(f).abs() > 0.4));
 }
 
+/// The peak of item 0 of track 0, read through the bridge.
+fn item_peak(reaper: &FakeReaper) -> f32 {
+    let file = reaper.dir.join("peak.f32");
+    reaper.ok(
+        "read_audio",
+        json!({"track": 0, "item": 0, "file": file.to_str().unwrap(), "sample_rate": 8000}),
+    );
+    std::fs::read(&file)
+        .unwrap()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b).abs())
+        .fold(0.0f32, f32::max)
+}
+
+#[test]
+fn read_audio_of_an_item_hears_its_take_fx() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    reaper.ok("add_fx", json!({"track": 0, "item": 0, "name": "ReaEQ"}));
+    let peak = item_peak(&reaper);
+    assert!((peak - 0.25).abs() < 0.01, "peak {peak}");
+}
+
+#[test]
+fn read_audio_of_an_item_leaves_out_overlapping_items_and_unmutes_them_after() {
+    let reaper = reaper!();
+    with_item(&reaper, 1.0);
+    let path = reaper.dir.join("other.wav");
+    std::fs::write(&path, b"x").unwrap();
+    reaper.ok(
+        "insert_media",
+        json!({"track": 0, "path": path.to_str().unwrap(), "position": 2.0}),
+    );
+    let peak = item_peak(&reaper);
+    assert!((peak - 0.5).abs() < 0.01, "peak {peak}");
+    // The neighbour still plays: the track at 3 s holds both items.
+    let file = reaper.dir.join("both.f32");
+    reaper.ok(
+        "read_audio",
+        json!({"track": 0, "file": file.to_str().unwrap(), "sample_rate": 8000,
+               "start_seconds": 2.5, "end_seconds": 3.0}),
+    );
+    let peak = std::fs::read(&file)
+        .unwrap()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b).abs())
+        .fold(0.0f32, f32::max);
+    assert!((peak - 1.0).abs() < 0.02, "peak {peak}");
+}
+
 #[test]
 fn read_audio_refuses_a_midi_take_and_a_missing_file_argument() {
     let reaper = reaper!();

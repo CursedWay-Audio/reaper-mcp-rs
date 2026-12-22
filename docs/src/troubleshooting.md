@@ -49,5 +49,5 @@ timeout, usually during a render. Retry when it is done, or give each REAPER ins
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/ansromanov/reaper-mcp-rs/issues/new/choose) with the
+Open an [issue](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/new/choose) with the
 `reaper-mcp-rs --version` output, your OS, REAPER version, the tool call and its result.
