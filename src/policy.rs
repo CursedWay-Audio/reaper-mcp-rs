@@ -59,6 +59,7 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "list_markers",
     "list_midi_events",
     "list_midi_notes",
+    "list_mixer_snapshots",
     "list_outputs",
     "list_plugins",
     "list_projects",
