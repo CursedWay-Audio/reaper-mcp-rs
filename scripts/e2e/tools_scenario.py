@@ -354,6 +354,22 @@ ok("transport", {"repeat": False})
 ok("add_take", {"track": before, "item": 0, "path": os.path.join(audio, "Gtr L.wav")})
 kept = ok("crop_to_active_take", {"track": before, "item": 0}) or []
 check("crop_to_active_take leaves one take", len(kept) == 1, kept)
+# An empty take lane (#227): filled, empty, filled, as REAPER writes it in a project file.
+source = f'<SOURCE WAVE\nFILE "{os.path.join(audio, "Gtr L.wav")}"\n>\n'
+ok("new_project_tab")
+for active, marker in ((0, "TAKE NULL"), (1, "TAKE NULL SEL")):
+    path = os.path.join(work, f"empty-lane-{active}.rpp")
+    with open(path, "w", encoding="utf-8") as project:
+        project.write('<REAPER_PROJECT 0.1 "7.0" 0\n<TRACK\n<ITEM\nPOSITION 0\nLENGTH 1\nNAME one\n'
+                      f"{source}{marker}\nTAKE\nNAME three\n{source}>\n>\n>\n")
+    ok("open_project", {"path": path, "discard_unsaved": True})
+    listed = ok("list_takes", {"track": 0, "item": 0}) or []
+    check(f"list_takes lists an empty lane, active take {active}",
+          [t.get("empty", False) for t in listed] == [False, True, False]
+          and [t.get("active") for t in listed] == [i == active for i in range(3)], listed)
+spare = next(p["index"] for p in ok("list_projects") if p.get("active"))
+ok("switch_project", {"index": TAB})
+call("close_project_tab", {"index": spare})
 ok("delete_track", {"track": before})
 reloaded = ok("reload_bridge") or {}
 check("the bridge reloaded its handlers", reloaded.get("reloaded") is True, reloaded)
