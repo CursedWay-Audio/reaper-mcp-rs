@@ -60,7 +60,10 @@ def close_window(client, title):
         return closed.get("posted_count", 0) >= 1
     windows = xdotool("search", "--name", f"^{title}$")
     for window in windows:
-        xdotool("key", "--window", window, "Return")
+        # Real input (XTEST) to the focused window. `key --window` sends a synthetic event, after
+        # which REAPER's next dialog closes by itself and open_project returns at once (#231).
+        xdotool("windowfocus", "--sync", window)
+        xdotool("key", "Return")
     return bool(windows)
 
 
