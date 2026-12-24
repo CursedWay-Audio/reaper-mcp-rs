@@ -18,6 +18,22 @@ pub(crate) struct ReadProjectFileArgs {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct CheckStemsArgs {
+    /// Absolute paths of the stem WAV files; instead of `directory`.
+    pub(crate) stems: Option<Vec<String>>,
+    /// Absolute path of a folder; every .wav file directly in it is a stem (the mix is left out).
+    pub(crate) directory: Option<String>,
+    /// Absolute path of the mix WAV that the stems should add up to.
+    pub(crate) mix: Option<String>,
+    /// A file with a peak at or below this level in dBFS is silent. Default -90.
+    pub(crate) silence_db: Option<f64>,
+    /// Samples at or above this level in dBFS are reported. Default 0.
+    pub(crate) clip_db: Option<f64>,
+    /// The mix differs when a sample is further from the sum than this level in dBFS. Default -60.
+    pub(crate) mix_difference_db: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SaveProjectArgs {
     /// Save a copy to this path instead of saving in place.
     #[serde(skip_serializing_if = "Option::is_none")]

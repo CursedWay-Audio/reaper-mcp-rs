@@ -490,7 +490,10 @@ fake = {
       for _, track in ipairs(project.tracks) do
         for _, item in ipairs(track.items) do
           local take = item.selected and (item.active or item.takes[1])
-          if take and take.source then take.source.offline = command == 40440 end
+          -- A source whose file name starts with "stuck" does not come back online.
+          if take and take.source and not (command == 40439 and take.source.path:match("stuck[^/]*$")) then
+            take.source.offline = command == 40440
+          end
         end
       end
     elseif command == 40297 then
@@ -500,6 +503,8 @@ fake = {
       for _, track in ipairs(project.tracks) do
         if track.selected and not track.envelopes[name] then
           track.envelopes[name] = new_envelope(name == "Volume" and "VOLENV2" or "PANENV2", name)
+          -- REAPER moves the fader (or pan) into the new envelope and resets the control (#236).
+          if name == "Volume" then track.info.D_VOL = 1 else track.info.D_PAN = 0 end
         end
       end
     else

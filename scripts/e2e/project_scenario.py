@@ -161,6 +161,16 @@ for name in ("DRUMS", "BASS", "GUITARS", "VOCALS"):
     stem = ok("analyze_audio", {"path": path}) if os.path.exists(path) else {}
     check(f"{name} stem is not silent", (stem or {}).get("peak_dbfs", -150) > -40, (stem or {}).get("peak_dbfs"))
 
+# The group stems as a delivery (#242): formats line up; the returns and the MIX BUS processing are
+# not in them, so they do not add up to the mix.
+groups = [os.path.join(renders, n + ".wav") for n in ("DRUMS", "BASS", "GUITARS", "VOCALS")]
+delivery = ok("check_stems", {"stems": groups, "mix": os.path.join(renders, "mix.wav"), "clip_db": 24}) or {}
+check("check_stems: REAPER's group stems differ from the mix and from nothing else",
+      [p.get("kind") for p in delivery.get("problems", [])] == ["mix_differs"], delivery)
+same = ok("check_stems", {"stems": [os.path.join(renders, "mix.wav")], "mix": os.path.join(renders, "mix.wav"),
+                          "clip_db": 24}) or {}
+check("check_stems: a REAPER render adds up to itself", same.get("ok") is True, same)
+
 variants = ok("render_variants", {"directory": renders, "tracks": [INDEX["MIX BUS"]], "format": "float32",
                                   "variants": [{"name": "full"}, {"name": "novox", "mute": ["Lead Vox"]}]}) or {}
 full, novox = os.path.join(renders, "MIX BUS-full.wav"), os.path.join(renders, "MIX BUS-novox.wav")

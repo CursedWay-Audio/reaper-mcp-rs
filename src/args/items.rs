@@ -115,8 +115,9 @@ pub(crate) struct DeleteItemArgs {
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetMediaOfflineArgs {
-    /// Path of the media file the items play.
-    pub(crate) path: String,
+    /// Path of the media file the items play. Default: all media of the project.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) path: Option<String>,
     /// true closes the file (so it can be overwritten), false opens it again.
     pub(crate) offline: bool,
 }

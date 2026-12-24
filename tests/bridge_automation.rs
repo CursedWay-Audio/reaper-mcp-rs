@@ -154,3 +154,32 @@ fn delete_envelope_removes_the_track_envelope() {
         "{error}"
     );
 }
+
+#[test]
+fn a_new_volume_or_pan_envelope_keeps_the_fader_and_pan() {
+    let reaper = reaper!();
+    reaper.tracks(&["Bus"]);
+    reaper.ok(
+        "set_track",
+        json!({"track": 0, "volume_db": -7.0, "pan": 0.3}),
+    );
+    for (envelope, point) in [
+        ("Volume", json!({"time": 0.0, "value_db": -3.0})),
+        ("Pan", json!({"time": 0.0, "value": -0.5})),
+    ] {
+        let result = reaper.ok(
+            "set_envelope_points",
+            json!({"track": 0, "envelope": envelope, "points": [point]}),
+        );
+        approx(&result["fader_db_before"], -7.0);
+        approx(&result["fader_db_after"], -7.0);
+        let track = &reaper.ok("list_tracks", json!({}))["tracks"][0];
+        approx(&track["volume_db"], -7.0);
+        approx(&track["pan"], 0.3);
+    }
+    let again = reaper.ok(
+        "set_envelope_points",
+        json!({"track": 0, "envelope": "Volume", "points": [{"time": 1.0, "value_db": 0.0}]}),
+    );
+    assert_eq!(again, json!({"points": 1}));
+}

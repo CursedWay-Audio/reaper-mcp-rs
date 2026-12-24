@@ -1,6 +1,6 @@
 # Tool reference
 
-All 177 tools with their arguments, generated from the tool definitions. To change a
+All 178 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -68,7 +68,7 @@ Analyse a rendered WAV file: integrated loudness (LUFS), loudness range, sample 
 
 ## `analyze_item`
 
-Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, item volume and fades, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included).
+Analyse an item's active take without rendering (offline media whose file exists is brought online first, see brought_online), read through REAPER's audio accessor (with take FX, take volume and pitch, item volume and fades, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included).
 
 | Argument | Type | Description |
 |---|---|---|
@@ -81,7 +81,7 @@ Analyse an item's active take without rendering, read through REAPER's audio acc
 
 ## `analyze_track`
 
-Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by to regions (every named region) or markers (every marker starts a section ending at the next) to get one row per song section with absolute bounds and delta_previous (its numbers minus those of the section before, bands included); the rows are in regions or sections. A section that cannot be read carries an error instead of its metrics.
+Analyse a track's items without rendering (offline media whose file exists is brought online first, see brought_online), read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by to regions (every named region) or markers (every marker starts a section ending at the next) to get one row per song section with absolute bounds and delta_previous (its numbers minus those of the section before, bands included); the rows are in regions or sections. A section that cannot be read carries an error instead of its metrics.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -120,6 +120,19 @@ Run several tools in one call: calls is a list of {tool, args}. Stops at the fir
 | `calls` (required) | array |  |
 | `continue_on_error` | boolean | Keep going after a failed call (default false: stop at the first error). |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
+
+## `check_stems`
+
+Check a set of stems (WAV files) before delivery, without REAPER. Give `stems` (a list) or `directory` (its .wav files, not the subfolders), and optionally `mix`. Reports a sample rate, bit depth, length or channel count unlike the other stems, silent files, samples at or above 0 dBFS, two files with the same audio, unreadable files, and with a mix the difference between the sum of the stems and the mix, with the time of the largest difference. A mix with processing on the master cannot match the sum: that is reported as mix_differs, not as a failed call.
+
+| Argument | Type | Description |
+|---|---|---|
+| `clip_db` | number | Samples at or above this level in dBFS are reported. Default 0. |
+| `directory` | string | Absolute path of a folder; every .wav file directly in it is a stem (the mix is left out). |
+| `mix` | string | Absolute path of the mix WAV that the stems should add up to. |
+| `mix_difference_db` | number | The mix differs when a sample is further from the sum than this level in dBFS. Default -60. |
+| `silence_db` | number | A file with a peak at or below this level in dBFS is silent. Default -90. |
+| `stems` | array | Absolute paths of the stem WAV files; instead of `directory`. |
 
 ## `chord_progression`
 
@@ -1152,7 +1165,7 @@ Rename a REAPER track by its zero-based index from list_tracks.
 
 ## `render_project`
 
-Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline source (refuse_offline=true refuses instead). Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes.
+Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1182,7 +1195,7 @@ Render every region to its own file, through the master mix or the region render
 
 ## `render_stems`
 
-Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline source (refuse_offline=true refuses instead), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done.
+Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline or missing source (refuse_offline=true refuses instead; offline media whose file exists is brought online first, see brought_online), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1366,7 +1379,7 @@ Switch an automation envelope on or off without deleting its points, to check wh
 
 ## `set_envelope_points`
 
-Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. Use set_envelope_active to switch the envelope on or off.
+Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. A missing Volume or Pan envelope is created; the fader and pan stay as they were (reported as fader_db_before and fader_db_after), so the level heard is envelope plus fader. Use set_envelope_active to switch the envelope on or off.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1563,12 +1576,12 @@ Change one marker or region by its number: name, position, end (regions) or colo
 
 ## `set_media_offline`
 
-Set every item that plays a media file offline (REAPER closes the file, so it can be overwritten) or online again. Use before rewriting a WAV the project plays.
+Set every item that plays a media file offline (REAPER closes the file, so it can be overwritten) or online again; without path, all media of the project. Use before rewriting a WAV the project plays.
 
 | Argument | Type | Description |
 |---|---|---|
 | `offline` (required) | boolean | true closes the file (so it can be overwritten), false opens it again. |
-| `path` (required) | string | Path of the media file the items play. |
+| `path` | string | Path of the media file the items play. Default: all media of the project. |
 
 ## `set_midi_notes`
 

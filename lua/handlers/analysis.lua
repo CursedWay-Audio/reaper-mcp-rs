@@ -3,7 +3,7 @@
 
 local S, handlers = ...
 
-local require_int, resolve_track = S.require_int, S.resolve_track
+local bring_online, require_int, resolve_track = S.bring_online, S.require_int, S.resolve_track
 
 -- Longest range one call reads; longer ones need start_seconds and end_seconds.
 local MAX_SECONDS = 1800
@@ -104,6 +104,17 @@ handlers.read_audio = function(args)
   else
     muted = mute_silent_lanes(track)
   end
+  -- Before the accessor opens the audio: an offline source would read as silence.
+  local heard = {}
+  if item then
+    heard[1] = item
+  else
+    for i = 0, reaper.CountTrackMediaItems(track) - 1 do
+      local other = reaper.GetTrackMediaItem(track, i)
+      if reaper.GetMediaItemInfo_Value(other, "B_MUTE") == 0 then heard[#heard + 1] = other end
+    end
+  end
+  result.brought_online = bring_online(heard)
   local accessor = reaper.CreateTrackAudioAccessor(track)
   local ok, problem = pcall(function()
     if not accessor then error("REAPER could not open the audio", 0) end

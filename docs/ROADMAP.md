@@ -5,6 +5,8 @@
 > the place for details. Priority follows our own work: mixing, rendering, MIDI, tabs, recording
 > samples and automating projects.
 
+**All items are done or decided (2026-12-24). New work is in ../ROADMAP.md.**
+
 A feature is done as the main roadmap says: tests first, a real-REAPER scenario, documentation.
 
 ## High
@@ -38,12 +40,8 @@ A feature is done as the main roadmap says: tests first, a real-REAPER scenario,
 |---|---|---|
 | #166 | Live track meters | Only meaningful during playback |
 | #167 | A call log window inside REAPER | Trust, not capability; related to #128 |
-| #168 | Audio to MIDI transcription, optional runtime | Needs a second runtime; decide first |
-| #169 | Streamable HTTP transport | Wider attack surface; decide first |
-
-Open work that this study did not change: #128
-progress for long calls, #50 a project built from real
-multitrack stems, #148 the flaky Windows dialog test.
+| #168 | Audio to MIDI transcription, optional runtime | Decided against: decisions/0002-no-transcription-runtime.md |
+| #169 | Streamable HTTP transport | Decided against: decisions/0001-no-http-transport.md |
 
 ## Order
 
