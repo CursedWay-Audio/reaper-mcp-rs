@@ -85,7 +85,6 @@ fn hits_under_the_threshold_are_left_out_and_do_not_hide_the_next_one() {
     let audio = kick(&[(0.48, 0.05), (0.5, 0.8)]);
     let settings = Settings {
         threshold_dbfs: -12.0,
-        peak_seconds: 0.015,
         ..Settings::default()
     };
     let hits = find_hits(&audio, &settings);

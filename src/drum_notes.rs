@@ -64,11 +64,13 @@ pub fn find_hits(audio: &Audio, settings: &Settings) -> Vec<Hit> {
         rises.insert(0, 0.0);
     }
     let mut times: Vec<f64> = Vec::new();
-    for time in rises {
+    for (i, &time) in rises.iter().enumerate() {
         let apart = times
             .last()
             .is_none_or(|last| time - last >= settings.min_gap_seconds);
-        if apart && dbfs(peak(time, time + window)) >= settings.threshold_dbfs {
+        // Up to the next rise only, so a quiet rise does not pass on the level of the hit after it.
+        let next = rises.get(i + 1).copied().unwrap_or(f64::INFINITY);
+        if apart && dbfs(peak(time, (time + window).min(next))) >= settings.threshold_dbfs {
             times.push(time);
         }
     }
