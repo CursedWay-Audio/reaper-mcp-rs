@@ -227,3 +227,20 @@ fn set_param_link_links_one_parameter_to_another() {
     );
     assert_eq!(unlinked["link"]["active"], false);
 }
+
+/// Envelope tools resolve the address against the track itself, which in REAPER is userdata (#266).
+#[test]
+fn envelope_tools_take_an_fx_address_inside_a_container() {
+    let reaper = reaper!();
+    let tree = nested(&reaper);
+    let eq = tree["fx"][1]["children"][0]["children"][0]["address"].clone();
+    reaper.ok(
+        "set_envelope_points",
+        json!({"track": 0, "fx": eq, "envelope": "Gain", "points": [{"time": 1.0, "value": 0.5}]}),
+    );
+    let set = reaper.ok(
+        "set_envelope_active",
+        json!({"track": 0, "fx": eq, "envelope": "Gain", "active": false}),
+    );
+    assert_eq!(set["active"], false);
+}

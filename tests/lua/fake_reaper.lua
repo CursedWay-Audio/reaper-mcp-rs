@@ -19,13 +19,31 @@ local project = new_project()
 local projects = { project }
 local function resolve_project(p) return type(p) == "table" and p.tracks and p or project end
 local next_fake_guid = 0
-local master = { name = "MASTER", guid = "{MASTER}", info = { IP_TRACKNUMBER = -1, D_VOL = 1 },
+-- REAPER's tracks, items, takes and envelopes are userdata: a handler that reads a field of one fails
+-- with "attempt to index a userdata value". Each is a real (closed file) userdata here; only this
+-- file may read and write the fields behind it.
+local function userdata(data)
+  local handle = io.open(arg[0], "rb")
+  handle:close()
+  local own = debug.getinfo(1, "S").source
+  local function check(level)
+    local caller = debug.getinfo(level or 3, "S")
+    if caller and caller.source ~= own then error("attempt to index a userdata value", 3) end
+  end
+  return debug.setmetatable(handle, {
+    __index = function(_, key) check() return data[key] end,
+    __newindex = function(_, key, value) check() data[key] = value end,
+    __pairs = function() check(4) return next, data, nil end, -- 3 is pairs itself
+  })
+end
+
+local master = userdata { name = "MASTER", guid = "{MASTER}", info = { IP_TRACKNUMBER = -1, D_VOL = 1 },
   fx = {}, sends = {}, items = {}, envelopes = {}, note_names = {}, selected = false }
 
 local function new_track()
   local guid = string.format("{00000000-0000-4000-8000-%012d}", project.next_guid)
   project.next_guid = project.next_guid + 1
-  return {
+  return userdata {
     name = "",
     guid = guid,
     info = { D_VOL = 1, D_PAN = 0, B_MUTE = 0, I_SOLO = 0, B_PHASE = 0, I_FOLDERDEPTH = 0,
@@ -40,7 +58,7 @@ end
 local function new_envelope(tag, name)
   local guid = string.format("{EEEEEEEE-0000-4000-8000-%012d}", project.next_guid)
   project.next_guid = project.next_guid + 1
-  return { tag = tag, name = name, guid = guid, points = {}, ai = {}, act = 1, vis = 1 }
+  return userdata { tag = tag, name = name, guid = guid, points = {}, ai = {}, act = 1, vis = 1 }
 end
 
 local function envelope_chunk(env)
@@ -124,9 +142,10 @@ local function index_of(track)
 end
 
 local function deep_copy(value)
-  if type(value) ~= "table" then return value end
+  if type(value) ~= "table" and type(value) ~= "userdata" then return value end
   local out = {}
   for k, v in pairs(value) do out[k] = deep_copy(v) end
+  if type(value) == "userdata" then return userdata(out) end
   return out
 end
 
@@ -483,7 +502,7 @@ fake = {
           if item.selected then
             local source = item.active.source
             local reversed = { path = source.path .. ".reversed" }
-            local take = { item = item, source = reversed, name = source.path:match("[^/]*$") .. " reversed", info = {}, markers = {} }
+            local take = userdata { item = item, source = reversed, name = source.path:match("[^/]*$") .. " reversed", info = {}, markers = {} }
             table.insert(item.takes, take)
             item.active = take
           end
@@ -494,7 +513,7 @@ fake = {
         for _, item in ipairs(track.items) do
           if item.selected then
             local source = item.active.source
-            local take = { item = item, source = { path = source.path .. ".fx" }, name = source.path:match("[^/]*$") .. " fx", info = {}, markers = {} }
+            local take = userdata { item = item, source = { path = source.path .. ".fx" }, name = source.path:match("[^/]*$") .. " fx", info = {}, markers = {} }
             table.insert(item.takes, take)
             item.active = take
           end
@@ -960,12 +979,12 @@ fake = {
   GetMediaSourceFileName = function(source) return source.path end,
   GetMediaSourceNumChannels = function(source) return source.channels end,
   AddMediaItemToTrack = function(track)
-    local item = { track = track, takes = {}, info = { D_POSITION = 0, D_LENGTH = 0, D_VOL = 1, B_MUTE = 0 } }
+    local item = userdata { track = track, takes = {}, info = { D_POSITION = 0, D_LENGTH = 0, D_VOL = 1, B_MUTE = 0 } }
     table.insert(track.items, item)
     return item
   end,
   AddTakeToMediaItem = function(item)
-    local take = { name = "", item = item, stretch = {}, markers = {}, fx = {},
+    local take = userdata { name = "", item = item, stretch = {}, markers = {}, fx = {},
       info = { D_STARTOFFS = 0, D_PAN = 0, I_CHANMODE = 0, D_VOL = 1, D_PLAYRATE = 1 } }
     table.insert(item.takes, take)
     item.active = take
@@ -981,10 +1000,10 @@ fake = {
   SplitMediaItem = function(item, time)
     local start, length = item.info.D_POSITION, item.info.D_LENGTH
     if time <= start or time >= start + length then return nil end
-    local right = { track = item.track, takes = {}, info = {} }
+    local right = userdata { track = item.track, takes = {}, info = {} }
     for key, value in pairs(item.info) do right.info[key] = value end
     for _, take in ipairs(item.takes) do
-      local copy = { name = take.name, source = take.source, item = right, stretch = {}, markers = {}, info = {} }
+      local copy = userdata { name = take.name, source = take.source, item = right, stretch = {}, markers = {}, info = {} }
       for key, value in pairs(take.info) do copy.info[key] = value end
       copy.info.D_STARTOFFS = take.info.D_STARTOFFS + (time - start) * (take.info.D_PLAYRATE or 1)
       table.insert(right.takes, copy)
@@ -1204,7 +1223,7 @@ fake = {
     item.info = copy(snapshot.info)
     item.takes = {}
     for _, saved in ipairs(snapshot.takes) do
-      local take = { name = saved.name, source = saved.source, item = item, stretch = {}, markers = {}, fx = {},
+      local take = userdata { name = saved.name, source = saved.source, item = item, stretch = {}, markers = {}, fx = {},
         info = copy(saved.info), midi = copy(saved.midi) }
       table.insert(item.takes, take)
       item.active = take

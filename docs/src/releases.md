@@ -16,6 +16,9 @@ tool arguments.
    pull request `chore(release): vX.Y.Z` open with the release notes. Nothing is written by hand;
    the decision to publish is merging that pull request.
 
+   Before the release pull request goes to the owner, all scenarios of `scripts/e2e-reaper.sh` must be
+   green in a real REAPER on the exact release commit.
+
 2. When the pull request is merged, `.github/workflows/release.yml` builds the archives for
    Linux (x86_64, aarch64), macOS (Apple silicon, Intel) and Windows (x86_64), writes
    `SHA256SUMS` and the ReaPack index `index.xml` (`scripts/reapack-index.py`), one `.mcpb` bundle per platform and the MCP registry entry `server.json` (`scripts/mcp-registry.py`), and publishes the GitHub release `vX.Y.Z` with the notes from the changelog.
