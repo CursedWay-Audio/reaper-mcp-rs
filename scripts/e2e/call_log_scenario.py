@@ -62,7 +62,12 @@ os.remove(paused_path)
 
 
 def xdotool(*args):
-    return subprocess.run(["xdotool", *args], capture_output=True, text=True, check=False).stdout.split()
+    try:
+        return subprocess.run(["xdotool", *args], capture_output=True, text=True, check=False,
+                              timeout=10).stdout.split()
+    except subprocess.TimeoutExpired:  # `--sync` waits forever for a window that never takes focus
+        check(f"xdotool {' '.join(args)} returns within 10 s", False)
+        return []
 
 
 def windows():
@@ -101,8 +106,10 @@ if sys.platform.startswith("linux") and shutil.which("xdotool"):
     check("window: the button resumes", wait_for(lambda: not os.path.exists(paused_path)))
     client.ok("create_track", {"name": "after resume"})
     client.ok("delete_track", {"track": len(client.tracks()) - 1})
-    xdotool("windowfocus", window)
-    xdotool("key", "--window", window, "Escape")
+    # Real input to the focused window: `key --window` sends a synthetic event, after which REAPER's
+    # next dialog can close by itself (#231), and the dialogs scenario runs later in this REAPER.
+    xdotool("windowfocus", "--sync", window)
+    xdotool("key", "Escape")
     check("window: Esc closes it", wait_for(lambda: not windows()), windows())
 
 finish()

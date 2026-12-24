@@ -3,23 +3,32 @@ collects PASS/FAIL checks. `Client` is one server process; the module-level func
 one, for scenarios that need only a single client."""
 import json
 import os
+import queue
 import subprocess
 import sys
 import threading
+import time
 
 failures = []
 _print_lock = threading.Lock()
+
+# The server itself gives up after 300 s (an hour for a render); a reply later than this never comes.
+REPLY_TIMEOUT = float(os.environ.get("REAPER_MCP_E2E_REPLY_TIMEOUT", "400"))
 
 
 class Client:
     """One reaper-mcp-rs process, talking to the bridge behind one IPC directory."""
 
-    def __init__(self, server, ipc, quiet=False):
+    def __init__(self, server, ipc, quiet=False, reply_timeout=REPLY_TIMEOUT):
+        self._reply_timeout = reply_timeout
         self._proc = subprocess.Popen(
             [server], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
             encoding="utf-8",  # the server speaks UTF-8; the default is the ANSI code page on Windows
             env={**os.environ, "REAPER_MCP_DIR": ipc},
         )
+        # A thread reads the replies, so waiting for one can have a time limit (pipes have none).
+        self._lines = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
         self._request_id = 0
         init = self.rpc("initialize", {
             "protocolVersion": "2025-06-18", "capabilities": {},
@@ -30,6 +39,11 @@ class Client:
         self.rpc("notifications/initialized")
         self.tools = self.rpc("tools/list")["result"]["tools"]
 
+    def _read(self):
+        for line in self._proc.stdout:
+            self._lines.put(line)
+        self._lines.put("")
+
     def rpc(self, method, params=None):
         message = {"jsonrpc": "2.0", "method": method, "params": params or {}}
         if not method.startswith("notifications/"):
@@ -39,8 +53,13 @@ class Client:
         self._proc.stdin.flush()
         if "id" not in message:
             return None
+        deadline = time.monotonic() + self._reply_timeout
         while True:
-            reply = json.loads(self._proc.stdout.readline())
+            try:
+                line = self._lines.get(timeout=max(0, deadline - time.monotonic()))
+            except queue.Empty:
+                return {"error": {"message": f"no reply to {method} in {self._reply_timeout:g} s"}}
+            reply = json.loads(line)
             if reply.get("id") == self._request_id:
                 return reply
 
@@ -72,7 +91,12 @@ class Client:
 
     def close(self):
         self._proc.stdin.close()
-        self._proc.wait(timeout=10)
+        try:
+            self._proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:  # still busy with a call nobody waits for
+            self._proc.kill()
+            self._proc.wait()
+        self._proc.stdout.close()
 
 
 def check(label, condition, detail=""):
