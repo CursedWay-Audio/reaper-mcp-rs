@@ -57,19 +57,30 @@ cleanup() {
 trap cleanup EXIT
 
 display=170
-# A leftover lock file of a dead server also makes Xvnc refuse the display, so skip those too.
-while [[ -e "/tmp/.X11-unix/X$display" || -e "/tmp/.X$display-lock" ]]; do display=$((display + 1)); done
-if command -v Xvnc >/dev/null; then
-  Xvnc ":$display" -geometry 1600x900 -depth 24 -SecurityTypes None -localhost >"$work/x.log" 2>&1 &
-elif command -v Xvfb >/dev/null; then
-  Xvfb ":$display" -screen 0 1600x900x24 >"$work/x.log" 2>&1 &
-else
-  echo "Xvnc or Xvfb is required" >&2
-  exit 1
-fi
-x_pid=$!
-sleep 2
-kill -0 "$x_pid" 2>/dev/null || { echo "the X server did not start on :$display:" >&2; cat "$work/x.log" >&2; exit 1; }
+# Another run can take the display between the check and the start of the server, so a server that
+# does not start moves on to the next display.
+for attempt in $(seq 5); do
+  # A leftover lock file of a dead server also makes Xvnc refuse the display, so skip those too.
+  while [[ -e "/tmp/.X11-unix/X$display" || -e "/tmp/.X$display-lock" ]]; do display=$((display + 1)); done
+  if command -v Xvnc >/dev/null; then
+    Xvnc ":$display" -geometry 1600x900 -depth 24 -SecurityTypes None -localhost >"$work/x.log" 2>&1 &
+  elif command -v Xvfb >/dev/null; then
+    Xvfb ":$display" -screen 0 1600x900x24 >"$work/x.log" 2>&1 &
+  else
+    echo "Xvnc or Xvfb is required" >&2
+    exit 1
+  fi
+  x_pid=$!
+  sleep 2
+  kill -0 "$x_pid" 2>/dev/null && break
+  x_pid=""
+  if [[ "$attempt" == 5 ]]; then
+    echo "the X server did not start on :$display:" >&2
+    cat "$work/x.log" >&2
+    exit 1
+  fi
+  display=$((display + 1))
+done
 
 mkdir -p "$work/ipc" "$work/out"
 (cd "$reaper_dir" && exec env -u WAYLAND_DISPLAY DISPLAY=":$display" REAPER_MCP_DIR="$work/ipc" \

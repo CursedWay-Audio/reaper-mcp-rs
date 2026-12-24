@@ -7,7 +7,9 @@ Usage: python3 -I dialogs_scenario.py <reaper-mcp-rs binary> <IPC directory> <wo
 - `unknown-token.rpp` has a token this REAPER does not know, so REAPER opens "Project Load Warning".
 Each is opened once with REAPER_MCP_CLOSE_DIALOGS=1 (the window must be closed by the server and
 reported in `closed_dialogs`) and once without it (the command must time out with the hint about the
-flag, with the window still open). Also checks `show_on_load` and that notes keep `\\n` line ends
+flag, with the window still open). Without the flag the project is opened through `batch` with
+`timeout_seconds` (REAPER_MCP_E2E_DIALOG_TIMEOUT, default 20): `open_project` alone waits five
+minutes, and a run that looked stuck was cut off and taken for a hang (#255). Also checks `show_on_load` and that notes keep `\\n` line ends
 and non-ASCII text through a reopen.
 """
 import os
@@ -39,11 +41,17 @@ unknown = write("unknown-token.rpp", "  RPR_FUTURE_TOKEN 1 2 3\n  <RPR_FUTURE_BL
 quiet = write("plain.rpp", "  TEMPO 120 4 4\n")
 
 ON_WINDOWS = sys.platform == "win32"
+DIALOG_TIMEOUT = int(os.environ.get("REAPER_MCP_E2E_DIALOG_TIMEOUT", "20"))
 
 
 def xdotool(*args):
     """Runs xdotool on the display REAPER runs on (the Linux stand-in for the Windows-only tools)."""
-    return subprocess.run(["xdotool", *args], capture_output=True, text=True, check=False).stdout.split()
+    try:
+        return subprocess.run(["xdotool", *args], capture_output=True, text=True, check=False,
+                              timeout=10).stdout.split()
+    except subprocess.TimeoutExpired:  # `--sync` waits forever for a window that never takes focus
+        check(f"xdotool {' '.join(args)} returns within 10 s", False)
+        return []
 
 
 def window_open(client, title):
@@ -97,7 +105,10 @@ os.environ.pop("REAPER_MCP_CLOSE_DIALOGS")
 without = Client(server, ipc)
 for name, path, title in CASES:
     print(f"-- {name} without the flag")
-    success, text = without.call("open_project", {"path": path, "discard_unsaved": True})
+    success, text = without.call("batch", {
+        "calls": [{"tool": "open_project", "args": {"path": path, "discard_unsaved": True}}],
+        "timeout_seconds": DIALOG_TIMEOUT,
+    })
     check(f"{name}: open_project times out and names REAPER_MCP_CLOSE_DIALOGS=1",
           not success and "REAPER_MCP_CLOSE_DIALOGS=1" in text, str(text)[:200])
     check(f"{name}: the {title} window is still open", window_open(without, title))
