@@ -403,6 +403,14 @@ maximum that streaming platforms and broadcast standards play at (Spotify, YouTu
 AES TD1008, EBU R 128, ATSC A/85), each with its source, and typical ranges of commercial masters by
 genre as a starting point. The skill's master recipe compares `analyze_audio` against them.
 
+`check_stems` checks a set of stems before delivery, from a list of files or a folder, optionally
+with the mix they should add up to. It reports, each with the files concerned: a sample rate, bit
+depth, length or channel count unlike that of the other stems; silent files; samples at or above
+0 dBFS; two files with the same audio; unreadable files; and `mix_differs`, when the sum of the
+stems is not the mix, with the level of the difference and the time of the largest one. A mix with
+processing or a fader move on the master cannot match the sum, so `mix_differs` is expected there.
+The levels are arguments: `silence_db` (default -90), `clip_db` (0) and `mix_difference_db` (-60).
+
 ## Batches and actions
 
 `batch` runs a list of `{tool, args}` in one call and stops at the first error
