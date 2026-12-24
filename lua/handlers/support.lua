@@ -110,6 +110,7 @@ end
 local function resolve_fx(chain, fx, field)
   field = field or "fx"
   local i = require_int(fx, field, 0)
+  chain = as_chain(chain) -- most callers pass the track, which is userdata in REAPER
   if i >= 0x2000000 and not chain.input then
     if not fx_call(chain, "GetFXName", i, "") then error(field .. " address is not an FX on this track") end
     return i
