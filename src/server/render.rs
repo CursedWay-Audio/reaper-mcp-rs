@@ -13,7 +13,7 @@ use crate::{args::*, bridge::bridge_tool_checked, render_check};
 #[tool_router(router = render_router, vis = "pub(crate)")]
 impl ReaperMcp {
     #[tool(
-        description = "Render the whole project master mix to directory/name.<ext> using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Never writes the project file unless fresh or save_after asks; project_dirty_before/after say whether the tab has unsaved changes. Blocks until the render finishes."
+        description = "Render the whole project master mix to directory/name.<ext> in the project's saved render format or the one named by format (flac and mp3 too; only WAV files are checked for silence and length). Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Never writes the project file unless fresh or save_after asks; project_dirty_before/after say whether the tab has unsaved changes. Blocks until the render finishes."
     )]
     async fn render_project(
         &self,

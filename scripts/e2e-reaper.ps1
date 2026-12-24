@@ -173,6 +173,8 @@ try {
     Write-Host '== projects that open a blocking window'
     if ((Invoke-Python (Join-Path $scenarios 'dialogs_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
 
+    Write-Host '== render formats scenario'
+    if ((Invoke-Python (Join-Path $scenarios 'render_format_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
     Write-Host '== offline media scenario'
     if ((Invoke-Python (Join-Path $scenarios 'offline_media_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
     Write-Host '== call log scenario'

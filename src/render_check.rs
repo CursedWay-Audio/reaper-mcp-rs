@@ -33,8 +33,8 @@ pub fn scan(path: &Path) -> Result<(f64, f64)> {
 }
 
 /// Adds `peak_dbfs` and `seconds` to each written file of a render result and a warning for a
-/// file that is silent or much shorter than `expected_seconds`. Files that are not WAV, or that
-/// cannot be read, are left alone.
+/// file that is silent or much shorter than `expected_seconds`. A written file that is not WAV is
+/// marked `not_measured`; files that cannot be read are left alone.
 pub fn check(result: &mut Value) {
     let expected = result["expected_seconds"].as_f64();
     let mut warnings = Vec::new();
@@ -43,6 +43,13 @@ pub fn check(result: &mut Value) {
             let Some(path) = file["path"].as_str().map(str::to_owned) else {
                 continue;
             };
+            let wav = Path::new(&path)
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("wav"));
+            if !wav && file["missing"] != true {
+                file["not_measured"] = json!("only WAV files are checked for silence and length");
+                continue;
+            }
             let Ok((peak, seconds)) = scan(Path::new(&path)) else {
                 continue;
             };
@@ -131,6 +138,17 @@ mod tests {
             warnings[0].as_str().unwrap().contains("much shorter"),
             "{warnings:?}"
         );
+    }
+
+    #[test]
+    fn a_file_that_is_not_wav_says_it_was_not_measured_and_gets_no_warning() {
+        let mut result = json!({"files": [{"path": "/tmp/mix.flac", "bytes": 1}], "warnings": []});
+        check(&mut result);
+        assert_eq!(
+            result["files"][0]["not_measured"],
+            "only WAV files are checked for silence and length"
+        );
+        assert_eq!(result["warnings"], json!([]));
     }
 
     #[test]

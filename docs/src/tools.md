@@ -328,9 +328,12 @@ envelope points in its range, or as a new instance of a pool with `pool_id`), `s
 
 `get_render_settings`, `render_project`, `render_stems` and `render_variants`. Render tools delete
 the files they are about to write (`overwrite: false` keeps them), because REAPER never overwrites
-and writes `NAME-001.wav` next to the old file, which a caller then reads by mistake. The result
+and writes `NAME-001.wav` next to the old file, which a caller then reads by mistake. The names
+come from REAPER, so they are right for any format and for wildcard patterns. `format` takes
+`pcm16`, `pcm24`, `float32` (WAV), `flac`, `mp3` (`bitrate_kbps`, default 128) or a raw render
+configuration; `mono` and `tail_seconds` change the channels and the tail for this render only. The result
 lists the written files with their sizes and warns when one is missing. Each written WAV is
-measured (`peak_dbfs`, `seconds`) and a warning names a file that rendered silent (peak below
+measured (`peak_dbfs`, `seconds`; other formats are marked `not_measured`) and a warning names a file that rendered silent (peak below
 -90 dBFS) or is much shorter than the render range. Before rendering, the items that feed the
 render are checked. Offline media whose file exists (REAPER can leave it offline after a switch
 between project tabs) is brought online and listed in `brought_online`; `analyze_item` and
