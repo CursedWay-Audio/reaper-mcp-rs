@@ -178,7 +178,7 @@ args = {"track": HIT_TRACK, "item": 0, "to_track": NOTE_TRACK, "pitch": 36}
 plan = ok("transients_to_midi", args) or {}
 check("transients_to_midi dry run counts the hits and writes nothing",
       plan.get("applied") is False and plan.get("count") == 4
-      and not (ok("list_items", {"track": NOTE_TRACK}) or []), plan)
+      and not (item_list({"track": NOTE_TRACK}) or []), plan)
 written = ok("transients_to_midi", {**args, "dry_run": False}) or {}
 notes = (ok("list_midi_notes", {"track": NOTE_TRACK, "item": 0}) or {}).get("notes", [])
 starts = [n.get("start_seconds", -1) for n in notes]
@@ -189,7 +189,7 @@ check("transients_to_midi writes a note within 5 ms of every hit",
 check("transients_to_midi velocities rise with the level",
       len(velocities) == 4 and all(a < b for a, b in zip(velocities, velocities[1:])), velocities)
 ok("undo")
-check("one undo removes the written MIDI item", not (ok("list_items", {"track": NOTE_TRACK}) or []))
+check("one undo removes the written MIDI item", not (item_list({"track": NOTE_TRACK}) or []))
 for _ in (NOTE_TRACK, HIT_TRACK):  # later checks count tracks
     ok("delete_track", {"track": HIT_TRACK})
 

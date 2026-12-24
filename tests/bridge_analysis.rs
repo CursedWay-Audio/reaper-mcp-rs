@@ -658,7 +658,7 @@ fn transients_to_midi_dry_run_reports_the_notes_and_writes_nothing() {
         assert!((number(&note[0]) - expected).abs() < 0.005, "{result}");
         assert!((number(&note[1]) + 6.0).abs() < 0.1, "{result}");
     }
-    let items = reaper.ok("list_items", json!({"track": 1}));
+    let items = reaper.items(json!({"track": 1}));
     assert!(items.as_array().is_none_or(Vec::is_empty), "{items}");
 }
 
@@ -676,7 +676,7 @@ fn transients_to_midi_writes_one_note_per_attack_on_the_destination_track() {
     .unwrap();
     assert_eq!(result["applied"], true, "{result}");
     assert_eq!(result["midi_item"], 0);
-    let items = reaper.ok("list_items", json!({"track": 1}));
+    let items = reaper.items(json!({"track": 1}));
     assert!(
         (number(&items[0]["position"]) - 1.0).abs() < 1e-6,
         "{items}"
