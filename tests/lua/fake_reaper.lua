@@ -274,6 +274,14 @@ fake = {
   CountTracks = function() return #project.tracks end,
   GetTrack = function(_, index) return project.tracks[index + 1] end,
   GetMasterTrack = function() return master end,
+  -- &1: the master is shown in the track list; &2: it is hidden in the mixer. B_SHOWINTCP and
+  -- B_SHOWINMIXER do nothing for it. A new project shows it in the mixer only.
+  GetMasterTrackVisibility = function() return master.visibility or 0 end,
+  SetMasterTrackVisibility = function(flag)
+    local previous = master.visibility or 0
+    master.visibility = flag
+    return previous
+  end,
   InsertTrackAtIndex = function(index) table.insert(project.tracks, index + 1, new_track()) end,
   DeleteTrack = function(track)
     table.remove(project.tracks, assert(index_of(track), "unknown track"))
