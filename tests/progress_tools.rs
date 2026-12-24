@@ -4,13 +4,28 @@
 
 use std::{
     fs,
-    time::{SystemTime, UNIX_EPOCH},
+    path::Path,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use reaper_mcp_rs::{bridge::BridgeClient, server::ReaperMcp};
 use rmcp::ServiceExt;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+/// The heartbeat stops a minute back, as when a modal dialog blocks REAPER, but only once the
+/// request is published: earlier, the server would refuse to start the call at all.
+async fn stop_heartbeat_once_requested(dir: &Path, now: u64) {
+    let published = async {
+        while !dir.join("request.json").exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), published)
+        .await
+        .expect("the server published no request");
+    fs::write(dir.join("heartbeat"), format!("{}\n", now - 60)).unwrap();
+}
 
 async fn progress_messages(tool: &str, arguments: Value) -> Vec<String> {
     let dir =
@@ -47,9 +62,7 @@ async fn progress_messages(tool: &str, arguments: Value) -> Vec<String> {
     let call = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
         "name": tool, "arguments": arguments, "_meta": {"progressToken": "t1"}}});
     write.write_all(send(call).as_bytes()).await.unwrap();
-    // The heartbeat stops a minute back, as when a modal dialog blocks REAPER.
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    fs::write(dir.join("heartbeat"), format!("{}\n", now - 60)).unwrap();
+    stop_heartbeat_once_requested(&dir, now).await;
     let mut messages = Vec::new();
     while let Some(line) = lines.next_line().await.unwrap() {
         let value: Value = serde_json::from_str(&line).unwrap();
