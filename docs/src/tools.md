@@ -83,7 +83,10 @@ counts and master FX. Compare two snapshots to see what changed. `read_project_f
 facts from a saved `.rpp` file without REAPER, so it works while REAPER is closed or busy and on
 old projects. It reads the file as saved: unsaved changes are missing, an FX shows its plugin name
 and not a name it was renamed to, and sends are listed on their source track from the receives the
-file stores. `list_plugins` lists the plugins
+file stores. With `media: true` it also lists the media files of the items (each
+once, with the number of items, relative or absolute, existing or not, inside the project folder or
+not, and totals), to answer whether the project will open on another computer. Only files the
+`REAPER_MCP_ALLOWED_PATHS` list allows are looked at; samples loaded inside plugins are not listed. `list_plugins` lists the plugins
 in use with their instance count and the VST3 version on disk. REAPER keeps an old DLL loaded
 after an update, so a newer version on disk needs a REAPER restart.
 

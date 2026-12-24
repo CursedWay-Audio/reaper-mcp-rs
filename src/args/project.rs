@@ -15,6 +15,8 @@ pub(crate) struct OpenProjectArgs {
 pub(crate) struct ReadProjectFileArgs {
     /// Absolute path of the .rpp file to read.
     pub(crate) path: String,
+    /// Also list the media files the items use and how the project addresses them (default false).
+    pub(crate) media: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

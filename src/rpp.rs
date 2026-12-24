@@ -127,6 +127,34 @@ fn parse(text: &str) -> Result<Chunk, String> {
     Ok(root)
 }
 
+/// The files of a source chunk and of the sources inside it (a section wraps another source).
+fn source_files(source: &Chunk, files: &mut Vec<String>) {
+    if let Some(file) = source.line("FILE").and_then(|values| values.first()) {
+        if !file.is_empty() && !files.contains(file) {
+            files.push(file.clone());
+        }
+    }
+    for inner in source.children("SOURCE") {
+        source_files(inner, files);
+    }
+}
+
+/// For every item of every track, the files its takes use, each once, as the project stores them.
+pub(crate) fn item_files(text: &str) -> Result<Vec<Vec<String>>, String> {
+    let project = parse(text)?;
+    Ok(project
+        .children("TRACK")
+        .flat_map(|track| track.children("ITEM"))
+        .map(|item| {
+            let mut files = Vec::new();
+            for source in item.children("SOURCE") {
+                source_files(source, &mut files);
+            }
+            files
+        })
+        .collect())
+}
+
 fn number(values: Option<&[String]>, index: usize) -> Option<f64> {
     values?.get(index)?.parse().ok()
 }

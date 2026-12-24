@@ -122,6 +122,13 @@ check("read_project_file: same send destinations per track",
       [sorted(x.get("to") for x in t.get("sends", [])) for t in file_tracks]
       == [sorted(x.get("to") for x in t.get("sends", [])) for t in tracks],
       [t.get("sends") for t in file_tracks])
+listing = (ok("read_project_file", {"path": rpp, "media": True}) or {}).get("media") or {}
+media_files = listing.get("files", [])
+wanted = sorted(source for _, _, source, *_ in TRACKS if source)
+check("read_project_file media: the files the items use, once each, all present",
+      sorted({os.path.basename(f.get("path", "")) for f in media_files}) == sorted(set(wanted))
+      and listing.get("totals", {}).get("missing") == 0 and all(f.get("exists") is True for f in media_files)
+      and sum(f.get("items", 0) for f in media_files) == len(wanted), (listing, wanted))
 meter = info.get("time_signature") or {}
 check("read_project_file: tempo, meter, sample rate and length as get_project_info",
       abs((from_file.get("tempo_bpm") or 0) - (info.get("tempo_bpm") or 0)) < 0.01

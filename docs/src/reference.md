@@ -1121,10 +1121,11 @@ Quantize MIDI note starts to the project grid or a note value (1/1 to 1/64, trip
 
 ## `read_project_file`
 
-Read a REAPER project file (.rpp) from disk without REAPER and without opening it: tempo, time signature, sample rate, length, and every track with folder depth and parent, fader (dB), pan, mute, solo, phase, master send, item count, FX (name and enabled) and sends (destination, level, mute, mode, channels), plus the master FX. The same shape as project_snapshot where the file holds the same facts; FX names are the plugin names as saved (a renamed FX shows its plugin name). Works while REAPER is closed or busy, for reviewing old projects.
+Read a REAPER project file (.rpp) from disk without REAPER and without opening it: tempo, time signature, sample rate, length, and every track with folder depth and parent, fader (dB), pan, mute, solo, phase, master send, item count, FX (name and enabled) and sends (destination, level, mute, mode, channels), plus the master FX. The same shape as project_snapshot where the file holds the same facts; FX names are the plugin names as saved (a renamed FX shows its plugin name). Works while REAPER is closed or busy, for reviewing old projects. media: true adds `media`, to tell whether the project will open on another computer: each file the items use once, with the number of items, whether its path is relative, whether it exists and whether it lies outside the project folder, and totals. A file outside REAPER_MCP_ALLOWED_PATHS is not looked at (exists is null, counted as not_checked). Files held inside plugin states, such as sampler samples, are not listed.
 
 | Argument | Type | Description |
 |---|---|---|
+| `media` | boolean | Also list the media files the items use and how the project addresses them (default false). |
 | `path` (required) | string | Absolute path of the .rpp file to read. |
 
 ## `redo`
