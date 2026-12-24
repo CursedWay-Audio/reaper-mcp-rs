@@ -8,9 +8,12 @@ Expects REAPER with the bridge running. Works in a new project tab and closes it
 """
 import glob
 import json
+import math
 import os
+import struct
 import subprocess
 import sys
+import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -151,6 +154,44 @@ split = ok("split_at_transients", {"track": HITS, "item": 0, "dry_run": False}) 
 pieces = ok("list_items", {"track": HITS}) or []
 check("split_at_transients splits the item at every attack",
       split.get("applied") is True and len(pieces) == len(positions) + 1, (split, pieces))
+
+# transients_to_midi writes one note per generated hit, at its time, louder hits harder.
+HIT_TIMES, HIT_LEVELS = (0.0, 0.5031, 1.2517, 2.0009), (0.1, 0.2, 0.4, 0.8)
+hits_file = os.path.join(audio, "drum hits.wav")
+samples = [0.0] * (3 * 48000)
+for at, level in zip(HIT_TIMES, HIT_LEVELS):
+    phase = 0.0
+    for i in range(12000):
+        t = i / 48000
+        phase += 2 * math.pi * (50 + 70 * math.exp(-t * 30)) / 48000
+        samples[round(at * 48000) + i] += level * math.sin(phase) * math.exp(-t * 18)
+with wave.open(hits_file, "wb") as out:
+    out.setnchannels(1)
+    out.setsampwidth(2)
+    out.setframerate(48000)
+    out.writeframes(struct.pack(f"<{len(samples)}h", *(round(v * 32767) for v in samples)))
+ok("create_track", {"name": "Drum hits"})
+ok("create_track", {"name": "Drum notes"})
+HIT_TRACK, NOTE_TRACK = 5, 6
+ok("insert_media", {"track": HIT_TRACK, "path": hits_file, "position": 1.5})
+args = {"track": HIT_TRACK, "item": 0, "to_track": NOTE_TRACK, "pitch": 36}
+plan = ok("transients_to_midi", args) or {}
+check("transients_to_midi dry run counts the hits and writes nothing",
+      plan.get("applied") is False and plan.get("count") == 4
+      and not (ok("list_items", {"track": NOTE_TRACK}) or []), plan)
+written = ok("transients_to_midi", {**args, "dry_run": False}) or {}
+notes = (ok("list_midi_notes", {"track": NOTE_TRACK, "item": 0}) or {}).get("notes", [])
+starts = [n.get("start_seconds", -1) for n in notes]
+velocities = [n.get("velocity", 0) for n in notes]
+check("transients_to_midi writes a note within 5 ms of every hit",
+      written.get("applied") is True and len(starts) == 4
+      and all(abs(s - (1.5 + t)) <= 0.005 for s, t in zip(starts, HIT_TIMES)), (starts, written))
+check("transients_to_midi velocities rise with the level",
+      len(velocities) == 4 and all(a < b for a, b in zip(velocities, velocities[1:])), velocities)
+ok("undo")
+check("one undo removes the written MIDI item", not (ok("list_items", {"track": NOTE_TRACK}) or []))
+for _ in (NOTE_TRACK, HIT_TRACK):  # later checks count tracks
+    ok("delete_track", {"track": HIT_TRACK})
 
 # Project settings and the render settings ------------------------------------------------------
 info = ok("set_project_sample_rate", {"sample_rate": 44100}) or {}

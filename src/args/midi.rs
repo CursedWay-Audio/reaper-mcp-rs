@@ -364,3 +364,44 @@ pub(crate) struct DiscoverDrumMapArgs {
     /// Zero-based track index from `list_tracks`; -1 is the master track.
     pub(crate) track: i32,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct TransientsToMidiArgs {
+    /// Track of the audio item.
+    pub(crate) track: i32,
+    /// Item index on that track; its active take is read, with take FX, volume and pitch.
+    pub(crate) item: i32,
+    /// Track that gets the new MIDI item.
+    #[serde(skip_serializing)]
+    pub(crate) to_track: i32,
+    /// Pitch of every note, 0-127 (General MIDI: 36 kick, 38 snare).
+    #[serde(skip_serializing)]
+    pub(crate) pitch: u8,
+    /// MIDI channel 0-15 (default 0).
+    #[serde(skip_serializing)]
+    pub(crate) channel: Option<u8>,
+    /// Length of each note in seconds, cut at the next note (default 0.05).
+    #[serde(skip_serializing)]
+    pub(crate) note_seconds: Option<f64>,
+    /// 0 to 1: higher catches softer attacks (default 0.5), as in split_at_transients.
+    #[serde(skip_serializing)]
+    pub(crate) sensitivity: Option<f64>,
+    /// Shortest distance between two notes in seconds (default 0.05).
+    #[serde(skip_serializing)]
+    pub(crate) min_gap_seconds: Option<f64>,
+    /// Attacks peaking under this level get no note (default -60).
+    #[serde(skip_serializing)]
+    pub(crate) threshold_dbfs: Option<f64>,
+    /// How long after an attack its peak is looked for, in seconds (default 0.03).
+    #[serde(skip_serializing)]
+    pub(crate) peak_seconds: Option<f64>,
+    /// Peak level that gives velocity 1 (default -36).
+    #[serde(skip_serializing)]
+    pub(crate) quiet_dbfs: Option<f64>,
+    /// Peak level that gives velocity 127 (default 0).
+    #[serde(skip_serializing)]
+    pub(crate) loud_dbfs: Option<f64>,
+    /// true (the default) only reports the notes; false writes them.
+    #[serde(skip_serializing)]
+    pub(crate) dry_run: Option<bool>,
+}

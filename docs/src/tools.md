@@ -414,6 +414,16 @@ A transient is a 5 ms window whose peak over all channels rises clearly above th
 0.05) keeps a ringing hit to one split. The positions come in project seconds; `dry_run` is on by
 default and only reports them. A hit already sounding at the item start is not a split.
 
+`transients_to_midi` writes the attacks of one drum (a close-miked kick, snare or tom, or an exported
+trigger track) as notes of one pitch into a new MIDI item on `to_track`, in one undo step. It finds
+them as `split_at_transients` does, but a hit at the item start counts too. Each note starts at its
+attack (within 5 ms) and is not quantized; `quantize_midi` does that. The velocity is 1 at
+`quiet_dbfs` (default -36) and 127 at `loud_dbfs` (default 0), linear in dB between, from the peak in
+the `peak_seconds` (default 0.03) after the attack. Attacks under `threshold_dbfs` (default -60) get
+no note, and `note_seconds` (default 0.05) is the note length. `dry_run` is on by default: it reports
+the count and each attack's time, peak and velocity, so choose the levels from it. Bleed from other
+drums gives false notes; this is not for a full mix, chords or melody.
+
 To judge the numbers, the server offers the MCP resource `reaper-mcp://loudness-targets` (JSON, the
 same file as `skills/reaper-mcp/loudness-targets.json`): the integrated loudness and true-peak
 maximum that streaming platforms and broadcast standards play at (Spotify, YouTube, Apple Music,
