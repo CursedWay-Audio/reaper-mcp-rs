@@ -49,6 +49,14 @@ if __name__ == "__main__":
                        ("render_stems", {"directory": renders, "tracks": [0]})]:
         result = ok(tool, args) or {}
         check(f"{tool} warns about the offline FX", len(offline_warnings(result)) == 1, result.get("warnings"))
+    # A matrix render can take any track, also one that does not reach the master (#265).
+    ok("set_track", {"track": 0, "master_send": False})
+    markers = ok("add_markers", {"markers": [{"name": "Matrix", "position_seconds": 0, "end_seconds": 1}]}) or {}
+    region = next((m["number"] for m in markers.get("markers", []) if m.get("name") == "Matrix"), None)
+    ok("set_region_render_matrix", {"region": region, "tracks": [0]})
+    result = ok("render_regions", {"directory": renders, "use_matrix": True}) or {}
+    check("a matrix render warns about the offline FX", len(offline_warnings(result)) == 1, result.get("warnings"))
+    ok("set_track", {"track": 0, "master_send": True})
     on = ok("set_fx_enabled", {"track": 0, "fx": 0, "offline": False}) or {}
     check("the FX is online", on.get("offline") is False, on)
     check("online again it has the same parameter values", before and params() == before, (before, params()))

@@ -168,7 +168,7 @@ local function heard_items(tracks, range_start, range_end)
 end
 
 -- A render skips an FX that is offline. Returns a warning for each one on the chains a render of
--- `tracks` goes through (a set; nil = the master mix), containers and take FX of heard items included.
+-- `tracks` goes through (a set, the master track included if rendered; nil = the master mix), containers and take FX of heard items included.
 local function offline_fx_warnings(tracks, range_start, range_end)
   local warnings = {}
   local function warn(name, where)
@@ -187,7 +187,8 @@ local function offline_fx_warnings(tracks, range_start, range_end)
     end
     for fx = 0, reaper.TrackFX_GetCount(track) - 1 do check(fx) end
   end
-  if tracks == nil then check_track(reaper.GetMasterTrack(0), -1) end
+  local master = reaper.GetMasterTrack(0)
+  if tracks == nil or tracks[master] then check_track(master, -1) end
   for t = 0, reaper.CountTracks(0) - 1 do
     local track = reaper.GetTrack(0, t)
     if (tracks == nil and reaches_master(track)) or (tracks ~= nil and tracks[track]) then check_track(track, t) end
@@ -598,7 +599,8 @@ handlers.render_regions = function(args)
   for _, path in ipairs(failed) do warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
   -- With the matrix any track can be rendered, each with or without the master chain.
-  for _, text in ipairs(offline_fx_warnings(nil)) do warnings[#warnings + 1] = text end
+  if matrix_sources then matrix_sources[reaper.GetMasterTrack(0)] = true end
+  for _, text in ipairs(offline_fx_warnings(matrix_sources)) do warnings[#warnings + 1] = text end
   return { directory = args.directory, elapsed_seconds = elapsed, files = files, removed_old_files = removed,
     brought_online = brought, warnings = warnings }
 end

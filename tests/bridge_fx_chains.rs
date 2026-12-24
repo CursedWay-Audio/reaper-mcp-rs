@@ -167,3 +167,37 @@ fn renders_warn_about_offline_fx_on_rendered_tracks() {
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(offline_warnings(&reaper.ok("render_stems", stems(1))).is_empty());
 }
+
+#[test]
+fn matrix_renders_warn_about_offline_fx_on_every_track() {
+    let reaper = reaper!();
+    reaper.tracks(&["A", "B"]);
+    reaper.ok("add_fx", json!({"track": 0, "name": "ReaComp"}));
+    reaper.ok("add_fx", json!({"track": 1, "name": "ReaComp"}));
+    reaper.ok("add_fx", json!({"track": -1, "name": "ReaEQ"}));
+    for track in [-1, 0, 1] {
+        reaper.ok(
+            "set_fx_enabled",
+            json!({"track": track, "fx": 0, "offline": true}),
+        );
+    }
+    reaper.ok("set_track", json!({"track": 0, "mute": true}));
+    reaper.ok("set_track", json!({"track": 1, "master_send": false}));
+    let markers = reaper.ok(
+        "add_markers",
+        json!({"markers": [{"name": "Verse", "position_seconds": 0.0, "end_seconds": 4.0}]}),
+    );
+    reaper.ok(
+        "set_region_render_matrix",
+        json!({"region": markers["markers"][0]["number"], "tracks": [0]}),
+    );
+    let dir = reaper.dir.to_str().unwrap().to_string();
+    let result = reaper.ok(
+        "render_regions",
+        json!({"directory": dir, "use_matrix": true}),
+    );
+    let warnings = offline_warnings(&result);
+    assert_eq!(warnings.len(), 3, "{warnings:?}");
+    assert!(warnings[0].contains("ReaEQ") && warnings[0].contains("track -1"));
+    assert!(warnings[1].contains("track 0 'A'") && warnings[2].contains("track 1 'B'"));
+}
