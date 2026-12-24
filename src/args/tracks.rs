@@ -358,3 +358,27 @@ pub(crate) struct ListTracksArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) compact: Option<bool>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ListItemsArgs {
+    /// Zero-based track index from `list_tracks`; -1 is the master track.
+    pub(crate) track: i32,
+    /// Return at most this many items (default 50). When items remain, `next_offset` says where to
+    /// continue.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) limit: Option<u32>,
+    /// Skip the items before this index.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) offset: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ProjectSnapshotArgs {
+    /// Return at most this many tracks (default 50). When tracks remain, `next_offset` says where
+    /// to continue.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) limit: Option<u32>,
+    /// Skip the tracks before this index.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) offset: Option<u32>,
+}

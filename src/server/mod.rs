@@ -300,13 +300,6 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "List media items on a track with position, length, gain, mute, take pan, take channel mode, source channel count and source file. Take pan acts before the track FX."
-    )]
-    async fn list_items(&self, Parameters(args): Parameters<TrackRef>) -> CallToolResult {
-        bridge_tool(&self.bridge, "list_items", to_args(&args)).await
-    }
-
-    #[tool(
         description = "Route a multi-out instrument (Kontakt with Krimh, ML Drums ...) to separate tracks: gives the instrument track enough channels and creates one track per output pair right after it (optionally in a new folder), each receiving its pair through a send. Use probe_instrument_outputs first to see which pairs carry which drum."
     )]
     async fn create_multiout_tracks(
@@ -694,13 +687,6 @@ impl ReaperMcp {
         Parameters(args): Parameters<SetEnvelopePointsArgs>,
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "set_envelope_points", to_args(&args)).await
-    }
-
-    #[tool(
-        description = "The whole project in one call: tracks with folder structure, fader, pan, mute, FX, sends and item counts, plus the master FX. Compare two snapshots to see what changed."
-    )]
-    async fn project_snapshot(&self) -> CallToolResult {
-        bridge_tool(&self.bridge, "project_snapshot", json!({})).await
     }
 
     #[tool(

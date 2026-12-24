@@ -132,6 +132,11 @@ def tracks():
     return _default.tracks()
 
 
+def item_list(args):
+    """The items of one `list_items` call (a track here has fewer than a page of them)."""
+    return (ok("list_items", args) or {}).get("items")
+
+
 def finish():
     """Stops the default client, prints the summary and exits non-zero when a check failed."""
     if _default:

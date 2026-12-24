@@ -114,7 +114,7 @@ Read, close, or open REAPER's audio and MIDI devices. Reports observed running s
 
 ## `batch`
 
-Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step. Sends progress notifications ("n of m: tool") when the client asks for them. A total deadline (the sum of the calls' usual limits, at most timeout_seconds) applies between calls: when it passes, the result holds the calls done so far, an error for each of the rest, and deadline_exceeded true.
+Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step. Sends progress notifications ("n of m: tool") when the client asks for them. A total deadline (the sum of the calls' usual limits, at most timeout_seconds) applies between calls: when it passes, the result holds the calls done so far, an error for each of the rest, and deadline_exceeded true. A result that would take the total over a size limit is replaced by a note with the tool and size; every call still runs, and errors are always shown.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -864,10 +864,12 @@ No arguments.
 
 ## `list_items`
 
-List media items on a track with position, length, gain, mute, take pan, take channel mode, source channel count and source file. Take pan acts before the track FX.
+List media items on a track with position, length, gain, mute, take pan, take channel mode, source channel count and source file. Take pan acts before the track FX. Returns 50 items by default (`item_count` says how many there are); `next_offset` is set when more remain.
 
 | Argument | Type | Description |
 |---|---|---|
+| `limit` | integer | Return at most this many items (default 50). When items remain, `next_offset` says where to continue. |
+| `offset` | integer | Skip the items before this index. |
 | `track` (required) | integer | Zero-based track index from `list_tracks`; -1 is the master track. |
 
 ## `list_markers`
@@ -1111,9 +1113,12 @@ Find out what a multi-out instrument plays on each output pair: renders every pa
 
 ## `project_snapshot`
 
-The whole project in one call: tracks with folder structure, fader, pan, mute, FX, sends and item counts, plus the master FX. Compare two snapshots to see what changed.
+The whole project in one call: tracks with folder structure, fader, pan, mute, FX, sends and item counts, plus the master FX. Compare two snapshots to see what changed. Returns 50 tracks by default (`track_count` says how many there are); `next_offset` is set when more remain.
 
-No arguments.
+| Argument | Type | Description |
+|---|---|---|
+| `limit` | integer | Return at most this many tracks (default 50). When tracks remain, `next_offset` says where to continue. |
+| `offset` | integer | Skip the tracks before this index. |
 
 ## `quantize_midi`
 

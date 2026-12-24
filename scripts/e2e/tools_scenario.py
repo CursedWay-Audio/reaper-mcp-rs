@@ -17,7 +17,7 @@ import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from mcp_client import call, check, finish, ok, start, tracks  # noqa: E402
+from mcp_client import call, check, finish, ok, start, tracks, item_list  # noqa: E402
 
 server, ipc, work = sys.argv[1:4]
 audio = os.path.join(work, "audio")
@@ -134,9 +134,9 @@ check("find_silence reports the silent lead-in of the item in project time",
 plan = ok("strip_silence", {"track": VERB, "item": 0, "min_seconds": 1}) or {}
 check("strip_silence dry run lists the lead-in as a cut and changes nothing",
       plan.get("applied") is False and len(plan.get("cuts", [])) >= 1
-      and len(ok("list_items", {"track": VERB}) or []) == 1, plan)
+      and len(item_list({"track": VERB}) or []) == 1, plan)
 done = ok("strip_silence", {"track": VERB, "item": 0, "min_seconds": 1, "dry_run": False}) or {}
-items = ok("list_items", {"track": VERB}) or []
+items = item_list({"track": VERB}) or []
 check("strip_silence removes the lead-in: the first item now starts later",
       done.get("applied") is True and len(items) >= 1 and items[0].get("position", 0) > 3.5, items)
 ok("delete_item", {"track": VERB, "item": 0})
@@ -148,10 +148,10 @@ detected = ok("split_at_transients", {"track": HITS, "item": 0}) or {}
 positions = detected.get("positions", [])
 check("split_at_transients dry run lists the kick attacks and changes nothing",
       detected.get("applied") is False and len(positions) >= 8
-      and len(ok("list_items", {"track": HITS}) or []) == 1
+      and len(item_list({"track": HITS}) or []) == 1
       and all(0 < p < 16 for p in positions), detected)
 split = ok("split_at_transients", {"track": HITS, "item": 0, "dry_run": False}) or {}
-pieces = ok("list_items", {"track": HITS}) or []
+pieces = item_list({"track": HITS}) or []
 check("split_at_transients splits the item at every attack",
       split.get("applied") is True and len(pieces) == len(positions) + 1, (split, pieces))
 
@@ -178,7 +178,7 @@ args = {"track": HIT_TRACK, "item": 0, "to_track": NOTE_TRACK, "pitch": 36}
 plan = ok("transients_to_midi", args) or {}
 check("transients_to_midi dry run counts the hits and writes nothing",
       plan.get("applied") is False and plan.get("count") == 4
-      and not (ok("list_items", {"track": NOTE_TRACK}) or []), plan)
+      and not (item_list({"track": NOTE_TRACK}) or []), plan)
 written = ok("transients_to_midi", {**args, "dry_run": False}) or {}
 notes = (ok("list_midi_notes", {"track": NOTE_TRACK, "item": 0}) or {}).get("notes", [])
 starts = [n.get("start_seconds", -1) for n in notes]
@@ -189,7 +189,7 @@ check("transients_to_midi writes a note within 5 ms of every hit",
 check("transients_to_midi velocities rise with the level",
       len(velocities) == 4 and all(a < b for a, b in zip(velocities, velocities[1:])), velocities)
 ok("undo")
-check("one undo removes the written MIDI item", not (ok("list_items", {"track": NOTE_TRACK}) or []))
+check("one undo removes the written MIDI item", not (item_list({"track": NOTE_TRACK}) or []))
 for _ in (NOTE_TRACK, HIT_TRACK):  # later checks count tracks
     ok("delete_track", {"track": HIT_TRACK})
 
@@ -355,7 +355,7 @@ check("time base set on the guitar item", timebase.get("changed", 0) >= 1 or tim
 moved = ok("move_track", {"index": gtr, "before_index": 0}) or {}
 check("Guitar moved to the top", (tracks() or [{}])[0].get("name") == "Guitar", moved)
 ok("delete_item", {"track": 0, "item": 0})
-check("the guitar item deleted", ok("list_items", {"track": 0}) == [])
+check("the guitar item deleted", item_list({"track": 0}) == [])
 offline = ok("set_media_offline", {"path": clip, "offline": True}) or {}
 check("the vocal file was taken offline", offline.get("items", offline.get("changed", 0)) not in (0, None, []), offline)
 ok("set_media_offline", {"path": clip, "offline": False})
@@ -386,7 +386,7 @@ ok("insert_media", {"track": before, "path": os.path.join(audio, "Gtr L.wav"), "
 ok("add_take", {"track": before, "item": 0, "path": os.path.join(audio, "Gtr L.wav"), "activate": True})
 exploded = ok("explode_takes", {"track": before, "item": 0, "mode": "lanes"}) or {}
 check("explode_takes reports the two takes", exploded.get("takes") == 2, exploded)
-check("explode_takes made an item per take", len(ok("list_items", {"track": before}) or []) == 2)
+check("explode_takes made an item per take", len(item_list({"track": before}) or []) == 2)
 listed = (ok("list_track_lanes", {"track": before}) or {}).get("lanes", [])
 check("list_track_lanes lists a lane per take", len(listed) == 2 and sum(l.get("plays") for l in listed) == 1, listed)
 other = next((l["lane"] for l in listed if not l.get("plays")), 1)

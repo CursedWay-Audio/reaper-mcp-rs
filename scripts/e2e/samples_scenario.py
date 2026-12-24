@@ -67,7 +67,7 @@ for name in SAMPLES:
     check(f"{name}: show_on_load matches the file", notes.get("show_on_load") is (name == "prutypils"), notes)
     info = ok("get_project_info") or {}
     check(f"{name}: {track_count} tracks as in the file", info.get("track_count") == track_count, info.get("track_count"))
-    snapshot = ok("project_snapshot") or {}
+    snapshot = ok("project_snapshot", {"limit": 10000}) or {}
     check(f"{name}: snapshot lists every track", len(snapshot.get("tracks", [])) == track_count,
           len(snapshot.get("tracks", [])))
     items, errors = 0, []
@@ -76,10 +76,10 @@ for name in SAMPLES:
             success, value = call(tool, {"track": index})
             if not success:
                 errors.append(f"{tool} {index}: {value}")
-        success, listed = call("list_items", {"track": index})
+        success, listed = call("list_items", {"track": index, "limit": 10000})
         if success:
-            items += len(listed)
-            for item in range(len(listed)):
+            items += listed["returned"]
+            for item in range(listed["returned"]):
                 taken, value = call("list_takes", {"track": index, "item": item})
                 if not taken:
                     errors.append(f"list_takes {index}/{item}: {value}")

@@ -142,7 +142,7 @@ pub fn analyze_item_sections(
     let items = bridge.call("list_items", json!({"track": args["track"]}), LONG_TIMEOUT)?;
     let item = args["item"]
         .as_u64()
-        .and_then(|i| items.get(i as usize))
+        .and_then(|i| items["items"].get(i as usize))
         .ok_or_else(|| anyhow!("item index is out of range"))?;
     let (position, length) = item["position"]
         .as_f64()

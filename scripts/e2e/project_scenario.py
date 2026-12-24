@@ -12,7 +12,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from mcp_client import call, check, finish, ok, start, tracks as all_tracks  # noqa: E402
+from mcp_client import call, check, finish, ok, start, tracks as all_tracks, item_list  # noqa: E402
 
 server, ipc, work = sys.argv[1:4]
 audio = os.path.join(work, "audio")
@@ -158,7 +158,7 @@ check("moving DRUMS with children would move its four items", len(moves.get("mov
 norm = ok("normalize_items", {"tracks": [INDEX["Kick"], INDEX["Snare"]], "target_db": -6, "dry_run": True}) or {}
 check("normalizing kick and snare would touch two items", len(norm.get("items", [])) == 2, norm)
 ok("normalize_items", {"tracks": [INDEX["Kick"]], "target_db": -3})
-kick = (ok("list_items", {"track": INDEX["Kick"]}) or [{}])[0]
+kick = (item_list({"track": INDEX["Kick"]}) or [{}])[0]
 check("kick item gain changed by normalization", abs(kick.get("volume_db", 0)) > 0.1, kick)
 batch = ok("batch", {"calls": [{"tool": "set_track", "args": {"track": INDEX["Hats"], "volume_db": -4}},
                               {"tool": "set_track", "args": {"track": INDEX["Keys"], "volume_db": -10}}]}) or {}

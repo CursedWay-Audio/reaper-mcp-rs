@@ -54,6 +54,6 @@ fn a_bad_tab_creates_no_item() {
     let reaper = reaper!();
     reaper.tracks(&["Guitar"]);
     assert!(import(&reaper, "| C | Hx |").is_err());
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 0, "{items}");
 }
