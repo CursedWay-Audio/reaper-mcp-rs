@@ -758,3 +758,31 @@ fn measure_change_undoes_an_edit_that_misses_the_range() {
     let history = reaper.ok("undo", json!({}));
     assert_eq!(history["undone"], json!(["MCP: insert media"]));
 }
+
+#[test]
+fn a_sectioned_analysis_lists_the_media_it_brought_online_once() {
+    let reaper = reaper!();
+    with_item(&reaper, 0.0);
+    let path = reaper.dir.join("vox.wav");
+    let path = path.to_str().unwrap();
+    reaper.ok("set_media_offline", json!({"offline": true}));
+    reaper.ok(
+        "add_markers",
+        json!({"markers": [
+            {"name": "One", "position_seconds": 0.0, "end_seconds": 1.0},
+            {"name": "Two", "position_seconds": 1.0, "end_seconds": 2.0}
+        ]}),
+    );
+    let result = reaper_audio::analyze_track(
+        &reaper.client,
+        json!({"track": 0}),
+        4,
+        Some(SectionBy::Regions),
+    )
+    .unwrap();
+    assert_eq!(result["brought_online"], json!([path]), "{result}");
+    assert!(
+        result["regions"][0].get("brought_online").is_none(),
+        "{result}"
+    );
+}

@@ -100,6 +100,9 @@ python3 -I "$repo_root/scripts/e2e/render_save_scenario.py" "$server" "$work/ipc
 echo "== remaining tools scenario"
 mkdir -p "$work/tools"
 python3 -I "$repo_root/scripts/e2e/tools_scenario.py" "$server" "$work/ipc" "$work/tools" || status=1
+echo "== offline media scenario"
+mkdir -p "$work/offline"
+python3 -I "$repo_root/scripts/e2e/offline_media_scenario.py" "$server" "$work/ipc" "$work/offline" || status=1
 echo "== call log and its window scenario"
 # REAPER_MCP_E2E_SCREENSHOT=<file.png> keeps a picture of the window.
 DISPLAY=":$display" python3 -I "$repo_root/scripts/e2e/call_log_scenario.py" "$server" "$work/ipc" \

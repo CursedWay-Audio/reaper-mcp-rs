@@ -227,7 +227,8 @@ markers (`list_take_markers`, `set_take_markers`) are named points in a take's s
 tools replace the markers of the active take; an empty list removes them.
 
 `set_media_offline` closes (or reopens) the file of every item that plays it, so the file can be
-rewritten; otherwise REAPER holds it open (`PermissionError` on Windows).
+rewritten; otherwise REAPER holds it open (`PermissionError` on Windows). Without `path` it acts on
+all media of the project.
 
 ## Musical time, tempo and markers
 
@@ -302,7 +303,10 @@ and the item ends at the file's end of track.
 ## Automation
 
 `set_envelope_points` writes the points of a track envelope: `Volume` with `value_db`, `Pan`, or an
-FX parameter with `fx`; a missing envelope is created and shown. `set_fx_envelope` does the same
+FX parameter with `fx`; a missing envelope is created and shown. REAPER resets the fader or pan
+when it creates a Volume or Pan envelope, so the tool puts them back and returns `fader_db_before`
+and `fader_db_after`. The envelope holds only the points you give, so the level heard is envelope
+plus fader: do not repeat the fader level in the points. `set_fx_envelope` does the same
 for one FX parameter. `list_track_envelopes` lists volume, trim, pan, width, mute and plugin
 envelopes with their state and range; `set_envelope_active` switches one on or off without
 deleting it, and `delete_envelope` removes a track or FX parameter envelope with its lane.
@@ -324,8 +328,10 @@ and writes `NAME-001.wav` next to the old file, which a caller then reads by mis
 lists the written files with their sizes and warns when one is missing. Each written WAV is
 measured (`peak_dbfs`, `seconds`) and a warning names a file that rendered silent (peak below
 -90 dBFS) or is much shorter than the render range. Before rendering, the items that feed the
-render are checked: an offline source or missing file adds a warning naming item, track and
-file, and `refuse_offline: true` stops the render instead. The result carries
+render are checked. Offline media whose file exists (REAPER can leave it offline after a switch
+between project tabs) is brought online and listed in `brought_online`; `analyze_item` and
+`analyze_track` do the same. A source that is still offline, or a missing file, adds a warning
+naming item, track and file, and `refuse_offline: true` stops the render instead. The result carries
 `project_dirty_before` and `project_dirty_after`. A render never writes the project file unless
 asked: `fresh: true` saves and reopens the project before rendering, and `save_after: true` saves it
 after the render (the project must have been saved once). Without them a change the render leaves in
@@ -400,6 +406,14 @@ same file as `skills/reaper-mcp/loudness-targets.json`): the integrated loudness
 maximum that streaming platforms and broadcast standards play at (Spotify, YouTube, Apple Music,
 AES TD1008, EBU R 128, ATSC A/85), each with its source, and typical ranges of commercial masters by
 genre as a starting point. The skill's master recipe compares `analyze_audio` against them.
+
+`check_stems` checks a set of stems before delivery, from a list of files or a folder, optionally
+with the mix they should add up to. It reports, each with the files concerned: a sample rate, bit
+depth, length or channel count unlike that of the other stems; silent files; samples at or above
+0 dBFS; two files with the same audio; unreadable files; and `mix_differs`, when the sum of the
+stems is not the mix, with the level of the difference and the time of the largest one. A mix with
+processing or a fader move on the master cannot match the sum, so `mix_differs` is expected there.
+The levels are arguments: `silence_db` (default -90), `clip_db` (0) and `mix_difference_db` (-60).
 
 ## Batches and actions
 

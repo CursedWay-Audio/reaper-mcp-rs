@@ -241,6 +241,53 @@ local function file_exists(path)
   return false
 end
 
+-- Sets the given items' media offline or online through the actions, which work on the selection;
+-- the selection is put back afterwards.
+local function set_items_offline(items, offline)
+  if #items == 0 then return end
+  local selection = {}
+  for i = 0, reaper.CountMediaItems(0) - 1 do
+    local item = reaper.GetMediaItem(0, i)
+    selection[#selection + 1] = { item, reaper.IsMediaItemSelected(item) }
+    reaper.SetMediaItemSelected(item, false)
+  end
+  for _, item in ipairs(items) do reaper.SetMediaItemSelected(item, true) end
+  -- 40440: Item: Set selected media offline, 40439: Item: Set selected media online
+  reaper.Main_OnCommand(offline and 40440 or 40439, 0)
+  for _, entry in ipairs(selection) do reaper.SetMediaItemSelected(entry[1], entry[2]) end
+  reaper.UpdateArrange()
+end
+
+-- The file of the item's active take when it exists but REAPER has no audio from it (offline, for
+-- example after a switch between project tabs).
+local function offline_file(item)
+  local take = reaper.GetActiveTake(item)
+  local source = take and reaper.GetMediaItemTake_Source(take)
+  local path = source and reaper.GetMediaSourceFileName(source, "") or ""
+  if path ~= "" and file_exists(path) and (reaper.GetMediaSourceLength(source)) == 0 then return path end
+end
+
+-- Brings the offline media of `items` back online when the file is there. Returns the files that
+-- have audio again, each once.
+local function bring_online(items)
+  local offline = {}
+  for _, item in ipairs(items) do
+    local path = offline_file(item)
+    if path then offline[#offline + 1] = { item = item, path = path } end
+  end
+  local wanted = {}
+  for _, entry in ipairs(offline) do wanted[#wanted + 1] = entry.item end
+  set_items_offline(wanted, false)
+  local brought, seen = {}, {}
+  for _, entry in ipairs(offline) do
+    if not seen[entry.path] and not offline_file(entry.item) then
+      seen[entry.path] = true
+      brought[#brought + 1] = entry.path
+    end
+  end
+  return brought
+end
+
 local function safe_filename(value)
   return (value:gsub('[<>:"/\\|?*%c]', "_"):gsub("%s+$", ""))
 end
@@ -284,6 +331,7 @@ return {
   list_markers_raw = list_markers_raw,
   AUTOMATION_MODES = AUTOMATION_MODES,
   as_chain = as_chain,
+  bring_online = bring_online,
   fx_call = fx_call,
   fx_envelope = fx_envelope,
   resolve_chain = resolve_chain,
@@ -307,6 +355,7 @@ color_hex = color_hex,
   resolve_fx = resolve_fx,
   resolve_track = resolve_track,
   safe_filename = safe_filename,
+  set_items_offline = set_items_offline,
   set_project_string = set_project_string,
   track_index_of = track_index_of,
   undo = undo,

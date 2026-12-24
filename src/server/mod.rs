@@ -31,6 +31,7 @@ mod project_file;
 mod regions;
 mod render;
 mod resources;
+mod stems;
 mod support;
 mod tab;
 mod takes;
@@ -616,7 +617,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Set every item that plays a media file offline (REAPER closes the file, so it can be overwritten) or online again. Use before rewriting a WAV the project plays."
+        description = "Set every item that plays a media file offline (REAPER closes the file, so it can be overwritten) or online again; without path, all media of the project. Use before rewriting a WAV the project plays."
     )]
     async fn set_media_offline(
         &self,
@@ -697,7 +698,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. Use set_envelope_active to switch the envelope on or off."
+        description = "Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. A missing Volume or Pan envelope is created; the fader and pan stay as they were (reported as fader_db_before and fader_db_after), so the level heard is envelope plus fader. Use set_envelope_active to switch the envelope on or off."
     )]
     async fn set_envelope_points(
         &self,
