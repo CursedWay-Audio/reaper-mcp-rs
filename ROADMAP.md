@@ -1,6 +1,6 @@
 # Roadmap
 
-> Last updated: 2026-11-30. A living document: it explains the order of work, and GitHub issues track the
+> Last updated: 2026-12-24. A living document: it explains the order of work, and GitHub issues track the
 > details. The gaps listed here come from [REAPER API coverage](https://cursedway-audio.github.io/reaper-mcp-rs/api-coverage.html).
 
 ## Goal
@@ -40,10 +40,10 @@ Every tool now runs against a real REAPER except the three Windows-only ones; th
 the platforms that have never run end to end.
 
 - [x] Every tool runs against a real REAPER, and CI fails when a tool is not covered ([#49](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/49)).
-- The end-to-end scenarios on Windows, the main platform: the Windows-only tools and the PowerShell installers
+- [x] The end-to-end scenarios on Windows, the main platform: the Windows-only tools and the PowerShell installers
   ([#48](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/48)).
 - [x] Opening some projects blocks REAPER with a modal window: the server can close it ([#37](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/37)).
-- A project built from real multitrack stems, downloaded by hand ([#50](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/50)).
+- [x] A project built from real multitrack stems, downloaded by hand ([#50](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/50)).
 - [x] Several MCP clients per IPC directory and several REAPER instances ([#51](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/51)).
 
 ## 0.4: take FX and deeper editing
@@ -55,9 +55,29 @@ the platforms that have never run end to end.
 - [x] Humanize MIDI ([#56](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/56)).
 - [x] Marker navigation and action discovery (search actions, toggle state) ([#57](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/57)).
 
-## Later
+## Next
 
-- Work found by studying eight other REAPER MCP servers, with priorities: docs/ROADMAP.md.
+The versions above and the study of eight other servers (docs/ROADMAP.md) are done. This list comes from work on real projects.
 
-- The plugin version REAPER has actually loaded, not only the one on disk ([#58](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/58)).
-- Track visibility, heights and layouts.
+First, faults and gaps that cost an agent its result:
+
+- A render must not save the project ([#235](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/235)).
+- A new Volume envelope must keep the fader ([#236](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/236)).
+- `list_tracks` and `list_fx_params` in pages ([#237](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/237)).
+- Offline media come back online before a render ([#238](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/238)).
+- Read envelope points ([#239](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/239)).
+
+Then:
+
+- Copy tracks between open projects ([#240](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/240)); it needs [#239](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/239).
+- The attacks of a single drum as MIDI notes ([#241](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/241)).
+- Check a set of stems before delivery ([#242](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/242)).
+- FLAC, MP3, tail and mono renders with the right file names ([#243](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/243)).
+- The media of a project file, and whether it can move ([#244](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/244)).
+- FX offline state and input FX ([#245](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/245)).
+- Master track visibility ([#246](https://github.com/CursedWay-Audio/reaper-mcp-rs/issues/246)).
+
+## Decided against
+
+- HTTP transport: docs/decisions/0001-no-http-transport.md.
+- A model runtime for audio to MIDI: docs/decisions/0002-no-transcription-runtime.md.
