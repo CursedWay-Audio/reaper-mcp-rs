@@ -68,7 +68,7 @@ Analyse a rendered WAV file: integrated loudness (LUFS), loudness range, sample 
 
 ## `analyze_item`
 
-Analyse an item's active take without rendering, read through REAPER's audio accessor (with take FX, take volume and pitch, item volume and fades, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included).
+Analyse an item's active take without rendering (offline media whose file exists is brought online first, see brought_online), read through REAPER's audio accessor (with take FX, take volume and pitch, item volume and fades, not track FX): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview in project time that shows where the item is loud or silent. Seconds count from the item start. Set by to regions or markers to get one row per song section inside the item, in project time, each with delta_previous (its numbers minus those of the section before, bands included).
 
 | Argument | Type | Description |
 |---|---|---|
@@ -81,7 +81,7 @@ Analyse an item's active take without rendering, read through REAPER's audio acc
 
 ## `analyze_track`
 
-Analyse a track's items without rendering, read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by to regions (every named region) or markers (every marker starts a section ending at the next) to get one row per song section with absolute bounds and delta_previous (its numbers minus those of the section before, bands included); the rows are in regions or sections. A section that cannot be read carries an error instead of its metrics.
+Analyse a track's items without rendering (offline media whose file exists is brought online first, see brought_online), read through REAPER's audio accessor in project time (the items as the track plays them, before track FX, sends and the fader; render for the processed sound): integrated and maximum short-term loudness, loudness range, sample peak, true peak, crest factor, stereo width, spectrum in third-octave and coarse mixing bands, and a peak overview that shows where the track is loud or silent. Set by to regions (every named region) or markers (every marker starts a section ending at the next) to get one row per song section with absolute bounds and delta_previous (its numbers minus those of the section before, bands included); the rows are in regions or sections. A section that cannot be read carries an error instead of its metrics.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1155,7 +1155,7 @@ Rename a REAPER track by its zero-based index from list_tracks.
 
 ## `render_project`
 
-Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline source (refuse_offline=true refuses instead). Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes.
+Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1185,7 +1185,7 @@ Render every region to its own file, through the master mix or the region render
 
 ## `render_stems`
 
-Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline source (refuse_offline=true refuses instead), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done.
+Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline or missing source (refuse_offline=true refuses instead; offline media whose file exists is brought online first, see brought_online), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1566,12 +1566,12 @@ Change one marker or region by its number: name, position, end (regions) or colo
 
 ## `set_media_offline`
 
-Set every item that plays a media file offline (REAPER closes the file, so it can be overwritten) or online again. Use before rewriting a WAV the project plays.
+Set every item that plays a media file offline (REAPER closes the file, so it can be overwritten) or online again; without path, all media of the project. Use before rewriting a WAV the project plays.
 
 | Argument | Type | Description |
 |---|---|---|
 | `offline` (required) | boolean | true closes the file (so it can be overwritten), false opens it again. |
-| `path` (required) | string | Path of the media file the items play. |
+| `path` | string | Path of the media file the items play. Default: all media of the project. |
 
 ## `set_midi_notes`
 

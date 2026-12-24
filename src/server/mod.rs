@@ -617,7 +617,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Set every item that plays a media file offline (REAPER closes the file, so it can be overwritten) or online again. Use before rewriting a WAV the project plays."
+        description = "Set every item that plays a media file offline (REAPER closes the file, so it can be overwritten) or online again; without path, all media of the project. Use before rewriting a WAV the project plays."
     )]
     async fn set_media_offline(
         &self,

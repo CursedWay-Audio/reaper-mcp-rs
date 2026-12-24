@@ -7,9 +7,10 @@ mod common;
 use common::FakeReaper;
 use serde_json::{json, Value};
 
-/// Tracks "A" and "B"; "A" has an item on a real file. Returns the file's path.
+/// Tracks "A" and "B"; "A" has an item on a real file that stays offline once taken offline.
+/// Returns the file's path.
 fn with_audio_on_a(reaper: &FakeReaper) -> String {
-    let path = reaper.dir.join("clip.wav");
+    let path = reaper.dir.join("stuck-clip.wav");
     std::fs::write(&path, b"not really audio").unwrap();
     let path = path.to_str().unwrap().to_string();
     reaper.tracks(&["A", "B"]);

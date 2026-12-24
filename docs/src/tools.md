@@ -227,7 +227,8 @@ markers (`list_take_markers`, `set_take_markers`) are named points in a take's s
 tools replace the markers of the active take; an empty list removes them.
 
 `set_media_offline` closes (or reopens) the file of every item that plays it, so the file can be
-rewritten; otherwise REAPER holds it open (`PermissionError` on Windows).
+rewritten; otherwise REAPER holds it open (`PermissionError` on Windows). Without `path` it acts on
+all media of the project.
 
 ## Musical time, tempo and markers
 
@@ -327,8 +328,10 @@ and writes `NAME-001.wav` next to the old file, which a caller then reads by mis
 lists the written files with their sizes and warns when one is missing. Each written WAV is
 measured (`peak_dbfs`, `seconds`) and a warning names a file that rendered silent (peak below
 -90 dBFS) or is much shorter than the render range. Before rendering, the items that feed the
-render are checked: an offline source or missing file adds a warning naming item, track and
-file, and `refuse_offline: true` stops the render instead. The result carries
+render are checked. Offline media whose file exists (REAPER can leave it offline after a switch
+between project tabs) is brought online and listed in `brought_online`; `analyze_item` and
+`analyze_track` do the same. A source that is still offline, or a missing file, adds a warning
+naming item, track and file, and `refuse_offline: true` stops the render instead. The result carries
 `project_dirty_before` and `project_dirty_after`: a project that was clean is saved again after
 the render settings are restored, so its tab stays clean; a project with changes of its own is
 never saved. `fresh: true` saves and
