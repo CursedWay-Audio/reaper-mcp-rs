@@ -1356,7 +1356,7 @@ Switch an automation envelope on or off without deleting its points, to check wh
 
 ## `set_envelope_points`
 
-Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. Use set_envelope_active to switch the envelope on or off.
+Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. A missing Volume or Pan envelope is created; the fader and pan stay as they were (reported as fader_db_before and fader_db_after), so the level heard is envelope plus fader. Use set_envelope_active to switch the envelope on or off.
 
 | Argument | Type | Description |
 |---|---|---|

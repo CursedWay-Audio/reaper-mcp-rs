@@ -101,13 +101,31 @@ handlers.set_envelope_active = function(args)
 end
 
 -- Envelope points -----------------------------------------------------------------------------
+-- The actions that toggle the track volume and pan envelopes.
+local NEW_ENVELOPE_COMMANDS = { Volume = 40406, Pan = 40407 }
+
+-- Shows the envelope, which creates it. REAPER moves the fader (or pan) into the new envelope and
+-- resets the control, so both are put back: the mix must not change behind the caller's back.
+local function create_track_envelope(track, name, command)
+  local volume = reaper.GetMediaTrackInfo_Value(track, "D_VOL")
+  local pan = reaper.GetMediaTrackInfo_Value(track, "D_PAN")
+  for i = 0, reaper.CountTracks(0) - 1 do reaper.SetTrackSelected(reaper.GetTrack(0, i), false) end
+  reaper.SetTrackSelected(track, true)
+  reaper.Main_OnCommand(command, 0)
+  local env = reaper.GetTrackEnvelopeByName(track, name)
+  if not env then error("could not create the " .. name .. " envelope") end
+  reaper.SetMediaTrackInfo_Value(track, "D_VOL", volume)
+  reaper.SetMediaTrackInfo_Value(track, "D_PAN", pan)
+  return env, gain_to_db(volume), gain_to_db(reaper.GetMediaTrackInfo_Value(track, "D_VOL"))
+end
+
 -- Replaces (or, with clear = false, adds to) the points of a track envelope ("Volume", "Pan", ...)
 -- or of an FX parameter envelope (give fx and the parameter as `envelope`). For Volume give
 -- value_db; for the others give value (the envelope's own range).
 handlers.set_envelope_points = function(args)
   local track = resolve_track(args.track)
   if type(args.points) ~= "table" then error("points must be a list of {time, value} or {time, value_db}") end
-  local env
+  local env, command
   if args.fx ~= nil then
     local fx = resolve_fx(track, args.fx)
     env = reaper.GetFXEnvelope(track, fx, find_param(track, fx, args.envelope), true)
@@ -115,17 +133,13 @@ handlers.set_envelope_points = function(args)
     if type(args.envelope) ~= "string" then error("envelope must be a name such as Volume or Pan") end
     env = reaper.GetTrackEnvelopeByName(track, args.envelope)
     if not env then
-      -- show the envelope: 40406 toggles the track volume envelope, 40407 the pan envelope
-      local command = args.envelope == "Volume" and 40406 or (args.envelope == "Pan" and 40407 or nil)
+      command = NEW_ENVELOPE_COMMANDS[args.envelope]
       if not command then error("no such envelope on this track: " .. args.envelope) end
-      for i = 0, reaper.CountTracks(0) - 1 do reaper.SetTrackSelected(reaper.GetTrack(0, i), false) end
-      reaper.SetTrackSelected(track, true)
-      reaper.Main_OnCommand(command, 0)
-      env = reaper.GetTrackEnvelopeByName(track, args.envelope)
-      if not env then error("could not create the " .. args.envelope .. " envelope") end
     end
   end
   return undo("set envelope points", function()
+    local fader_before, fader_after
+    if command then env, fader_before, fader_after = create_track_envelope(track, args.envelope, command) end
     if args.clear ~= false then reaper.DeleteEnvelopePointRange(env, -1e9, 1e9) end
     local mode = reaper.GetEnvelopeScalingMode(env)
     for _, point in ipairs(args.points) do
@@ -135,7 +149,7 @@ handlers.set_envelope_points = function(args)
       reaper.InsertEnvelopePoint(env, point.time, value, point.shape or 0, 0, false, true)
     end
     reaper.Envelope_SortPoints(env)
-    return { points = reaper.CountEnvelopePoints(env) }
+    return { points = reaper.CountEnvelopePoints(env), fader_db_before = fader_before, fader_db_after = fader_after }
   end)
 end
 

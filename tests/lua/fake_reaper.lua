@@ -484,6 +484,8 @@ fake = {
       for _, track in ipairs(project.tracks) do
         if track.selected and not track.envelopes[name] then
           track.envelopes[name] = new_envelope(name == "Volume" and "VOLENV2" or "PANENV2", name)
+          -- REAPER moves the fader (or pan) into the new envelope and resets the control (#236).
+          if name == "Volume" then track.info.D_VOL = 1 else track.info.D_PAN = 0 end
         end
       end
     else
