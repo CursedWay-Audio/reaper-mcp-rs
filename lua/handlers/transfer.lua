@@ -208,7 +208,7 @@ local GUID_LINES = { ["<TRACK"] = true, TRACKID = true, IGUID = true, FXID = tru
 -- paths); receives name their source by track index, so sends are made anew; the data of a freeze
 -- holds items of its own; automation items live in pools of the source project; a group number would
 -- join the copy to whatever that group is in the destination.
-local DROPPED_BLOCKS = { ITEM = "items", FREEZE = "freeze", AUXVOLENV = "send_envelopes",
+local DROPPED_BLOCKS = { AUXRECV = "receives", ITEM = "items", FREEZE = "freeze", AUXVOLENV = "send_envelopes",
   AUXPANENV = "send_envelopes", AUXMUTEENV = "send_envelopes" }
 
 local function portable_track_chunk(chunk)
@@ -217,6 +217,8 @@ local function portable_track_chunk(chunk)
     local word = line:match("^%s*(%S+)") or ""
     local block = word:sub(1, 1) == "<" and DROPPED_BLOCKS[word:sub(2)]
     if depth > 0 then
+      -- A receive written as a chunk holds its envelopes.
+      if word:match("^<AUX%u+ENV$") then dropped.send_envelopes = true end
       if word:sub(1, 1) == "<" then depth = depth + 1 elseif word == ">" then depth = depth - 1 end
     elseif block then
       depth = 1

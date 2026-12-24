@@ -211,3 +211,20 @@ fn track_groups_are_left_behind_and_named() {
         destination
     );
 }
+
+#[test]
+fn freeze_data_and_receive_envelopes_are_left_behind_and_named() {
+    let reaper = reaper!();
+    two_tabs(&reaper);
+    reaper.ok("create_track", json!({"name": "Frozen"}));
+    reaper.ok("create_send", json!({"source": 4, "destination": 5}));
+    let result = copy(&reaper, json!([4, 5]));
+    assert_eq!(result["sends"], 1);
+    assert_eq!(
+        result["warnings"],
+        json!([
+            "Frozen is frozen: the copy has no freeze data and cannot be unfrozen",
+            "Frozen has automation on a receive, which is not copied"
+        ])
+    );
+}

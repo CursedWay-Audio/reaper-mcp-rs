@@ -375,9 +375,16 @@ fake = {
     local _, tab = index_of(track)
     for index, other in ipairs(tab and tab.tracks or {}) do
       for _, send in ipairs(other.sends) do
-        if send.dest == track then parts[#parts + 1] = "  AUXRECV " .. (index - 1) .. " 0\n" end
+        -- REAPER writes a receive as a line or, in newer files, as a chunk, with its envelopes inside.
+        if send.dest == track then
+          parts[#parts + 1] = "  AUXRECV " .. (index - 1) .. " 0\n"
+          parts[#parts + 1] = "  <AUXRECV " .. (index - 1) .. " 0\n"
+          if track.name:find("Frozen") then parts[#parts + 1] = "    <AUXVOLENV\n    >\n" end
+          parts[#parts + 1] = "  >\n"
+        end
       end
     end
+    if track.name:find("Frozen") then parts[#parts + 1] = "  <FREEZE 0 0\n  >\n" end
     for _, item in ipairs(track.items) do
       local _, chunk = fake.GetItemStateChunk(item)
       parts[#parts + 1] = chunk
@@ -389,6 +396,8 @@ fake = {
   -- Like REAPER, an envelope whose block is missing from the new chunk is gone.
   SetTrackStateChunk = function(track, chunk)
     local source = fake_tracks[tonumber(chunk:match("FAKETRACK (%d+)"))]
+    -- A copy must not carry a freeze or a receive: refuse the chunk, so that a test notices.
+    if source and source ~= track and (chunk:find("<FREEZE") or chunk:find("<AUX")) then return false end
     if source and source ~= track then
       for _, key in ipairs({ "name", "info", "fx", "envelopes", "note_names" }) do track[key] = deep_copy(source[key]) end
       -- Group membership travels only with its chunk line.
