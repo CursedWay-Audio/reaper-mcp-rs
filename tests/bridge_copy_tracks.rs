@@ -97,7 +97,7 @@ fn a_folder_is_copied_with_its_children_and_the_sends_between_them() {
     reaper.ok("switch_project", json!({"index": 1}));
     let listed = reaper.ok("list_track_envelopes", json!({"track": 2}));
     assert_eq!(listed["envelopes"][0]["points"], 1);
-    let items = reaper.ok("list_items", json!({"track": 2}));
+    let items = reaper.items(json!({"track": 2}));
     assert_eq!(items.as_array().unwrap().len(), 1);
     assert_eq!(items[0]["position"], 2.0);
 }
