@@ -5,6 +5,7 @@ mod args;
 pub mod audio;
 pub mod bridge;
 pub mod chords;
+pub mod drum_notes;
 pub mod drum_pattern;
 pub mod eq;
 pub mod measure_change;

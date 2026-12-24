@@ -147,6 +147,7 @@ const CHANGING_TOOLS: &[&str] = &[
     "split_items",
     "strip_silence",
     "switch_project",
+    "transients_to_midi",
     "transport",
     "transpose_midi",
     "tune_param",

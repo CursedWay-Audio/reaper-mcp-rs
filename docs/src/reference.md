@@ -1,6 +1,6 @@
 # Tool reference
 
-All 179 tools with their arguments, generated from the tool definitions. To change a
+All 180 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -1876,6 +1876,26 @@ Make another open project tab the active one.
 | Argument | Type | Description |
 |---|---|---|
 | `index` (required) | integer | Zero-based project tab index from `list_projects`. |
+
+## `transients_to_midi`
+
+Write the attacks of an item of one drum (a close-miked kick, snare or tom, or an exported trigger track) as MIDI notes of one pitch on another track, in one new MIDI item over the same time span and in one undo step. Attacks are found as by split_at_transients (sensitivity, min_gap_seconds), a hit at the item start included; each note starts at its attack's project time (found to within 5 ms) and is not quantized (quantize_midi does that). The velocity follows the peak within peak_seconds (default 0.03) after the attack: 1 at quiet_dbfs (default -36) or below, 127 at loud_dbfs (default 0) or above, linear in dB between. An attack peaking under threshold_dbfs (default -60) is left out. Bleed from other drums gives false notes: raise the threshold; this is not for a full mix, chords or melody. dry_run (default true) only reports the count, times, peaks and velocities.
+
+| Argument | Type | Description |
+|---|---|---|
+| `channel` | integer | MIDI channel 0-15 (default 0). |
+| `dry_run` | boolean | true (the default) only reports the notes; false writes them. |
+| `item` (required) | integer | Item index on that track; its active take is read, with take FX, volume and pitch. |
+| `loud_dbfs` | number | Peak level that gives velocity 127 (default 0). |
+| `min_gap_seconds` | number | Shortest distance between two notes in seconds (default 0.05). |
+| `note_seconds` | number | Length of each note in seconds, cut at the next note (default 0.05). |
+| `peak_seconds` | number | How long after an attack its peak is looked for, in seconds (default 0.03). |
+| `pitch` (required) | integer | Pitch of every note, 0-127 (General MIDI: 36 kick, 38 snare). |
+| `quiet_dbfs` | number | Peak level that gives velocity 1 (default -36). |
+| `sensitivity` | number | 0 to 1: higher catches softer attacks (default 0.5), as in split_at_transients. |
+| `threshold_dbfs` | number | Attacks peaking under this level get no note (default -60). |
+| `to_track` (required) | integer | Track that gets the new MIDI item. |
+| `track` (required) | integer | Track of the audio item. |
 
 ## `transport`
 

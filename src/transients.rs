@@ -4,16 +4,22 @@ use crate::audio::Audio;
 
 /// Length of one envelope window: a hit is a rise between two of these, so its position is found
 /// to within one window.
-const WINDOW_SECONDS: f64 = 0.005;
+pub const WINDOW_SECONDS: f64 = 0.005;
 
 /// A window quieter than this (-60 dBFS) cannot start a transient.
-const FLOOR: f32 = 0.001;
+pub const FLOOR: f32 = 0.001;
 
 /// Smallest rise a transient must make at sensitivity 0 (only clear attacks), in dB.
 const HARDEST_RISE_DB: f64 = 24.0;
 
 /// Smallest rise a transient must make at sensitivity 1 (even soft attacks), in dB.
 const EASIEST_RISE_DB: f64 = 3.0;
+
+/// Sensitivity when the caller gives none.
+pub const DEFAULT_SENSITIVITY: f64 = 0.5;
+
+/// Shortest distance between two attacks when the caller gives none, in seconds.
+pub const DEFAULT_MIN_GAP_SECONDS: f64 = 0.05;
 
 /// The positions (seconds from the start of the audio) of attacks that rise clearly above the
 /// previous window. `sensitivity` runs from 0 (only large rises count) to 1 (small rises count

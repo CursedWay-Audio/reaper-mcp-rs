@@ -140,6 +140,7 @@ const MIDI_TOOLS: &[&str] = &[
     "move_items",
     "quantize_midi",
     "snap_midi_to_scale",
+    "transients_to_midi",
     "transpose_midi",
     "rename_track",
     "reverse_items",

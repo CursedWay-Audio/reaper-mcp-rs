@@ -3,14 +3,19 @@
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
 use super::{run_blocking, ReaperMcp};
-use crate::{args::*, measure_change, reaper_audio, sections::SectionBy, tune_param};
+use crate::{
+    args::*,
+    drum_notes, measure_change, reaper_audio,
+    sections::SectionBy,
+    transients::{DEFAULT_MIN_GAP_SECONDS, DEFAULT_SENSITIVITY},
+    tune_param,
+};
 
 const PEAK_WINDOWS: usize = 20;
 const DEFAULT_THRESHOLD_DBFS: f64 = -50.0;
 const DEFAULT_MIN_SILENCE_SECONDS: f64 = 0.25;
 const DEFAULT_FADE_SECONDS: f64 = 0.01;
-const DEFAULT_SENSITIVITY: f64 = 0.5;
-const DEFAULT_MIN_GAP_SECONDS: f64 = 0.05;
+const DEFAULT_NOTE_SECONDS: f64 = 0.05;
 
 #[tool_router(router = analysis_router, vis = "pub(crate)")]
 impl ReaperMcp {
@@ -99,6 +104,36 @@ impl ReaperMcp {
                 min_gap,
                 dry_run,
             )
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Write the attacks of an item of one drum (a close-miked kick, snare or tom, or an exported trigger track) as MIDI notes of one pitch on another track, in one new MIDI item over the same time span and in one undo step. Attacks are found as by split_at_transients (sensitivity, min_gap_seconds), a hit at the item start included; each note starts at its attack's project time (found to within 5 ms) and is not quantized (quantize_midi does that). The velocity follows the peak within peak_seconds (default 0.03) after the attack: 1 at quiet_dbfs (default -36) or below, 127 at loud_dbfs (default 0) or above, linear in dB between. An attack peaking under threshold_dbfs (default -60) is left out. Bleed from other drums gives false notes: raise the threshold; this is not for a full mix, chords or melody. dry_run (default true) only reports the count, times, peaks and velocities."
+    )]
+    async fn transients_to_midi(
+        &self,
+        Parameters(args): Parameters<TransientsToMidiArgs>,
+    ) -> CallToolResult {
+        let bridge = self.bridge.clone();
+        let defaults = drum_notes::Settings::default();
+        let notes = reaper_audio::DrumNotes {
+            to_track: args.to_track,
+            pitch: args.pitch,
+            channel: args.channel.unwrap_or(0),
+            note_seconds: args.note_seconds.unwrap_or(DEFAULT_NOTE_SECONDS),
+            settings: drum_notes::Settings {
+                sensitivity: args.sensitivity.unwrap_or(defaults.sensitivity),
+                min_gap_seconds: args.min_gap_seconds.unwrap_or(defaults.min_gap_seconds),
+                threshold_dbfs: args.threshold_dbfs.unwrap_or(defaults.threshold_dbfs),
+                peak_seconds: args.peak_seconds.unwrap_or(defaults.peak_seconds),
+                quiet_dbfs: args.quiet_dbfs.unwrap_or(defaults.quiet_dbfs),
+                loud_dbfs: args.loud_dbfs.unwrap_or(defaults.loud_dbfs),
+            },
+        };
+        let dry_run = args.dry_run.unwrap_or(true);
+        run_blocking(move || {
+            reaper_audio::transients_to_midi(&bridge, to_args(&args), &notes, dry_run)
         })
         .await
     }

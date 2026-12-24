@@ -358,35 +358,57 @@ handlers.list_midi_notes = function(args)
   return result
 end
 
+local function insert_notes(take, notes)
+  for _, note in ipairs(notes) do
+    local start_ppq = reaper.MIDI_GetPPQPosFromProjTime(take, note.start_seconds)
+    local end_ppq = reaper.MIDI_GetPPQPosFromProjTime(take, note.end_seconds)
+    reaper.MIDI_InsertNote(take, false, false, start_ppq, end_ppq, note.channel or 0,
+      require_int(note.pitch, "pitch", 0), require_int(note.velocity or 100, "velocity", 1), true)
+  end
+  reaper.MIDI_Sort(take)
+end
+
 handlers.add_midi_notes = function(args)
   local take = midi_take(args)
   if type(args.notes) ~= "table" or #args.notes == 0 then error("notes must be a non-empty list") end
   return undo("add MIDI notes", function()
-    for _, note in ipairs(args.notes) do
-      local start_ppq = reaper.MIDI_GetPPQPosFromProjTime(take, note.start_seconds)
-      local end_ppq = reaper.MIDI_GetPPQPosFromProjTime(take, note.end_seconds)
-      reaper.MIDI_InsertNote(take, false, false, start_ppq, end_ppq, note.channel or 0,
-        require_int(note.pitch, "pitch", 0), require_int(note.velocity or 100, "velocity", 1), true)
-    end
-    reaper.MIDI_Sort(take)
+    insert_notes(take, args.notes)
     local _, note_count = reaper.MIDI_CountEvts(take)
     return { added = #args.notes, note_count = note_count }
   end)
 end
 
-handlers.create_midi_item = function(args)
-  local track = resolve_track(args.track)
+local function new_midi_item(track, args)
   if type(args.start_seconds) ~= "number" or type(args.end_seconds) ~= "number"
       or args.end_seconds <= args.start_seconds then
     error("start_seconds and end_seconds must be numbers with start < end")
   end
+  local item = reaper.CreateNewMIDIItemInProj(track, args.start_seconds, args.end_seconds, false)
+  if not item then error("REAPER could not create the MIDI item") end
+  return item
+end
+
+local function describe_new(track, item)
+  for i = 0, reaper.CountTrackMediaItems(track) - 1 do
+    if reaper.GetTrackMediaItem(track, i) == item then return describe_item(item, i) end
+  end
+  return {}
+end
+
+handlers.create_midi_item = function(args)
+  local track = resolve_track(args.track)
   return undo("create MIDI item", function()
-    local item = reaper.CreateNewMIDIItemInProj(track, args.start_seconds, args.end_seconds, false)
-    if not item then error("REAPER could not create the MIDI item") end
-    for i = 0, reaper.CountTrackMediaItems(track) - 1 do
-      if reaper.GetTrackMediaItem(track, i) == item then return describe_item(item, i) end
-    end
-    return {}
+    return describe_new(track, new_midi_item(track, args))
+  end)
+end
+
+-- Internal (transients_to_midi): a new MIDI item with its notes, as one undo step.
+handlers.write_midi_item = function(args)
+  local track = resolve_track(args.track)
+  return undo("write MIDI notes", function()
+    local item = new_midi_item(track, args)
+    insert_notes(reaper.GetActiveTake(item), args.notes)
+    return describe_new(track, item)
   end)
 end
 

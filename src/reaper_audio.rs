@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 use crate::audio::{self, Audio};
 use crate::bridge::{BridgeClient, LONG_TIMEOUT};
+use crate::drum_notes;
 use crate::measure_change;
 use crate::sections::{self, SectionBy};
 use crate::silence;
@@ -345,6 +346,92 @@ pub fn split_at_transients(
     fields.insert("min_gap_seconds".into(), json!(min_gap_seconds));
     fields.insert("applied".into(), json!(apply));
     fields.insert("positions".into(), serde_json::to_value(&positions)?);
+    Ok(result)
+}
+
+/// Which notes [`transients_to_midi`] writes, and where.
+pub struct DrumNotes {
+    pub to_track: i32,
+    pub pitch: u8,
+    pub channel: u8,
+    pub note_seconds: f64,
+    pub settings: drum_notes::Settings,
+}
+
+/// Finds the hits of a single-drum item (see [`drum_notes::find_hits`]) and, unless `dry_run`,
+/// writes one note per hit into a new MIDI item on the destination track, over the item's span.
+pub fn transients_to_midi(
+    bridge: &BridgeClient,
+    args: Value,
+    notes: &DrumNotes,
+    dry_run: bool,
+) -> Result<Value> {
+    if notes.pitch > 127 || notes.channel > 15 {
+        bail!("pitch must be from 0 to 127 and channel from 0 to 15");
+    }
+    if notes.note_seconds <= 0.0 || notes.settings.quiet_dbfs >= notes.settings.loud_dbfs {
+        bail!("note_seconds must be above 0 and quiet_dbfs below loud_dbfs");
+    }
+    // Refuse a missing destination before the audio is read, also in a dry run.
+    bridge
+        .call("list_items", json!({"track": notes.to_track}), LONG_TIMEOUT)
+        .with_context(|| format!("to_track {}", notes.to_track))?;
+    let (audio, mut result, start) = read(bridge, args)?;
+    let (item_start, item_end) = item_bounds(
+        &result,
+        start,
+        start + audio.frames() as f64 / f64::from(audio.rate),
+    )?;
+    let hits: Vec<drum_notes::Hit> = drum_notes::find_hits(&audio, &notes.settings)
+        .into_iter()
+        .map(|hit| drum_notes::Hit {
+            time_seconds: start + hit.time_seconds,
+            ..hit
+        })
+        .filter(|hit| hit.time_seconds < item_end - 1e-6)
+        .collect();
+    let apply = !dry_run && !hits.is_empty();
+    let mut midi_item = None;
+    if apply {
+        let written: Vec<Value> = hits
+            .iter()
+            .enumerate()
+            .map(|(i, hit)| {
+                let next = hits.get(i + 1).map_or(item_end, |h| h.time_seconds);
+                json!({
+                    "start_seconds": hit.time_seconds,
+                    "end_seconds": (hit.time_seconds + notes.note_seconds).min(next),
+                    "pitch": notes.pitch,
+                    "velocity": hit.velocity,
+                    "channel": notes.channel,
+                })
+            })
+            .collect();
+        let created = bridge.call(
+            "write_midi_item",
+            json!({"track": notes.to_track, "start_seconds": item_start,
+                   "end_seconds": item_end, "notes": written}),
+            LONG_TIMEOUT,
+        )?;
+        midi_item = created.get("index").cloned();
+    }
+    let fields = result
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("the bridge did not report an object"))?;
+    fields.insert("applied".into(), json!(apply));
+    fields.insert("count".into(), json!(hits.len()));
+    if let Some(index) = midi_item {
+        fields.insert("midi_item".into(), index);
+    }
+    fields.insert(
+        "columns".into(),
+        json!(["time_seconds", "peak_dbfs", "velocity"]),
+    );
+    let rows: Vec<Value> = hits
+        .iter()
+        .map(|h| json!([h.time_seconds, h.peak_dbfs, h.velocity]))
+        .collect();
+    fields.insert("notes".into(), Value::Array(rows));
     Ok(result)
 }
 

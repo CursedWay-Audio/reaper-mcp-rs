@@ -633,6 +633,90 @@ fn split_at_transients_splits_the_item_at_every_position() {
     assert!((number(&items[4]["position"]) + number(&items[4]["length"]) - 3.5).abs() < 1e-6);
 }
 
+fn to_midi(pitch: u8) -> reaper_audio::DrumNotes {
+    reaper_audio::DrumNotes {
+        to_track: 1,
+        pitch,
+        channel: 9,
+        note_seconds: 0.05,
+        settings: Default::default(),
+    }
+}
+
+#[test]
+fn transients_to_midi_dry_run_reports_the_notes_and_writes_nothing() {
+    let reaper = reaper!();
+    hits_item(&reaper);
+    reaper.ok("create_track", json!({"name": "Notes"}));
+    let result = reaper_audio::transients_to_midi(
+        &reaper.client,
+        json!({"track": 0, "item": 0}),
+        &to_midi(36),
+        true,
+    )
+    .unwrap();
+    assert_eq!(result["applied"], false, "{result}");
+    assert_eq!(result["count"], 4);
+    assert_eq!(
+        result["columns"],
+        json!(["time_seconds", "peak_dbfs", "velocity"])
+    );
+    let notes = result["notes"].as_array().unwrap();
+    for (note, expected) in notes.iter().zip([1.5, 2.0, 2.5, 3.0]) {
+        assert!((number(&note[0]) - expected).abs() < 0.005, "{result}");
+        assert!((number(&note[1]) + 6.0).abs() < 0.1, "{result}");
+    }
+    let items = reaper.ok("list_items", json!({"track": 1}));
+    assert!(items.as_array().is_none_or(Vec::is_empty), "{items}");
+}
+
+#[test]
+fn transients_to_midi_writes_one_note_per_attack_on_the_destination_track() {
+    let reaper = reaper!();
+    hits_item(&reaper);
+    reaper.ok("create_track", json!({"name": "Notes"}));
+    let result = reaper_audio::transients_to_midi(
+        &reaper.client,
+        json!({"track": 0, "item": 0}),
+        &to_midi(36),
+        false,
+    )
+    .unwrap();
+    assert_eq!(result["applied"], true, "{result}");
+    assert_eq!(result["midi_item"], 0);
+    let items = reaper.ok("list_items", json!({"track": 1}));
+    assert!(
+        (number(&items[0]["position"]) - 1.0).abs() < 1e-6,
+        "{items}"
+    );
+    assert!((number(&items[0]["length"]) - 2.5).abs() < 1e-6, "{items}");
+    let notes = reaper.ok("list_midi_notes", json!({"track": 1, "item": 0}));
+    let notes = notes["notes"].as_array().unwrap();
+    assert_eq!(notes.len(), 4, "{notes:?}");
+    for (note, expected) in notes.iter().zip([1.5, 2.0, 2.5, 3.0]) {
+        assert!((number(&note["start_seconds"]) - expected).abs() < 0.005);
+        assert!((number(&note["end_seconds"]) - expected - 0.05).abs() < 0.005);
+        assert_eq!(note["pitch"], 36);
+        assert_eq!(note["channel"], 9);
+    }
+}
+
+#[test]
+fn transients_to_midi_refuses_a_missing_destination_before_writing() {
+    let reaper = reaper!();
+    hits_item(&reaper);
+    for dry_run in [true, false] {
+        let error = reaper_audio::transients_to_midi(
+            &reaper.client,
+            json!({"track": 0, "item": 0}),
+            &to_midi(36),
+            dry_run,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("to_track"), "{error}");
+    }
+}
+
 #[test]
 fn split_at_transients_of_continuous_sound_reports_no_positions() {
     let reaper = reaper!();
