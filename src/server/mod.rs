@@ -36,6 +36,7 @@ mod stems;
 mod support;
 mod tab;
 mod takes;
+mod transfer;
 mod transport;
 
 pub(crate) use support::{round_json, run_blocking, tool_result};
@@ -653,13 +654,6 @@ impl ReaperMcp {
         Parameters(args): Parameters<CreateMidiItemArgs>,
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "create_midi_item", to_args(&args)).await
-    }
-
-    #[tool(
-        description = "Copy items (MIDI and audio) from a track of one open project tab to a track of another, by tab index, without switching tabs. Keeps position, length, takes, MIDI notes and CC, fades and time base; audio files are referenced by full path. Notes are stored in quarter notes, so pass copy_tempo_map when the destination's tempo differs (the result warns about it)."
-    )]
-    async fn copy_items(&self, Parameters(args): Parameters<CopyItemsArgs>) -> CallToolResult {
-        bridge_tool(&self.bridge, "copy_items", to_args(&args)).await
     }
 
     #[tool(

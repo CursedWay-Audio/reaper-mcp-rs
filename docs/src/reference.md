@@ -1,6 +1,6 @@
 # Tool reference
 
-All 180 tools with their arguments, generated from the tool definitions. To change a
+All 181 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -194,6 +194,17 @@ Copy items (MIDI and audio) from a track of one open project tab to a track of a
 | `offset_seconds` | number | Shift every copy by this many seconds (default 0: same position). |
 | `source_project` (required) | integer | Project tab to copy from (index from `list_projects`). |
 | `source_track` (required) | integer | Zero-based index of the track in that project. |
+
+## `copy_tracks`
+
+Copy tracks of one open project tab to the end of another, by tab index, without switching tabs: name, color, folder structure (a folder comes with its children), fader, pan, FX with their state, envelopes, items (files by full path) and the sends between the copied tracks. Hardware outputs are copied with the track. Sends to or from tracks that are not copied are listed in skipped_sends; what is not copied (automation items, automation on receives, freeze data, track groups) is named in warnings. Pass copy_tempo_map when the destination's tempo differs.
+
+| Argument | Type | Description |
+|---|---|---|
+| `copy_tempo_map` | boolean | Replace the destination's tempo and time-signature markers with the source's first (default false). |
+| `dest_project` (required) | integer | Project tab to copy to; may equal `source_project`. |
+| `source_project` (required) | integer | Project tab to copy from (index from `list_projects`). |
+| `tracks` (required) | array | Zero-based indexes of the tracks to copy; a folder track brings everything inside it. |
 
 ## `create_click_track`
 

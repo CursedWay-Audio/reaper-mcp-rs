@@ -1,4 +1,4 @@
--- Moving items between open projects and MIDI files: copy_items, duplicate_items, export_midi_item, import_midi.
+-- Moving items and tracks between open projects and MIDI files: copy_items, copy_tracks, duplicate_items, export_midi_item, import_midi.
 -- Loaded by reaper_mcp_handlers.lua with the shared helpers and the handlers table.
 
 local S, handlers = ...
@@ -100,6 +100,53 @@ end
 
 local function close(a, b) return math.abs(a - b) < 1e-6 end
 
+local function copy_tempo_map(source_proj, dest_proj)
+  for i = reaper.CountTempoTimeSigMarkers(dest_proj) - 1, 0, -1 do reaper.DeleteTempoTimeSigMarker(dest_proj, i) end
+  for i = 0, reaper.CountTempoTimeSigMarkers(source_proj) - 1 do
+    local _, time, _, _, bpm, num, den, linear = reaper.GetTempoTimeSigMarker(source_proj, i)
+    if not reaper.SetTempoTimeSigMarker(dest_proj, -1, time, -1, -1, bpm, num, den, linear) then
+      error("REAPER refused the tempo marker at " .. time .. " s", 0)
+    end
+  end
+  reaper.UpdateTimeline()
+end
+
+-- Copies one item onto a track of another project, shifted by `offset` seconds. The new item is
+-- added to `made`, so that a failed call can take it away again.
+local function copy_item(source_proj, dest_proj, item, dest_track, offset, label, warnings, made)
+  local got, chunk = reaper.GetItemStateChunk(item, "", false)
+  if not got then error("REAPER could not read " .. label, 0) end
+  local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+  local length = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+  local copy = reaper.AddMediaItemToTrack(dest_track)
+  if made then made[#made + 1] = copy end
+  if not reaper.SetItemStateChunk(copy, strip_guids(absolute_files(item, chunk)), false) then
+    reaper.DeleteTrackMediaItem(dest_track, copy)
+    error("REAPER refused the copy of " .. label, 0)
+  end
+  -- Times in seconds are kept as they were; a beat-based item converts them at the new tempo.
+  reaper.SetMediaItemInfo_Value(copy, "C_BEATATTACHMODE", reaper.GetMediaItemInfo_Value(item, "C_BEATATTACHMODE"))
+  reaper.SetMediaItemInfo_Value(copy, "D_POSITION", position + offset)
+  reaper.SetMediaItemInfo_Value(copy, "D_LENGTH", length)
+  reaper.UpdateItemInProject(copy)
+  local entry = {
+    position = reaper.GetMediaItemInfo_Value(copy, "D_POSITION"),
+    length = reaper.GetMediaItemInfo_Value(copy, "D_LENGTH"),
+    time_base = reaper.GetMediaItemInfo_Value(copy, "C_BEATATTACHMODE"),
+    notes = note_count(copy),
+    source_notes = note_count(item),
+  }
+  if not close(entry.length, length) then
+    warnings[#warnings + 1] = label .. ": length is " .. entry.length .. " s, was " .. length .. " s"
+  end
+  local qn_before = reaper.TimeMap2_timeToQN(source_proj, position + length) - reaper.TimeMap2_timeToQN(source_proj, position)
+  local qn_after = reaper.TimeMap2_timeToQN(dest_proj, entry.position + entry.length) - reaper.TimeMap2_timeToQN(dest_proj, entry.position)
+  if not close(qn_before, qn_after) then
+    warnings[#warnings + 1] = label .. ": the tempo differs, the copy is " .. qn_after .. " quarter notes long, the original " .. qn_before
+  end
+  return entry
+end
+
 -- Copies items of one track to a track of another open project, whole: position, length, takes,
 -- MIDI notes and CC (embedded in the item), fades, volume and time base. The item's state chunk
 -- is what REAPER itself saves into a project file, so nothing has to be parsed here.
@@ -130,49 +177,11 @@ handlers.copy_items = function(args)
     local copied, warnings = {}, {}
     -- Notes are stored in quarter notes: at another tempo they play at other times. Opt in, because
     -- it replaces the tempo map of the destination.
-    if args.copy_tempo_map == true then
-      for i = reaper.CountTempoTimeSigMarkers(dest_proj) - 1, 0, -1 do reaper.DeleteTempoTimeSigMarker(dest_proj, i) end
-      for i = 0, reaper.CountTempoTimeSigMarkers(source_proj) - 1 do
-        local _, time, _, _, bpm, num, den, linear = reaper.GetTempoTimeSigMarker(source_proj, i)
-        if not reaper.SetTempoTimeSigMarker(dest_proj, -1, time, -1, -1, bpm, num, den, linear) then
-          error("REAPER refused the tempo marker at " .. time .. " s", 0)
-        end
-      end
-      reaper.UpdateTimeline()
-    end
+    if args.copy_tempo_map == true then copy_tempo_map(source_proj, dest_proj) end
     for _, i in ipairs(wanted) do
       local item = reaper.GetTrackMediaItem(source_track, i)
-      local got, chunk = reaper.GetItemStateChunk(item, "", false)
-      if not got then error("REAPER could not read item " .. i, 0) end
-      local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
-      local length = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
-      local copy = reaper.AddMediaItemToTrack(dest_track)
-      made[#made + 1] = copy
-      if not reaper.SetItemStateChunk(copy, strip_guids(absolute_files(item, chunk)), false) then
-        reaper.DeleteTrackMediaItem(dest_track, copy)
-        error("REAPER refused the copy of item " .. i, 0)
-      end
-      -- Times in seconds are kept as they were; a beat-based item converts them at the new tempo.
-      reaper.SetMediaItemInfo_Value(copy, "C_BEATATTACHMODE", reaper.GetMediaItemInfo_Value(item, "C_BEATATTACHMODE"))
-      reaper.SetMediaItemInfo_Value(copy, "D_POSITION", position + offset)
-      reaper.SetMediaItemInfo_Value(copy, "D_LENGTH", length)
-      reaper.UpdateItemInProject(copy)
-      local entry = {
-        source_item = i,
-        position = reaper.GetMediaItemInfo_Value(copy, "D_POSITION"),
-        length = reaper.GetMediaItemInfo_Value(copy, "D_LENGTH"),
-        time_base = reaper.GetMediaItemInfo_Value(copy, "C_BEATATTACHMODE"),
-        notes = note_count(copy),
-        source_notes = note_count(item),
-      }
-      if not close(entry.length, length) then
-        warnings[#warnings + 1] = "item " .. i .. ": length is " .. entry.length .. " s, was " .. length .. " s"
-      end
-      local qn_before = reaper.TimeMap2_timeToQN(source_proj, position + length) - reaper.TimeMap2_timeToQN(source_proj, position)
-      local qn_after = reaper.TimeMap2_timeToQN(dest_proj, entry.position + entry.length) - reaper.TimeMap2_timeToQN(dest_proj, entry.position)
-      if not close(qn_before, qn_after) then
-        warnings[#warnings + 1] = "item " .. i .. ": the tempo differs, the copy is " .. qn_after .. " quarter notes long, the original " .. qn_before
-      end
+      local entry = copy_item(source_proj, dest_proj, item, dest_track, offset, "item " .. i, warnings, made)
+      entry.source_item = i
       copied[#copied + 1] = entry
     end
     return { copied = copied, warnings = warnings }
@@ -182,6 +191,192 @@ handlers.copy_items = function(args)
     for _, copy in ipairs(made) do reaper.DeleteTrackMediaItem(dest_track, copy) end
   end
   reaper.Undo_EndBlock2(dest_proj, "MCP: copy items", -1)
+  reaper.MarkProjectDirty(dest_proj)
+  reaper.UpdateArrange()
+  if not ok then error(result, 0) end
+  return result
+end
+
+-- Copying tracks ------------------------------------------------------------------------------
+local SEND_KEYS = { "D_VOL", "D_PAN", "D_PANLAW", "B_MUTE", "B_PHASE", "B_MONO", "I_SENDMODE", "I_AUTOMODE",
+  "I_SRCCHAN", "I_DSTCHAN", "I_MIDIFLAGS" }
+
+-- Lines of a track chunk that carry an identity: each gets a new one.
+local GUID_LINES = { ["<TRACK"] = true, TRACKID = true, IGUID = true, FXID = true, EGUID = true }
+
+-- What a track chunk must not take to the copy: items are copied one by one (their files need full
+-- paths); receives name their source by track index, so sends are made anew; the data of a freeze
+-- holds items of its own; automation items live in pools of the source project; a group number would
+-- join the copy to whatever that group is in the destination.
+local DROPPED_BLOCKS = { AUXRECV = "receives", ITEM = "items", FREEZE = "freeze", AUXVOLENV = "send_envelopes",
+  AUXPANENV = "send_envelopes", AUXMUTEENV = "send_envelopes" }
+
+local function portable_track_chunk(chunk)
+  local lines, dropped, depth, guids = {}, {}, 0, {}
+  for line in (chunk .. "\n"):gmatch("(.-)\n") do
+    local word = line:match("^%s*(%S+)") or ""
+    local block = word:sub(1, 1) == "<" and DROPPED_BLOCKS[word:sub(2)]
+    if depth > 0 then
+      -- A receive written as a chunk holds its envelopes.
+      if word:match("^<AUX%u+ENV$") then dropped.send_envelopes = true end
+      if word:sub(1, 1) == "<" then depth = depth + 1 elseif word == ">" then depth = depth - 1 end
+    elseif block then
+      depth = 1
+      dropped[block] = true
+    elseif word == "GROUP_FLAGS" or word == "GROUP_FLAGS_HIGH" then
+      dropped.groups = true
+    elseif word == "POOLEDENVINST" then
+      dropped.automation_items = true
+    elseif word ~= "AUXRECV" and line ~= "" then
+      if GUID_LINES[word] then
+        line = line:gsub("{[%x%-]+}", function(old)
+          guids[old] = guids[old] or reaper.genGuid("")
+          return guids[old]
+        end)
+      end
+      lines[#lines + 1] = line
+    end
+  end
+  return table.concat(lines, "\n") .. "\n", dropped
+end
+
+local DROPPED_WARNINGS = {
+  freeze = "is frozen: the copy has no freeze data and cannot be unfrozen",
+  send_envelopes = "has automation on a receive, which is not copied",
+  automation_items = "has automation items, which are not copied",
+  groups = "was in track groups, which are not copied",
+}
+
+-- The wanted tracks, with everything inside each wanted folder, in project order, and for each the
+-- number of wanted folders around it (the folder structure of the copy).
+local function with_children(proj, indexes)
+  if type(indexes) ~= "table" or #indexes == 0 then error("tracks must be a non-empty list", 0) end
+  local wanted = {}
+  for _, index in ipairs(indexes) do
+    track_of(proj, index, "tracks")
+    wanted[math.floor(index)] = true
+  end
+  local selected, open, level = {}, {}, 0
+  for i = 0, reaper.CountTracks(proj) - 1 do
+    local track = reaper.GetTrack(proj, i)
+    -- `open` holds, per folder level, whether that folder is copied.
+    local inside, copied_around = false, 0
+    for l = 1, level do
+      if open[l] then inside, copied_around = true, copied_around + 1 end
+    end
+    local copy = inside or wanted[i] == true
+    if copy then selected[#selected + 1] = { index = i, track = track, level = copied_around } end
+    local change = math.floor(reaper.GetMediaTrackInfo_Value(track, "I_FOLDERDEPTH"))
+    if change > 0 then
+      level = level + 1
+      open[level] = copy
+    else
+      level = math.max(level + change, 0)
+    end
+  end
+  return selected
+end
+
+-- The folder level after the last track of a project: above 0 when a folder is never closed.
+local function open_folders(proj)
+  local level = 0
+  for i = 0, reaper.CountTracks(proj) - 1 do
+    level = math.max(level + math.floor(reaper.GetMediaTrackInfo_Value(reaper.GetTrack(proj, i), "I_FOLDERDEPTH")), 0)
+  end
+  return level
+end
+
+local function track_name(track)
+  local _, name = reaper.GetSetMediaTrackInfo_String(track, "P_NAME", "", false)
+  return name
+end
+
+-- Sends between the copied tracks are made again; sends to or from other tracks are listed.
+local function copy_sends(selected)
+  local copy_of = {}
+  for _, entry in ipairs(selected) do copy_of[entry.track] = entry.copy end
+  local made, skipped = 0, {}
+  for _, entry in ipairs(selected) do
+    for i = 0, reaper.GetTrackNumSends(entry.track, 0) - 1 do
+      local other = reaper.GetTrackSendInfo_Value(entry.track, 0, i, "P_DESTTRACK")
+      if copy_of[other] then
+        local send = reaper.CreateTrackSend(entry.copy, copy_of[other])
+        if send < 0 then error("REAPER could not create a send of " .. track_name(entry.track), 0) end
+        for _, key in ipairs(SEND_KEYS) do
+          reaper.SetTrackSendInfo_Value(entry.copy, 0, send, key, reaper.GetTrackSendInfo_Value(entry.track, 0, i, key))
+        end
+        made = made + 1
+      else
+        skipped[#skipped + 1] = { from = track_name(entry.track), to = track_name(other) }
+      end
+    end
+  end
+  for _, entry in ipairs(selected) do
+    for i = 0, reaper.GetTrackNumSends(entry.track, -1) - 1 do
+      local other = reaper.GetTrackSendInfo_Value(entry.track, -1, i, "P_SRCTRACK")
+      if not copy_of[other] then
+        skipped[#skipped + 1] = { from = track_name(other), to = track_name(entry.track) }
+      end
+    end
+  end
+  return made, skipped
+end
+
+-- Copies tracks of one open project to the end of another, neither tab switched: the track chunk
+-- (name, color, fader, pan, FX with state, envelopes), the items as copy_items does, the folder
+-- structure and the sends between the copied tracks.
+handlers.copy_tracks = function(args)
+  local source_proj = project_tab(args.source_project, "source_project")
+  local dest_proj = project_tab(args.dest_project, "dest_project")
+  local selected = with_children(source_proj, args.tracks)
+
+  reaper.Undo_BeginBlock2(dest_proj)
+  local first = reaper.CountTracks(dest_proj)
+  local closed, closed_depth
+  local ok, result = pcall(function()
+    local warnings, copied = {}, {}
+    if args.copy_tempo_map == true then copy_tempo_map(source_proj, dest_proj) end
+    local unclosed = open_folders(dest_proj)
+    if unclosed > 0 then
+      closed = reaper.GetTrack(dest_proj, first - 1)
+      closed_depth = reaper.GetMediaTrackInfo_Value(closed, "I_FOLDERDEPTH")
+      reaper.SetMediaTrackInfo_Value(closed, "I_FOLDERDEPTH", closed_depth - unclosed)
+    end
+    for n, entry in ipairs(selected) do
+      local name = track_name(entry.track)
+      local got, chunk = reaper.GetTrackStateChunk(entry.track, "", false)
+      if not got then error("REAPER could not read the track " .. name, 0) end
+      local portable, dropped = portable_track_chunk(chunk)
+      local at = first + n - 1
+      reaper.InsertTrackInProject(dest_proj, at, 0)
+      entry.copy = reaper.GetTrack(dest_proj, at)
+      if not reaper.SetTrackStateChunk(entry.copy, portable, false) then
+        error("REAPER refused the copy of the track " .. name, 0)
+      end
+      for _, key in ipairs({ "freeze", "send_envelopes", "automation_items", "groups" }) do
+        if dropped[key] then warnings[#warnings + 1] = name .. " " .. DROPPED_WARNINGS[key] end
+      end
+      local count = reaper.CountTrackMediaItems(entry.track)
+      for i = 0, count - 1 do
+        copy_item(source_proj, dest_proj, reaper.GetTrackMediaItem(entry.track, i), entry.copy, 0,
+          name .. " item " .. i, warnings)
+      end
+      copied[n] = { source_track = entry.index, dest_track = at, name = name, items = count }
+    end
+    for n, entry in ipairs(selected) do
+      local next_level = selected[n + 1] and selected[n + 1].level or 0
+      reaper.SetMediaTrackInfo_Value(entry.copy, "I_FOLDERDEPTH", next_level - entry.level)
+    end
+    local sends, skipped = copy_sends(selected)
+    return { copied = copied, sends = sends, skipped_sends = skipped, warnings = warnings }
+  end)
+  -- A failed call leaves no half-copied tracks (a replaced tempo map stays: undo it in REAPER).
+  if not ok then
+    for i = reaper.CountTracks(dest_proj) - 1, first, -1 do reaper.DeleteTrack(reaper.GetTrack(dest_proj, i)) end
+    if closed then reaper.SetMediaTrackInfo_Value(closed, "I_FOLDERDEPTH", closed_depth) end
+  end
+  reaper.TrackList_AdjustWindows(false)
+  reaper.Undo_EndBlock2(dest_proj, "MCP: copy tracks", -1)
   reaper.MarkProjectDirty(dest_proj)
   reaper.UpdateArrange()
   if not ok then error(result, 0) end

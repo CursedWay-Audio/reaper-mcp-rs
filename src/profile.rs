@@ -106,6 +106,7 @@ const MIDI_TOOLS: &[&str] = &[
     "create_click_track",
     "chord_progression",
     "copy_items",
+    "copy_tracks",
     "create_midi_item",
     "create_track",
     "delete_item",

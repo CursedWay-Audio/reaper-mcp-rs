@@ -326,6 +326,80 @@ ok("add_midi_notes", {"track": DRUMS, "item": 0, "notes": [
 # MIDI between tabs and files: copy the drum item to another track, write it to a .mid file and read it back
 copied = ok("copy_items", {"source_project": TAB, "source_track": DRUMS, "dest_project": TAB, "dest_track": VERB}) or {}
 check("the drum item copied with its eight notes", [c.get("notes") for c in copied.get("copied", [])] == [8], copied)
+# A folder with FX, automation and a send between its tracks comes out equal in a new tab (#240).
+first = len(tracks())
+for name in ("Copy Bus", "Copy Gtr", "Copy Verb"):
+    ok("create_track", {"name": name})
+ok("set_track_folder_depth", {"index": first, "depth": 1})
+ok("set_track_folder_depth", {"index": first + 2, "depth": -1})
+ok("set_track", {"track": first + 1, "volume_db": -7, "pan": 0.3, "color": "#3366cc"})
+ok("add_fx", {"track": first + 1, "name": "ReaComp"})
+ok("set_envelope_points", {"track": first + 1, "envelope": "Volume", "points": [
+    {"time": 0, "value_db": -3}, {"time": 1, "value_db": -9}]})
+ok("create_midi_item", {"track": first + 1, "start_seconds": 1, "end_seconds": 2})
+ok("add_midi_notes", {"track": first + 1, "item": 0, "notes": [
+    {"start_seconds": 1.2, "end_seconds": 1.4, "pitch": 40, "velocity": 90}]})
+ok("create_send", {"source": first + 1, "destination": first + 2, "volume_db": -9})
+ok("create_send", {"source": first + 1, "destination": VERB})
+
+
+def tail(count):
+    """The last `count` tracks of the active tab as a snapshot, without their position."""
+    tracks = (ok("project_snapshot") or {}).get("tracks", [])[-count:]
+    def near(value):  # float noise from the dB conversion
+        if isinstance(value, float):
+            return round(value, 6)
+        if isinstance(value, list):
+            return [near(v) for v in value]
+        return {k: near(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+    return [near({k: v for k, v in t.items() if k not in ("index", "parent")}) for t in tracks]
+
+
+ok("set_track_group", {"track": first + 1, "group": 1, "params": ["volume"], "role": "follow"})
+ok("set_track_group", {"track": first + 1, "group": 40, "params": ["pan"]})
+before = tail(3)
+source = ok("project_snapshot") or {}
+source_tab = next((p["index"] for p in ok("list_projects") or [] if p.get("active")), 0)
+ok("new_project_tab")
+other_tab = next((p["index"] for p in ok("list_projects") or [] if p.get("active")), 0)
+ok("create_track", {"name": "Already here"})
+ok("set_track_group", {"track": 0, "group": 1, "params": ["volume"], "role": "lead"})
+leader = ok("get_track_groups", {"track": 0})
+ok("switch_project", {"index": source_tab})
+result = ok("copy_tracks", {"source_project": source_tab, "dest_project": other_tab, "tracks": [first]}) or {}
+check("three tracks and one send copied", len(result.get("copied", [])) == 3 and result.get("sends") == 1, result)
+check("the send to a track left behind is listed",
+      result.get("skipped_sends") == [{"from": "Copy Gtr", "to": (before and source["tracks"][VERB]["name"])}], result)
+check("the source tab is unchanged", ok("project_snapshot") == source)
+check("the lost track groups are named",
+      "Copy Gtr was in track groups, which are not copied" in result.get("warnings", []), result)
+ok("switch_project", {"index": other_tab})
+check("the copy is in no group", (ok("get_track_groups", {"track": 2}) or {}).get("groups") == [],
+      ok("get_track_groups", {"track": 2}))
+check("the group of the destination is unchanged", ok("get_track_groups", {"track": 0}) == leader)
+after = tail(3)
+expected = [dict(t) for t in before]
+if len(expected) == 3:
+    expected[1]["sends"] = [s for s in expected[1].get("sends", []) if s.get("to") == "Copy Verb"]
+check("the copies equal the originals by project_snapshot", after == expected, (expected, after))
+copied_track = 2
+check("the FX state is the same",
+      (ok("list_fx_params", {"track": copied_track, "fx": 0}) or {}).get("params") is not None)
+envelopes = (ok("list_track_envelopes", {"track": copied_track}) or {}).get("envelopes", [])
+check("the volume envelope came with two points", [e.get("points") for e in envelopes if e.get("name") == "Volume"] == [2],
+      envelopes)
+check("the note came with the item", len((ok("list_midi_notes", {"track": copied_track, "item": 0}) or {}).get("notes", [])) == 1)
+color = next((t.get("color") for t in tracks() if t.get("name") == "Copy Gtr"), None)
+check("the color is kept", color == "#3366cc", color)
+ok("undo")
+check("one undo removes the copied tracks", len((ok("project_snapshot") or {}).get("tracks", [])) == 1)
+ok("save_project", {"path": os.path.join(work, "copy-target.rpp"), "switch": True})  # a dirty tab cannot be closed
+ok("switch_project", {"index": source_tab})
+ok("close_project_tab", {"index": other_tab})
+for offset in (2, 1, 0):
+    ok("delete_track", {"track": first + offset})
+
 dup = ok("duplicate_items", {"track": DRUMS, "items": [0], "count": 2}) or {}
 check("duplicate_items made two copies after the item", len(dup.get("created", [])) == 2, dup)
 mid = os.path.join(work, "drums.mid")

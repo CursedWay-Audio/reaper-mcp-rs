@@ -41,6 +41,7 @@ const CHANGING_TOOLS: &[&str] = &[
     "close_project_tab",
     "close_reaper_fx_windows",
     "copy_items",
+    "copy_tracks",
     "create_click_track",
     "create_fx_container",
     "create_hardware_output",
