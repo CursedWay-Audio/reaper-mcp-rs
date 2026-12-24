@@ -370,6 +370,8 @@ fake = {
     fake_tracks[#fake_tracks + 1] = track
     local parts = { "<TRACK " .. track.guid .. "\n  NAME \"" .. track.name .. "\"\n  TRACKID " .. track.guid
       .. "\n  FAKETRACK " .. #fake_tracks .. "\n" }
+    if next(track.groups) then parts[#parts + 1] = "  GROUP_FLAGS 1\n" end
+    if next(track.groups_high) then parts[#parts + 1] = "  GROUP_FLAGS_HIGH 1\n" end
     local _, tab = index_of(track)
     for index, other in ipairs(tab and tab.tracks or {}) do
       for _, send in ipairs(other.sends) do
@@ -389,6 +391,9 @@ fake = {
     local source = fake_tracks[tonumber(chunk:match("FAKETRACK (%d+)"))]
     if source and source ~= track then
       for _, key in ipairs({ "name", "info", "fx", "envelopes", "note_names" }) do track[key] = deep_copy(source[key]) end
+      -- Group membership travels only with its chunk line.
+      if chunk:match("\n%s*GROUP_FLAGS ") then track.groups = deep_copy(source.groups) end
+      if chunk:match("\n%s*GROUP_FLAGS_HIGH ") then track.groups_high = deep_copy(source.groups_high) end
       for _, env in ipairs(track_envelopes(track)) do
         env.ai = {}
       end

@@ -206,7 +206,8 @@ local GUID_LINES = { ["<TRACK"] = true, TRACKID = true, IGUID = true, FXID = tru
 
 -- What a track chunk must not take to the copy: items are copied one by one (their files need full
 -- paths); receives name their source by track index, so sends are made anew; the data of a freeze
--- holds items of its own; automation items live in pools of the source project.
+-- holds items of its own; automation items live in pools of the source project; a group number would
+-- join the copy to whatever that group is in the destination.
 local DROPPED_BLOCKS = { ITEM = "items", FREEZE = "freeze", AUXVOLENV = "send_envelopes",
   AUXPANENV = "send_envelopes", AUXMUTEENV = "send_envelopes" }
 
@@ -220,6 +221,8 @@ local function portable_track_chunk(chunk)
     elseif block then
       depth = 1
       dropped[block] = true
+    elseif word == "GROUP_FLAGS" or word == "GROUP_FLAGS_HIGH" then
+      dropped.groups = true
     elseif word == "POOLEDENVINST" then
       dropped.automation_items = true
     elseif word ~= "AUXRECV" and line ~= "" then
@@ -239,6 +242,7 @@ local DROPPED_WARNINGS = {
   freeze = "is frozen: the copy has no freeze data and cannot be unfrozen",
   send_envelopes = "has automation on a receive, which is not copied",
   automation_items = "has automation items, which are not copied",
+  groups = "was in track groups, which are not copied",
 }
 
 -- The wanted tracks, with everything inside each wanted folder, in project order, and for each the
@@ -347,7 +351,7 @@ handlers.copy_tracks = function(args)
       if not reaper.SetTrackStateChunk(entry.copy, portable, false) then
         error("REAPER refused the copy of the track " .. name, 0)
       end
-      for _, key in ipairs({ "freeze", "send_envelopes", "automation_items" }) do
+      for _, key in ipairs({ "freeze", "send_envelopes", "automation_items", "groups" }) do
         if dropped[key] then warnings[#warnings + 1] = name .. " " .. DROPPED_WARNINGS[key] end
       end
       local count = reaper.CountTrackMediaItems(entry.track)

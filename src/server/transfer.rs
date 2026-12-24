@@ -18,7 +18,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Copy tracks of one open project tab to the end of another, by tab index, without switching tabs: name, color, folder structure (a folder comes with its children), fader, pan, FX with their state, envelopes, items (files by full path) and the sends between the copied tracks. Sends to or from tracks that are not copied are listed in skipped_sends; what cannot be copied (automation items, automation on receives, freeze data) is named in warnings. Pass copy_tempo_map when the destination's tempo differs."
+        description = "Copy tracks of one open project tab to the end of another, by tab index, without switching tabs: name, color, folder structure (a folder comes with its children), fader, pan, FX with their state, envelopes, items (files by full path) and the sends between the copied tracks. Hardware outputs are copied with the track. Sends to or from tracks that are not copied are listed in skipped_sends; what is not copied (automation items, automation on receives, freeze data, track groups) is named in warnings. Pass copy_tempo_map when the destination's tempo differs."
     )]
     async fn copy_tracks(&self, Parameters(args): Parameters<CopyTracksArgs>) -> CallToolResult {
         bridge_tool_timeout(&self.bridge, "copy_tracks", to_args(&args), LONG_TIMEOUT).await

@@ -197,7 +197,7 @@ Copy items (MIDI and audio) from a track of one open project tab to a track of a
 
 ## `copy_tracks`
 
-Copy tracks of one open project tab to the end of another, by tab index, without switching tabs: name, color, folder structure (a folder comes with its children), fader, pan, FX with their state, envelopes, items (files by full path) and the sends between the copied tracks. Sends to or from tracks that are not copied are listed in skipped_sends; what cannot be copied (automation items, automation on receives, freeze data) is named in warnings. Pass copy_tempo_map when the destination's tempo differs.
+Copy tracks of one open project tab to the end of another, by tab index, without switching tabs: name, color, folder structure (a folder comes with its children), fader, pan, FX with their state, envelopes, items (files by full path) and the sends between the copied tracks. Hardware outputs are copied with the track. Sends to or from tracks that are not copied are listed in skipped_sends; what is not copied (automation items, automation on receives, freeze data, track groups) is named in warnings. Pass copy_tempo_map when the destination's tempo differs.
 
 | Argument | Type | Description |
 |---|---|---|

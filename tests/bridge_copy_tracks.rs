@@ -179,3 +179,35 @@ fn what_cannot_be_copied_is_named_in_the_warnings() {
         json!(["KICK has automation items, which are not copied"])
     );
 }
+
+#[test]
+fn track_groups_are_left_behind_and_named() {
+    let reaper = reaper!();
+    two_tabs(&reaper);
+    for group in [1, 40] {
+        reaper.ok(
+            "set_track_group",
+            json!({"track": 4, "group": group, "params": ["volume"], "role": "follow"}),
+        );
+    }
+    reaper.ok("switch_project", json!({"index": 1}));
+    reaper.ok(
+        "set_track_group",
+        json!({"track": 0, "group": 1, "params": ["volume"], "role": "lead"}),
+    );
+    let destination = reaper.ok("get_track_groups", json!({"track": 0}));
+    reaper.ok("switch_project", json!({"index": 0}));
+
+    let result = copy(&reaper, json!([4]));
+    assert_eq!(
+        result["warnings"],
+        json!(["BASS was in track groups, which are not copied"])
+    );
+    reaper.ok("switch_project", json!({"index": 1}));
+    let copied = reaper.ok("get_track_groups", json!({"track": 1}));
+    assert_eq!(copied["groups"], json!([]));
+    assert_eq!(
+        reaper.ok("get_track_groups", json!({"track": 0})),
+        destination
+    );
+}

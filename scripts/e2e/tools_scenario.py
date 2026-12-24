@@ -356,19 +356,28 @@ def tail(count):
     return [near({k: v for k, v in t.items() if k not in ("index", "parent")}) for t in tracks]
 
 
+ok("set_track_group", {"track": first + 1, "group": 1, "params": ["volume"], "role": "follow"})
+ok("set_track_group", {"track": first + 1, "group": 40, "params": ["pan"]})
 before = tail(3)
 source = ok("project_snapshot") or {}
 source_tab = next((p["index"] for p in ok("list_projects") or [] if p.get("active")), 0)
 ok("new_project_tab")
 other_tab = next((p["index"] for p in ok("list_projects") or [] if p.get("active")), 0)
 ok("create_track", {"name": "Already here"})
+ok("set_track_group", {"track": 0, "group": 1, "params": ["volume"], "role": "lead"})
+leader = ok("get_track_groups", {"track": 0})
 ok("switch_project", {"index": source_tab})
 result = ok("copy_tracks", {"source_project": source_tab, "dest_project": other_tab, "tracks": [first]}) or {}
 check("three tracks and one send copied", len(result.get("copied", [])) == 3 and result.get("sends") == 1, result)
 check("the send to a track left behind is listed",
       result.get("skipped_sends") == [{"from": "Copy Gtr", "to": (before and source["tracks"][VERB]["name"])}], result)
 check("the source tab is unchanged", ok("project_snapshot") == source)
+check("the lost track groups are named",
+      "Copy Gtr was in track groups, which are not copied" in result.get("warnings", []), result)
 ok("switch_project", {"index": other_tab})
+check("the copy is in no group", (ok("get_track_groups", {"track": 2}) or {}).get("groups") == [],
+      ok("get_track_groups", {"track": 2}))
+check("the group of the destination is unchanged", ok("get_track_groups", {"track": 0}) == leader)
 after = tail(3)
 expected = [dict(t) for t in before]
 if len(expected) == 3:
