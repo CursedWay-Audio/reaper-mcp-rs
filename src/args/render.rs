@@ -25,8 +25,12 @@ pub(crate) struct RenderProjectArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) overwrite: Option<bool>,
     /// Save the project and open it again before rendering, so the render sees the saved state (default false).
+    /// This writes the project file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) fresh: Option<bool>,
+    /// Save the project after the render (default false). Without it and `fresh` the project file is not written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) save_after: Option<bool>,
     /// Refuse to render when an item that feeds the render has an offline or missing source (default false:
     /// the render runs and the result carries a warning naming the item).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,8 +64,12 @@ pub(crate) struct RenderStemsArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) overwrite: Option<bool>,
     /// Save the project and open it again before rendering, so the render sees the saved state (default false).
+    /// This writes the project file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) fresh: Option<bool>,
+    /// Save the project after the render (default false). Without it and `fresh` the project file is not written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) save_after: Option<bool>,
     /// Refuse to render when an item that feeds the render has an offline or missing source (default false:
     /// the render runs and the result carries a warning naming the item).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -99,9 +107,12 @@ pub(crate) struct RenderVariantsArgs {
     pub(crate) end_seconds: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) format: Option<String>,
-    /// Save and reopen the project before each render (default true).
+    /// Save and reopen the project before each render (default true). This writes the project file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) fresh: Option<bool>,
+    /// Save the project after the render (default false). Without it and `fresh` the project file is not written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) save_after: Option<bool>,
     /// Delete the files a render is about to write (default true).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) overwrite: Option<bool>,

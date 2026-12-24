@@ -1240,7 +1240,15 @@ fake = {
   HasExtState = function(section, key) return fake_ext[section .. "/" .. key] ~= nil end,
   DeleteExtState = function(section, key) fake_ext[section .. "/" .. key] = nil end,
   Audio_IsRunning = function() return 1 end,
-  Main_SaveProject = function() project.dirty = false end,
+  -- Saving writes the open project's file, so a test can tell whether it was written.
+  Main_SaveProject = function()
+    project.dirty = false
+    local file = project.path and io.open(project.path, "ab")
+    if file then
+      file:write("saved\n")
+      file:close()
+    end
+  end,
   -- Saving a copy writes the file like REAPER does, and leaves the project's own path alone.
   Main_SaveProjectEx = function(_, path)
     local file = io.open(path, "wb")

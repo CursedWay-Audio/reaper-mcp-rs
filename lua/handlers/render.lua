@@ -120,21 +120,30 @@ local function refuse_when_offline(args, problems)
   end
 end
 
--- The tab's dirty state around a render. REAPER marks the project changed by the render settings
--- the render sets and restores. After the restore the open project equals the saved one, so when
--- the project was clean before, saving it makes the tab clean again (a saved project that was
--- never given a path stays dirty). A project that was dirty is never saved. Returns a function
--- that adds `project_dirty_before` and `project_dirty_after` to the result.
-local function dirty_guard()
+-- Writing the project file is the caller's decision (#235): a render never does it by itself, even
+-- when the render settings or REAPER leave the tab changed. `save_after` asks for it, and needs a
+-- project that has a file, or REAPER would ask for one in a dialog.
+local function require_saved_project(args)
+  if args.save_after == true and (project_path() or "") == "" then
+    error("the project has never been saved; save it before using save_after", 0)
+  end
+end
+
+-- Saves the project even when the tab is clean: the caller asked for the file to be written.
+local function save_current_project()
+  reaper.MarkProjectDirty(0)
+  reaper.Main_SaveProject(0, false)
+end
+
+-- The tab's dirty state around a render. Returns a function that saves when args.save_after asks and
+-- adds `project_dirty_before` and `project_dirty_after` to the result.
+local function dirty_guard(args)
+  require_saved_project(args)
   local before = reaper.IsProjectDirty(0) == 1
   return function(result)
-    local after = reaper.IsProjectDirty(0) == 1
-    if after and not before and (project_path() or "") ~= "" then
-      reaper.Main_SaveProject(0, false)
-      after = reaper.IsProjectDirty(0) == 1
-    end
+    if args.save_after == true then save_current_project() end
     result.project_dirty_before = before
-    result.project_dirty_after = after
+    result.project_dirty_after = reaper.IsProjectDirty(0) == 1
     return result
   end
 end
@@ -213,7 +222,7 @@ handlers.render_project = function(args)
   if args.fresh then refresh_project() end
   local source_warnings = offline_sources(nil, args.start_seconds, args.end_seconds)
   refuse_when_offline(args, source_warnings)
-  local finish = dirty_guard()
+  local finish = dirty_guard(args)
   local before = render_state()
   local targets = render_targets(args.directory, args.name, nil)
   local removed, failed = {}, {}
@@ -264,7 +273,7 @@ handlers.render_stems = function(args)
   for _, index in ipairs(args.tracks) do wanted[#wanted + 1] = resolve_track(index, "tracks") end
   local source_warnings = offline_sources(feeding_tracks(wanted), args.start_seconds, args.end_seconds)
   refuse_when_offline(args, source_warnings)
-  local finish = dirty_guard()
+  local finish = dirty_guard(args)
   local before = render_state()
   local before_selected = {}
   for i = 0, reaper.CountTracks(0) - 1 do
@@ -321,12 +330,14 @@ end
 -- Variants ------------------------------------------------------------------------------------
 -- Renders the same tracks several times with different tracks muted or unmuted ("live only",
 -- "trigger only", "everything"). Each variant is saved and the project reopened before the render
--- (fresh, unless fresh = false), and the original mute states are restored and saved at the end.
+-- (fresh, unless fresh = false), and the original mute states are restored at the end. They are saved
+-- only when a render was fresh (the file holds a variant's mutes then) or save_after asks.
 -- variants: [{ name, mute = [names or indexes], unmute = [...] }]. In `pattern`, {variant} is
 -- replaced by the variant name.
 handlers.render_variants = function(args)
   if type(args.variants) ~= "table" or #args.variants == 0 then error("variants must be a non-empty list") end
   if type(args.tracks) ~= "table" or #args.tracks == 0 then error("tracks must be a non-empty list of indexes") end
+  require_saved_project(args)
   local function find_track(ref)
     if type(ref) == "number" then return (resolve_track(ref, "track")) end
     for i = 0, reaper.CountTracks(0) - 1 do
@@ -361,7 +372,8 @@ handlers.render_variants = function(args)
   for i = 0, reaper.CountTracks(0) - 1 do
     reaper.SetMediaTrackInfo_Value(reaper.GetTrack(0, i), "B_MUTE", original[i] or 0)
   end
-  handlers.save_project({})
+  if args.fresh ~= false then handlers.save_project({})
+  elseif args.save_after == true then save_current_project() end
   if not ok then error(failure, 0) end
   return { variants = results }
 end

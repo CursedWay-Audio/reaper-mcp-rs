@@ -1142,18 +1142,19 @@ Rename a REAPER track by its zero-based index from list_tracks.
 
 ## `render_project`
 
-Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline source (refuse_offline=true refuses instead). Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes.
+Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline source (refuse_offline=true refuses instead). Never writes the project file unless fresh or save_after asks; project_dirty_before/after say whether the tab has unsaved changes. Blocks until the render finishes.
 
 | Argument | Type | Description |
 |---|---|---|
 | `directory` (required) | string | Output directory. |
 | `end_seconds` | number | Render only up to this time (seconds). |
 | `format` | string | Output format: `pcm16`, `pcm24`, `float32` (keeps levels above 0 dBFS) or a raw base64 render config. Default: the project's saved format. |
-| `fresh` | boolean | Save the project and open it again before rendering, so the render sees the saved state (default false). |
+| `fresh` | boolean | Save the project and open it again before rendering, so the render sees the saved state (default false). This writes the project file. |
 | `name` (required) | string | File name without extension; the extension comes from the project's render format. |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). REAPER itself never overwrites: it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake. |
 | `refuse_offline` | boolean | Refuse to render when an item that feeds the render has an offline or missing source (default false: the render runs and the result carries a warning naming the item). |
 | `sample_rate` | integer |  |
+| `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 1800). |
 
@@ -1172,33 +1173,35 @@ Render every region to its own file, through the master mix or the region render
 
 ## `render_stems`
 
-Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline source (refuse_offline=true refuses instead), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done.
+Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline source (refuse_offline=true refuses instead), reports project_dirty_before/after and restores render settings and track selection afterwards. Never writes the project file unless fresh or save_after asks. Blocks until done.
 
 | Argument | Type | Description |
 |---|---|---|
 | `directory` (required) | string | Output directory. |
 | `end_seconds` | number | Render only up to this time (seconds). |
 | `format` | string | Output format: `pcm16`, `pcm24`, `float32` (keeps levels above 0 dBFS) or a raw base64 render config. Default: the project's saved format. |
-| `fresh` | boolean | Save the project and open it again before rendering, so the render sees the saved state (default false). |
+| `fresh` | boolean | Save the project and open it again before rendering, so the render sees the saved state (default false). This writes the project file. |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). REAPER itself never overwrites: it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake. |
 | `pattern` | string | File name pattern; defaults to `$track`. |
 | `refuse_offline` | boolean | Refuse to render when an item that feeds the render has an offline or missing source (default false: the render runs and the result carries a warning naming the item). |
+| `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
 | `tracks` (required) | array | Zero-based indexes of the tracks to render, each as its own file named after the track. |
 
 ## `render_variants`
 
-Render the same tracks as stems several times with different tracks muted or unmuted per variant (for example live only, trigger only, both). Saves and reopens the project before each render and restores the original mutes at the end.
+Render the same tracks as stems several times with different tracks muted or unmuted per variant (for example live only, trigger only, both). Saves and reopens the project before each render (unless fresh=false) and restores the original mutes at the end. With fresh=false the project file is not written unless save_after asks.
 
 | Argument | Type | Description |
 |---|---|---|
 | `directory` (required) | string | Output directory. |
 | `end_seconds` | number |  |
 | `format` | string |  |
-| `fresh` | boolean | Save and reopen the project before each render (default true). |
+| `fresh` | boolean | Save and reopen the project before each render (default true). This writes the project file. |
 | `overwrite` | boolean | Delete the files a render is about to write (default true). |
 | `pattern` | string | File name pattern, default `$track-{variant}`. |
+| `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number |  |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
 | `tracks` (required) | array | Zero-based indexes of the tracks to render as stems in every variant. |
