@@ -159,6 +159,17 @@ guitar amp sound"; a whole group with its tracks, routing and FX is a track temp
 `list_fx`, `add_fx`, `remove_fx`, `move_fx`, `set_fx_enabled`, presets with `list_fx_presets` (names
 every preset and leaves the plugin as it was) and `set_fx_preset`, and pin mappings with `get_fx_pins` and `set_fx_pins`.
 
+`set_fx_enabled` takes `enabled` (bypass), `offline` or both. An offline plugin is unloaded, which frees
+its memory and keeps its settings; `list_fx` and `list_fx_tree` report it. The render tools
+(`render_project`, `render_stems`, `render_variants`, `render_regions`) warn about each offline FX on the
+chains they render, take FX included.
+
+`input: true` makes `list_fx`, `add_fx`, `remove_fx`, `move_fx`, `set_fx_enabled` and the parameter,
+preset, pin and ReaEQ tools work on the track's record-input chain (what a player hears through while
+recording). That chain has no automation envelopes, so `set_fx_envelope` refuses it, and containers in
+it are not addressed. On the master track the chain is REAPER's monitoring chain, which is not part of
+the project, so it is refused.
+
 `list_fx_params` returns pages the same way (200 parameters by default) with a `name` filter and `compact`.
 
 Parameters: `list_fx_params`, `set_fx_param` and `set_fx_params` (several in one undo step). A

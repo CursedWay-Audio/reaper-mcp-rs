@@ -73,15 +73,15 @@ agent to call `health`, or to describe the open project.
 ## REAPER API coverage
 
 Measured against the [ReaScript API reference](https://www.reaper.fm/sdk/reascript/reascripthelp.html)
-(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 254 of them, about 34%.
+(734 functions without the EEL2, Lua and Python built-ins): the Lua bridge calls 259 of them, about 35%.
 The count understates what the tools can do, because REAPER exposes most track, item, take, send and
 project properties through a few generic `Get*Info_Value` / `GetSet*Info_String` functions, and
 `run_action` reaches any action by its ID. `scripts/check-api-coverage.py` keeps the numbers current.
 
 | Area | Functions used | Covered | Not covered yet |
 |---|---|---|---|
-| Track FX (`TrackFX_*`) | 24 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain`, FX containers at any depth, parameter modulation (LFO, audio control signal) and parameter links | offline state, record-input FX, MIDI learn |
-| Take FX (`TakeFX_*`) | 24 / 43 | the FX tools with `item`: list, add, remove, move, enable, parameters by value, display value or text, presets, pins, FX envelopes, modulation and links | FX chain files and containers on takes, take FX for a take other than the active one |
+| Track FX (`TrackFX_*`) | 27 / 51 | add, remove, move, enable, parameters by value, display value or text, presets, pin mappings, FX chains as `.RfxChain`, FX containers at any depth, parameter modulation (LFO, audio control signal) and parameter links, offline state, record-input FX | MIDI learn |
+| Take FX (`TakeFX_*`) | 26 / 43 | the FX tools with `item`: list, add, remove, move, enable, parameters by value, display value or text, presets, pins, FX envelopes, modulation and links | FX chain files and containers on takes, take FX for a take other than the active one |
 | Tracks | 26 / 64 | list, create, rename, delete, reorder, folders, fader, pan, mute, solo, live peak and hold meters, phase, master send, channels, templates, color, record arm, record input, monitoring and record mode, automation mode, track groups, selection of tracks and items, project play rate, visibility, height and screen layouts | master track visibility, track UI state |
 | Sends and receives | 5 / 15 | list, create, edit (level, pan, channels, mode, mute, phase), remove; hardware outputs the same way | the send UI functions (the `*UI*` variants for control surfaces) |
 | Media items and takes | 31 / 57 | list, insert media, move by musical time, position, length, offset, gain, take pan, channel mode, source, delete, normalize, split, fades, play rate and pitch, takes and the active take, take FX (see Take FX) | item lanes, item locks |

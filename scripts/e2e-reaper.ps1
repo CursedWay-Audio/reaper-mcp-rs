@@ -177,6 +177,8 @@ try {
     if ((Invoke-Python (Join-Path $scenarios 'render_format_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
     Write-Host '== offline media scenario'
     if ((Invoke-Python (Join-Path $scenarios 'offline_media_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
+    Write-Host '== offline FX and input FX scenario'
+    if ((Invoke-Python (Join-Path $scenarios 'fx_chain_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
     Write-Host '== call log scenario'
     if ((Invoke-Python (Join-Path $scenarios 'call_log_scenario.py') $server $ipc) -ne 0) { $status = 1 }
     Write-Host '== several instances and clients scenario'

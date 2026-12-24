@@ -20,6 +20,7 @@ end
 local function describe_node(track, address)
   local count = container_count(track, address)
   local node = { address = address, name = fx_name(track, address), enabled = reaper.TrackFX_GetEnabled(track, address),
+    offline = reaper.TrackFX_GetOffline(track, address),
     is_container = count ~= nil }
   if count then
     local children = {}

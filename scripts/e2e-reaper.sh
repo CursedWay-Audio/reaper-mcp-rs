@@ -120,6 +120,9 @@ python3 -I "$repo_root/scripts/e2e/render_format_scenario.py" "$server" "$work/i
 echo "== offline media scenario"
 mkdir -p "$work/offline"
 python3 -I "$repo_root/scripts/e2e/offline_media_scenario.py" "$server" "$work/ipc" "$work/offline" || status=1
+echo "== offline FX and input FX scenario"
+mkdir -p "$work/fx-chains"
+python3 -I "$repo_root/scripts/e2e/fx_chain_scenario.py" "$server" "$work/ipc" "$work/fx-chains" || status=1
 echo "== call log and its window scenario"
 # REAPER_MCP_E2E_SCREENSHOT=<file.png> keeps a picture of the window.
 DISPLAY=":$display" python3 -I "$repo_root/scripts/e2e/call_log_scenario.py" "$server" "$work/ipc" \

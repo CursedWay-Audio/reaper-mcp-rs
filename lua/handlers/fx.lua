@@ -27,6 +27,7 @@ handlers.list_fx = function(args)
       index = i,
       name = fx_name(chain, i),
       enabled = fx_call(chain, "GetEnabled", i),
+      offline = fx_call(chain, "GetOffline", i),
       param_count = fx_call(chain, "GetNumParams", i),
     }
   end
@@ -124,10 +125,15 @@ end
 handlers.set_fx_enabled = function(args)
   local chain = resolve_chain(args)
   local fx = resolve_fx(chain, args.fx)
-  if type(args.enabled) ~= "boolean" then error("enabled must be a boolean") end
+  if args.enabled == nil and args.offline == nil then error("give enabled, offline or both", 0) end
+  for _, field in ipairs({ "enabled", "offline" }) do
+    if args[field] ~= nil and type(args[field]) ~= "boolean" then error(field .. " must be a boolean") end
+  end
   return undo("enable FX", function()
-    fx_call(chain, "SetEnabled", fx, args.enabled)
-    return { index = fx, name = fx_name(chain, fx), enabled = fx_call(chain, "GetEnabled", fx) }
+    if args.offline ~= nil then fx_call(chain, "SetOffline", fx, args.offline) end
+    if args.enabled ~= nil then fx_call(chain, "SetEnabled", fx, args.enabled) end
+    return { index = fx, name = fx_name(chain, fx), enabled = fx_call(chain, "GetEnabled", fx),
+      offline = fx_call(chain, "GetOffline", fx) }
   end)
 end
 
@@ -516,6 +522,7 @@ end
 -- 2 slow start/end, 3 fast start, 4 fast end, 5 bezier).
 handlers.set_fx_envelope = function(args)
   local chain = resolve_chain(args)
+  if chain.input then error("record-input FX have no automation envelopes", 0) end
   local fx = resolve_fx(chain, args.fx)
   local param = find_param(chain, fx, args.param)
   if type(args.points) ~= "table" then error("points must be a list") end
@@ -569,7 +576,7 @@ handlers.set_fx_pins = function(args)
         error("REAPER rejected the pin mapping")
       end
     end
-    return handlers.get_fx_pins({ track = args.track, item = args.item, fx = args.fx })
+    return handlers.get_fx_pins({ track = args.track, item = args.item, input = args.input, fx = args.fx })
   end)
 end
 
