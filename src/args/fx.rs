@@ -18,6 +18,10 @@ pub(crate) struct FxRef {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     /// Zero-based FX index from `list_fx`.
     pub(crate) fx: u32,
 }
@@ -54,6 +58,10 @@ pub(crate) struct AddFxArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     /// FX name as REAPER shows it, for example `VST: ReaEQ (Cockos)` or just `ReaEQ`.
     pub(crate) name: String,
 }
@@ -64,8 +72,17 @@ pub(crate) struct SetFxEnabledArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     pub(crate) fx: u32,
-    pub(crate) enabled: bool,
+    /// false bypasses the FX. Give this, `offline` or both.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) enabled: Option<bool>,
+    /// true unloads the plugin to free its memory and keeps its settings; false loads it again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) offline: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
@@ -74,6 +91,10 @@ pub(crate) struct SetFxParamArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     pub(crate) fx: u32,
     /// Parameter index or name.
     pub(crate) param: ParamRef,
@@ -110,6 +131,10 @@ pub(crate) struct SetFxParamsArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     pub(crate) fx: u32,
     /// Parameters to set; a failed entry is reported and the rest still apply.
     pub(crate) params: Vec<ParamEntry>,
@@ -121,6 +146,10 @@ pub(crate) struct SetFxPresetArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     pub(crate) fx: u32,
     /// Preset name as REAPER lists it for the plugin.
     pub(crate) preset: String,
@@ -132,6 +161,10 @@ pub(crate) struct MoveFxArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     /// Current zero-based FX index.
     pub(crate) fx: u32,
     /// Final zero-based FX index in the chain.
@@ -144,6 +177,10 @@ pub(crate) struct ParamChoicesArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     pub(crate) fx: u32,
     /// Parameter index or name.
     pub(crate) param: ParamRef,
@@ -158,6 +195,10 @@ pub(crate) struct FormatFxParamArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     pub(crate) fx: u32,
     /// Parameter index or name.
     pub(crate) param: ParamRef,
@@ -208,6 +249,10 @@ pub(crate) struct SetFxPinsArgs {
     /// Item index on the track: work on the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
     pub(crate) fx: u32,
     pub(crate) pins: Vec<PinMapping>,
 }
@@ -334,6 +379,10 @@ pub(crate) struct FxChainRef {
     /// Item index on the track: list the FX of its active take instead of the track's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
+    /// Work on the record-input FX chain of the track (monitoring while recording) instead of its
+    /// FX chain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) input: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

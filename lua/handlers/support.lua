@@ -57,14 +57,39 @@ local function as_chain(owner)
 end
 
 -- fx_call(chain, "GetCount") calls TrackFX_GetCount(track) or TakeFX_GetCount(take).
+-- The record-input chain is reached through the TrackFX_* functions at FX indexes from 0x1000000.
+local INPUT_FX = 0x1000000
+
+local function input_fx_call(track, name, ...)
+  if name == "GetCount" then return reaper.TrackFX_GetRecCount(track) end
+  if name == "AddByName" then
+    local fx_name, _, instantiate = ...
+    return reaper.TrackFX_AddByName(track, fx_name, true, instantiate)
+  end
+  if name == "CopyToTrack" then
+    local fx, destination, index, move = ...
+    return reaper.TrackFX_CopyToTrack(track, INPUT_FX + fx, destination, INPUT_FX + index, move)
+  end
+  -- Every other function takes the FX index first.
+  return reaper["TrackFX_" .. name](track, INPUT_FX + (...), select(2, ...))
+end
+
 local function fx_call(chain, name, ...)
   chain = as_chain(chain)
+  if chain.input then return input_fx_call(chain.owner, name, ...) end
   return reaper[chain.prefix .. name](chain.owner, ...)
 end
 
 -- The chain the arguments name: the track's, or with `item` the active take's of that item.
 local function resolve_chain(args)
   local track, index = resolve_track(args.track)
+  if args.input then
+    if args.item ~= nil then error("give item and input one at a time: takes have no record-input FX", 0) end
+    if index == -1 then
+      error("the master track has no record-input chain (REAPER keeps its monitoring FX there, outside the project)", 0)
+    end
+    return { owner = track, prefix = "TrackFX_", track = track, input = true }, index
+  end
   if args.item == nil then return as_chain(track), index end
   local item = reaper.GetTrackMediaItem(track, require_int(args.item, "item", 0))
   if not item then error("item index is out of range", 0) end
@@ -76,6 +101,7 @@ end
 -- An FX parameter's automation envelope on a track or a take.
 local function fx_envelope(chain, fx, param, create)
   chain = as_chain(chain)
+  if chain.input then error("record-input FX have no automation envelopes", 0) end
   if chain.take then return reaper.TakeFX_GetEnvelope(chain.take, fx, param, create) end
   return reaper.GetFXEnvelope(chain.owner, fx, param, create)
 end
@@ -84,7 +110,7 @@ end
 local function resolve_fx(chain, fx, field)
   field = field or "fx"
   local i = require_int(fx, field, 0)
-  if i >= 0x2000000 then
+  if i >= 0x2000000 and not chain.input then
     if not fx_call(chain, "GetFXName", i, "") then error(field .. " address is not an FX on this track") end
     return i
   end

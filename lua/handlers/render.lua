@@ -139,6 +139,11 @@ local function feeding_tracks(wanted)
   return set
 end
 
+local function reaches_master(track)
+  return reaper.GetMediaTrackInfo_Value(track, "B_MUTE") == 0
+    and (reaper.GetMediaTrackInfo_Value(track, "B_MAINSEND") ~= 0 or reaper.GetTrackNumSends(track, 0) > 0)
+end
+
 -- The items that are heard in a render of `tracks` (a set; nil = every track), with their track and
 -- index. Muted items are skipped: they add nothing to the render. For the master mix (tracks = nil)
 -- muted tracks and tracks that reach nothing are skipped too, and so are items outside
@@ -147,9 +152,7 @@ local function heard_items(tracks, range_start, range_end)
   local heard = {}
   for t = 0, reaper.CountTracks(0) - 1 do
     local track = reaper.GetTrack(0, t)
-    local reaches_master = tracks ~= nil or (reaper.GetMediaTrackInfo_Value(track, "B_MUTE") == 0
-      and (reaper.GetMediaTrackInfo_Value(track, "B_MAINSEND") ~= 0 or reaper.GetTrackNumSends(track, 0) > 0))
-    if reaches_master and (tracks == nil or tracks[track]) then
+    if (tracks == nil and reaches_master(track)) or (tracks ~= nil and tracks[track]) then
       for i = 0, reaper.CountTrackMediaItems(track) - 1 do
         local item = reaper.GetTrackMediaItem(track, i)
         local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
@@ -162,6 +165,43 @@ local function heard_items(tracks, range_start, range_end)
     end
   end
   return heard
+end
+
+-- A render skips an FX that is offline. Returns a warning for each one on the chains a render of
+-- `tracks` goes through (a set; nil = the master mix), containers and take FX of heard items included.
+local function offline_fx_warnings(tracks, range_start, range_end)
+  local warnings = {}
+  local function warn(name, where)
+    warnings[#warnings + 1] = "FX '" .. name .. "' on " .. where .. " is offline: the render goes without it"
+  end
+  local function check_track(track, index)
+    local where = "track " .. index .. " '" .. get_track_name(track) .. "'"
+    local function check(address)
+      if reaper.TrackFX_GetOffline(track, address) then warn(select(2, reaper.TrackFX_GetFXName(track, address, "")), where) end
+      local found, count = reaper.TrackFX_GetNamedConfigParm(track, address, "container_count")
+      if not found then return end
+      for child = 0, (tonumber(count) or 0) - 1 do
+        local has, inner = reaper.TrackFX_GetNamedConfigParm(track, address, "container_item." .. child)
+        if has then check(tonumber(inner)) end
+      end
+    end
+    for fx = 0, reaper.TrackFX_GetCount(track) - 1 do check(fx) end
+  end
+  if tracks == nil then check_track(reaper.GetMasterTrack(0), -1) end
+  for t = 0, reaper.CountTracks(0) - 1 do
+    local track = reaper.GetTrack(0, t)
+    if (tracks == nil and reaches_master(track)) or (tracks ~= nil and tracks[track]) then check_track(track, t) end
+  end
+  for _, entry in ipairs(heard_items(tracks, range_start, range_end)) do
+    local take = reaper.GetActiveTake(entry.item)
+    for fx = 0, take and reaper.TakeFX_GetCount(take) - 1 or -1 do
+      if reaper.TakeFX_GetOffline(take, fx) then
+        warn(select(2, reaper.TakeFX_GetFXName(take, fx, "")),
+          "item " .. entry.index .. " of track " .. track_index_of(entry.track) .. " '" .. get_track_name(entry.track) .. "'")
+      end
+    end
+  end
+  return warnings
 end
 
 -- Brings the offline media of the heard items back online, then warns about the items whose audio
@@ -326,6 +366,7 @@ handlers.render_project = function(args)
   end
   if #targets == 0 then warnings[#warnings + 1] = NO_TARGETS end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
+  for _, text in ipairs(offline_fx_warnings(nil, args.start_seconds, args.end_seconds)) do warnings[#warnings + 1] = text end
   return finish({
     directory = args.directory,
     name = args.name,
@@ -393,6 +434,7 @@ handlers.render_stems = function(args)
   end
   if #targets == 0 then warnings[#warnings + 1] = NO_TARGETS end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
+  for _, text in ipairs(offline_fx_warnings(feeding_tracks(wanted), args.start_seconds, args.end_seconds)) do warnings[#warnings + 1] = text end
   return finish({
     directory = args.directory,
     tracks = names,
@@ -555,6 +597,8 @@ handlers.render_regions = function(args)
   local files, warnings = describe_files(targets)
   for _, path in ipairs(failed) do warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
+  -- With the matrix any track can be rendered, each with or without the master chain.
+  for _, text in ipairs(offline_fx_warnings(nil)) do warnings[#warnings + 1] = text end
   return { directory = args.directory, elapsed_seconds = elapsed, files = files, removed_old_files = removed,
     brought_online = brought, warnings = warnings }
 end

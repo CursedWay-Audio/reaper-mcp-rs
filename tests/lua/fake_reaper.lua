@@ -93,7 +93,15 @@ local function fx_parent(track, path)
   return list, path[#path]
 end
 
+-- Record-input FX have addresses from 0x1000000 and a chain of their own (track.rec).
+local INPUT_FX = 0x1000000
+local function input_chain(track)
+  track.rec = track.rec or {}
+  return track.rec
+end
+
 local function fx_at(track, address)
+  if address >= INPUT_FX and address < 2 * INPUT_FX then return input_chain(track)[address - INPUT_FX + 1] end
   local list, i = fx_parent(track, fx_path(track, address))
   return list[i]
 end
@@ -638,7 +646,8 @@ fake = {
   GetOutputChannelName = function(index) return "Out " .. (index + 1) end,
 
   -- FX chains: a few fake plugins with parameters that print like real ones.
-  TrackFX_AddByName = function(track, name)
+  TrackFX_AddByName = function(track, name, input_fx)
+    local chain = input_fx == true and input_chain(track) or track.fx
     if name == "Container" then
       table.insert(track.fx, { name = "Container", enabled = true, params = {}, children = {}, named = {} })
       return #track.fx - 1
@@ -647,9 +656,9 @@ fake = {
     if not plugin then return -1 end
     local params = {}
     for _, spec in ipairs(plugin) do params[#params + 1] = { spec = spec, value = spec.default or 0 } end
-    table.insert(track.fx, { name = name, enabled = true, params = params, named = {}, presets = plugin.presets or {},
+    table.insert(chain, { name = name, enabled = true, params = params, named = {}, presets = plugin.presets or {},
       preset = -1 })
-    return #track.fx - 1
+    return #chain - 1
   end,
   EnumInstalledFX = function(index)
     local list = { "VSTi: ReaSynth (Cockos)", "VSTi: ReaSynDr (Cockos)", "VST: ReaComp (Cockos)", "JS: Volume Adjustment" }
@@ -665,10 +674,24 @@ fake = {
   end,
   TrackFX_GetEnabled = function(track, fx) return fx_at(track, fx).enabled end,
   TrackFX_SetEnabled = function(track, fx, enabled) fx_at(track, fx).enabled = enabled end,
-  TrackFX_Delete = function(track, fx) return table.remove(track.fx, fx + 1) ~= nil end,
+  TrackFX_GetOffline = function(track, fx) return fx_at(track, fx).offline == true end,
+  TrackFX_SetOffline = function(track, fx, offline) fx_at(track, fx).offline = offline end,
+  TrackFX_GetRecCount = function(track) return #input_chain(track) end,
+  TrackFX_Delete = function(track, fx)
+    if fx >= INPUT_FX then return table.remove(input_chain(track), fx - INPUT_FX + 1) ~= nil end
+    return table.remove(track.fx, fx + 1) ~= nil
+  end,
   -- Moves an FX to an address, both read before the move: a top-level index, or a place inside a
   -- container.
   TrackFX_CopyToTrack = function(source, fx, destination, index)
+    if fx >= INPUT_FX and fx < 2 * INPUT_FX then
+      local list = input_chain(source)
+      local from, to = fx - INPUT_FX + 1, index - INPUT_FX + 1
+      local moved = table.remove(list, from)
+      if from < to then to = to - 1 end
+      table.insert(list, math.min(to, #list + 1), moved)
+      return
+    end
     local to_list, to = fx_parent(destination, fx_path(destination, index))
     local from_list, from = fx_parent(source, fx_path(source, fx))
     local moved = table.remove(from_list, from)

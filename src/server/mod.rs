@@ -360,7 +360,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "List the FX chain of a track, or with item of that item's active take (take FX), with indexes, names, bypass state and parameter counts. The other FX tools take the same item argument."
+        description = "List the FX chain of a track, or with item of that item's active take (take FX), with indexes, names, bypass and offline state and parameter counts. The other FX tools take the same item argument, and input for the record-input chain."
     )]
     async fn list_fx(&self, Parameters(args): Parameters<FxChainRef>) -> CallToolResult {
         bridge_tool(&self.bridge, "list_fx", to_args(&args)).await
@@ -378,7 +378,9 @@ impl ReaperMcp {
         bridge_tool(&self.bridge, "remove_fx", to_args(&args)).await
     }
 
-    #[tool(description = "Enable or bypass an FX.")]
+    #[tool(
+        description = "Enable or bypass an FX (enabled), or take it offline and back (offline: unloads the plugin, keeps its settings; renders skip it and warn)."
+    )]
     async fn set_fx_enabled(
         &self,
         Parameters(args): Parameters<SetFxEnabledArgs>,

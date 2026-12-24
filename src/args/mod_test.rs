@@ -123,6 +123,9 @@ fn a_folder_depth_is_a_signed_integer() {
 fn a_bool_field_rejects_a_string() {
     assert!(parse::<SetFxEnabledArgs>(json!({"track": 0, "fx": 0, "enabled": "true"})).is_err());
     assert!(parse::<SetFxEnabledArgs>(json!({"track": 0, "fx": 0, "enabled": true})).is_ok());
+    assert!(parse::<SetFxEnabledArgs>(json!({"track": 0, "fx": 0, "offline": true})).is_ok());
+    let input: FxChainRef = parse(json!({"track": 0, "input": true})).unwrap();
+    assert_eq!(input.input, Some(true));
 }
 
 #[test]
