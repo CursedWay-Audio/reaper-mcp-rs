@@ -294,33 +294,30 @@ handlers.delete_item = function(args)
   end)
 end
 
--- Sets every item that plays `path` offline (REAPER closes the file, so it can be overwritten or
+-- Sets every item that plays `path` (without it: every item with a file) offline (REAPER closes the file, so it can be overwritten or
 -- deleted) or online again. Needed to rewrite a WAV that a project item points at.
 local function norm_path(path) return ((path or ""):gsub("\\", "/"):lower()) end
 
 handlers.set_media_offline = function(args)
-  if type(args.path) ~= "string" or args.path == "" then error("path must be a non-empty string") end
+  if args.path ~= nil and (type(args.path) ~= "string" or args.path == "") then
+    error("path must be a non-empty string")
+  end
   if type(args.offline) ~= "boolean" then error("offline must be true or false") end
-  local wanted = norm_path(args.path)
-  local selection, matched = {}, {}
+  local wanted = args.path and norm_path(args.path)
+  local matched = {}
   for i = 0, reaper.CountMediaItems(0) - 1 do
     local item = reaper.GetMediaItem(0, i)
-    selection[#selection + 1] = { item, reaper.IsMediaItemSelected(item) }
-    reaper.SetMediaItemSelected(item, false)
     for t = 0, reaper.CountTakes(item) - 1 do
       local take = reaper.GetTake(item, t)
       local source = take and reaper.GetMediaItemTake_Source(take)
-      if source and norm_path(reaper.GetMediaSourceFileName(source, "")) == wanted then
+      local path = source and reaper.GetMediaSourceFileName(source, "") or ""
+      if path ~= "" and (wanted == nil or norm_path(path) == wanted) then
         matched[#matched + 1] = item
         break
       end
     end
   end
-  for _, item in ipairs(matched) do reaper.SetMediaItemSelected(item, true) end
-  -- 40440: Item: Set selected media offline, 40439: Item: Set selected media online
-  if #matched > 0 then reaper.Main_OnCommand(args.offline and 40440 or 40439, 0) end
-  for _, entry in ipairs(selection) do reaper.SetMediaItemSelected(entry[1], entry[2]) end
-  reaper.UpdateArrange()
+  S.set_items_offline(matched, args.offline)
   return { path = args.path, offline = args.offline, items = #matched }
 end
 

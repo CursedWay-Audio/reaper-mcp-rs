@@ -3,7 +3,7 @@
 
 local S, handlers = ...
 
-local file_exists, get_project_string, get_track_name, project_path, render_state, require_int, resolve_track, safe_filename, set_project_string, track_index_of = S.file_exists, S.get_project_string, S.get_track_name, S.project_path, S.render_state, S.require_int, S.resolve_track, S.safe_filename, S.set_project_string, S.track_index_of
+local bring_online, file_exists, get_project_string, get_track_name, project_path, render_state, require_int, resolve_track, safe_filename, set_project_string, track_index_of = S.bring_online, S.file_exists, S.get_project_string, S.get_track_name, S.project_path, S.render_state, S.require_int, S.resolve_track, S.safe_filename, S.set_project_string, S.track_index_of
 
 -- Render file formats as REAPER's base64 render config strings (WAV only).
 local RENDER_FORMATS = {
@@ -79,12 +79,12 @@ local function feeding_tracks(wanted)
   return set
 end
 
--- Warnings for the items of `tracks` (a set; nil = every track) whose audio source is offline or
--- whose file is gone. Muted items are skipped: they add nothing to the render. For the master mix
--- (tracks = nil) muted tracks and tracks that reach nothing are skipped too, and so are items
--- outside [range_start, range_end] when given.
-local function offline_sources(tracks, range_start, range_end)
-  local problems = {}
+-- The items that are heard in a render of `tracks` (a set; nil = every track), with their track and
+-- index. Muted items are skipped: they add nothing to the render. For the master mix (tracks = nil)
+-- muted tracks and tracks that reach nothing are skipped too, and so are items outside
+-- [range_start, range_end] when given.
+local function heard_items(tracks, range_start, range_end)
+  local heard = {}
   for t = 0, reaper.CountTracks(0) - 1 do
     local track = reaper.GetTrack(0, t)
     local reaches_master = tracks ~= nil or (reaper.GetMediaTrackInfo_Value(track, "B_MUTE") == 0
@@ -93,24 +93,40 @@ local function offline_sources(tracks, range_start, range_end)
       for i = 0, reaper.CountTrackMediaItems(track) - 1 do
         local item = reaper.GetTrackMediaItem(track, i)
         local position = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
-        local inside = (range_end == nil or position < range_end)
+        if (range_end == nil or position < range_end)
           and (range_start == nil or position + reaper.GetMediaItemInfo_Value(item, "D_LENGTH") > range_start)
-        local take = inside and reaper.GetMediaItemInfo_Value(item, "B_MUTE") == 0 and reaper.GetActiveTake(item)
-        local source = take and reaper.GetMediaItemTake_Source(take)
-        local path = source and reaper.GetMediaSourceFileName(source, "") or ""
-        if path ~= "" then
-          local reason
-          if not file_exists(path) then reason = "its file is missing"
-          elseif (reaper.GetMediaSourceLength(source)) == 0 then reason = "its source is offline or empty" end
-          if reason then
-            problems[#problems + 1] = "item " .. i .. " on track " .. track_index_of(track) .. " '"
-              .. get_track_name(track) .. "' renders as silence: " .. reason .. " (" .. path .. ")"
-          end
+          and reaper.GetMediaItemInfo_Value(item, "B_MUTE") == 0 then
+          heard[#heard + 1] = { item = item, track = track, index = i }
         end
       end
     end
   end
-  return problems
+  return heard
+end
+
+-- Brings the offline media of the heard items back online, then warns about the items whose audio
+-- source is still offline or whose file is gone. Returns the warnings and the files brought online.
+local function check_sources(tracks, range_start, range_end)
+  local heard = heard_items(tracks, range_start, range_end)
+  local items = {}
+  for _, entry in ipairs(heard) do items[#items + 1] = entry.item end
+  local brought = bring_online(items)
+  local problems = {}
+  for _, entry in ipairs(heard) do
+    local take = reaper.GetActiveTake(entry.item)
+    local source = take and reaper.GetMediaItemTake_Source(take)
+    local path = source and reaper.GetMediaSourceFileName(source, "") or ""
+    if path ~= "" then
+      local reason
+      if not file_exists(path) then reason = "its file is missing"
+      elseif (reaper.GetMediaSourceLength(source)) == 0 then reason = "its source is offline or empty" end
+      if reason then
+        problems[#problems + 1] = "item " .. entry.index .. " on track " .. track_index_of(entry.track) .. " '"
+          .. get_track_name(entry.track) .. "' renders as silence: " .. reason .. " (" .. path .. ")"
+      end
+    end
+  end
+  return problems, brought
 end
 
 -- Stops the render when args.refuse_offline is set and `problems` is not empty.
@@ -211,7 +227,7 @@ handlers.render_project = function(args)
   if type(args.directory) ~= "string" or args.directory == "" then error("directory must be a non-empty string") end
   if type(args.name) ~= "string" or args.name == "" then error("name must be a non-empty string") end
   if args.fresh then refresh_project() end
-  local source_warnings = offline_sources(nil, args.start_seconds, args.end_seconds)
+  local source_warnings, brought = check_sources(nil, args.start_seconds, args.end_seconds)
   refuse_when_offline(args, source_warnings)
   local finish = dirty_guard()
   local before = render_state()
@@ -247,6 +263,7 @@ handlers.render_project = function(args)
     elapsed_seconds = elapsed,
     files = files,
     removed_old_files = removed,
+    brought_online = brought,
     warnings = warnings,
     previous_settings = before,
     settings = settings,
@@ -262,7 +279,7 @@ handlers.render_stems = function(args)
   if args.fresh then refresh_project() end
   local wanted = {}
   for _, index in ipairs(args.tracks) do wanted[#wanted + 1] = resolve_track(index, "tracks") end
-  local source_warnings = offline_sources(feeding_tracks(wanted), args.start_seconds, args.end_seconds)
+  local source_warnings, brought = check_sources(feeding_tracks(wanted), args.start_seconds, args.end_seconds)
   refuse_when_offline(args, source_warnings)
   local finish = dirty_guard()
   local before = render_state()
@@ -314,6 +331,7 @@ handlers.render_stems = function(args)
     elapsed_seconds = elapsed,
     files = files,
     removed_old_files = removed,
+    brought_online = brought,
     warnings = warnings,
   })
 end
@@ -434,6 +452,13 @@ handlers.render_regions = function(args)
   if #project_regions() == 0 then error("the project has no regions", 0) end
   local use_matrix = args.use_matrix == true
   if use_matrix and matrix_is_empty() then error("the region render matrix is empty", 0) end
+  -- The matrix can render any track, muted or not, so with it every track is checked.
+  local matrix_sources
+  if use_matrix then
+    matrix_sources = {}
+    for i = 0, reaper.CountTracks(0) - 1 do matrix_sources[reaper.GetTrack(0, i)] = true end
+  end
+  local source_warnings, brought = check_sources(matrix_sources)
   local before = render_state()
   local before_bounds = reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 0, false)
   set_project_string("RENDER_FILE", args.directory)
@@ -457,6 +482,7 @@ handlers.render_regions = function(args)
   reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", before_bounds, true)
   local files, warnings = describe_files(targets)
   for _, path in ipairs(failed) do warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path end
+  for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
   return { directory = args.directory, elapsed_seconds = elapsed, files = files, removed_old_files = removed,
-    warnings = warnings }
+    brought_online = brought, warnings = warnings }
 end

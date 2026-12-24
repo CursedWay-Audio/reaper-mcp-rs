@@ -196,7 +196,14 @@ fn measure_sections(
     rows
 }
 
-fn sectioned(source: &str, args: &Value, by: SectionBy, rows: Vec<Value>) -> Value {
+fn sectioned(source: &str, args: &Value, by: SectionBy, mut rows: Vec<Value>) -> Value {
+    // The first read brings the media online, so the list belongs to the whole result.
+    let brought: Vec<Value> = rows
+        .iter_mut()
+        .filter_map(|row| row.as_object_mut()?.remove("brought_online"))
+        .filter_map(|list| list.as_array().cloned())
+        .flatten()
+        .collect();
     // `by_regions` callers read the rows as `regions`.
     let key = match by {
         SectionBy::Regions => "regions",
@@ -207,6 +214,7 @@ fn sectioned(source: &str, args: &Value, by: SectionBy, rows: Vec<Value>) -> Val
         result["item"] = args["item"].clone();
     }
     result[key] = Value::Array(rows);
+    result["brought_online"] = Value::Array(brought);
     result
 }
 
