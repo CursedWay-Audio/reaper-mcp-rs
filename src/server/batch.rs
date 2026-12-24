@@ -6,7 +6,7 @@ use rmcp::{
     handler::server::wrapper::Parameters, model::CallToolResult, service::RequestContext, tool,
     tool_router, RoleServer,
 };
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::ReaperMcp;
 use crate::{
@@ -37,10 +37,50 @@ fn deadline(calls: &[BatchCall], cap: Duration) -> Duration {
         .min(cap)
 }
 
+/// The largest total of results (characters of JSON) a `batch` returns in full.
+const RESULT_LIMIT: usize = 60_000;
+const RESULT_LIMIT_VARIABLE: &str = "REAPER_MCP_BATCH_RESULT_LIMIT";
+
+fn result_limit(value: Option<String>) -> usize {
+    value
+        .and_then(|value| value.trim().parse().ok())
+        .filter(|limit| *limit > 0)
+        .unwrap_or(RESULT_LIMIT)
+}
+
+/// Once the results of a batch add up to more than `limit` characters, each further successful
+/// result is replaced by a note with its size. Errors stay in full.
+fn limit_results(value: &mut Value, limit: usize) {
+    let Some(results) = value["results"].as_array_mut() else {
+        return;
+    };
+    let mut total = 0;
+    for entry in results {
+        let size = serde_json::to_string_pretty(entry).map_or(0, |text| text.len());
+        total += size;
+        if total > limit && entry["ok"] == true {
+            *entry = json!({
+                "tool": entry["tool"],
+                "ok": true,
+                "omitted": format!(
+                    "result of {size} characters left out: the batch passed its limit of {limit}; call the tool alone to read it"
+                ),
+            });
+        }
+    }
+}
+
+fn bound_results(value: &mut Value) {
+    limit_results(
+        value,
+        result_limit(std::env::var(RESULT_LIMIT_VARIABLE).ok()),
+    );
+}
+
 #[tool_router(router = batch_router, vis = "pub(crate)")]
 impl ReaperMcp {
     #[tool(
-        description = "Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step. Sends progress notifications (\"n of m: tool\") when the client asks for them. A total deadline (the sum of the calls' usual limits, at most timeout_seconds) applies between calls: when it passes, the result holds the calls done so far, an error for each of the rest, and deadline_exceeded true."
+        description = "Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step. Sends progress notifications (\"n of m: tool\") when the client asks for them. A total deadline (the sum of the calls' usual limits, at most timeout_seconds) applies between calls: when it passes, the result holds the calls done so far, an error for each of the rest, and deadline_exceeded true. Results that add up to more than a size limit are replaced by a note with the tool and size; every call still runs, and errors are always shown."
     )]
     async fn batch(
         &self,
@@ -62,7 +102,7 @@ impl ReaperMcp {
             "batch",
             bridge_args,
             cap,
-            |_| {},
+            bound_results,
             Some(&context),
         )
         .await
@@ -81,6 +121,40 @@ mod tests {
                 args: None,
             })
             .collect()
+    }
+
+    #[test]
+    fn results_over_the_limit_become_notes_but_errors_stay_in_full() {
+        let long = "x".repeat(200);
+        let mut value = json!({"results": [
+            {"tool": "a", "ok": true, "result": "small"},
+            {"tool": "b", "ok": true, "result": long},
+            {"tool": "c", "ok": false, "error": long},
+            {"tool": "d", "ok": true, "result": "small"},
+        ], "total": 4});
+        limit_results(&mut value, 150);
+        let results = &value["results"];
+        assert_eq!(results[0]["result"], "small");
+        assert_eq!(results[1]["tool"], "b");
+        assert!(results[1].get("result").is_none());
+        assert!(results[1]["omitted"]
+            .as_str()
+            .unwrap()
+            .contains("characters"));
+        assert_eq!(results[2]["error"], long);
+        assert!(
+            results[3].get("result").is_none(),
+            "after the limit everything is a note"
+        );
+        assert_eq!(value["total"], 4);
+    }
+
+    #[test]
+    fn results_under_the_limit_are_left_alone() {
+        let value = json!({"results": [{"tool": "a", "ok": true, "result": [1, 2]}]});
+        let mut bounded = value.clone();
+        limit_results(&mut bounded, 1000);
+        assert_eq!(bounded, value);
     }
 
     #[test]

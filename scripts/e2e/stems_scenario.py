@@ -17,7 +17,7 @@ import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from mcp_client import check, finish, ok, start  # noqa: E402
+from mcp_client import check, finish, ok, start, item_list  # noqa: E402
 
 # Folder name -> words that put a stem in it: a name part equal to the word, or (for words of four
 # letters or more) starting with it. The first group that matches wins, so "Gtr_Lead" is a guitar
@@ -130,7 +130,7 @@ if __name__ == "__main__":
              if len(parents) != len(tracks) or parents[i] != (folder_of[group] if path else None)]
     check("every stem is inside the folder of its group", not wrong, wrong or parents)
     for path, i in track_of.items():
-        listed = ok("list_items", {"track": i}) or []
+        listed = item_list({"track": i}) or []
         item = listed[0] if listed else {}
         check(f"{os.path.basename(path)}: one item at 0 s as long as the file",
               len(listed) == 1 and abs(item.get("position", -1)) < 0.01
@@ -147,7 +147,7 @@ if __name__ == "__main__":
         loudest = max(live, key=lambda p: analyses[p]["peak_dbfs"])
         track = track_of[loudest]
         ok("normalize_items", {"tracks": [track], "target_db": -3})
-        gain = (ok("list_items", {"track": track}) or [{}])[0].get("volume_db", 0)
+        gain = (item_list({"track": track}) or [{}])[0].get("volume_db", 0)
         # Peak normalization to -3 dBFS: the gain is -3 minus the file's peak.
         check(f"{os.path.basename(loudest)}: normalization set the gain to -3 dBFS minus the peak",
               abs(gain - (-3 - analyses[loudest]["peak_dbfs"])) < 0.5, (gain, analyses[loudest]["peak_dbfs"]))

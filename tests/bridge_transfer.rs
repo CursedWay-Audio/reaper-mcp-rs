@@ -54,18 +54,14 @@ fn copy_items_keeps_position_length_and_every_note() {
     assert_eq!(result["copied"][0]["notes"], 2);
     assert_eq!(result["warnings"], json!([]));
     assert_eq!(notes(&reaper, 1), notes(&reaper, 0));
-    let items = reaper.ok("list_items", json!({"track": 1}));
+    let items = reaper.items(json!({"track": 1}));
     approx(&items[0]["position"], 3.0);
     approx(&items[0]["length"], 4.0);
     let events = reaper.ok("list_midi_events", json!({"track": 1, "item": 0}));
     assert_eq!(events["returned"], 2);
     // The original stays where it was.
     assert_eq!(
-        reaper
-            .ok("list_items", json!({"track": 0}))
-            .as_array()
-            .unwrap()
-            .len(),
+        reaper.items(json!({"track": 0})).as_array().unwrap().len(),
         1
     );
 }
@@ -84,7 +80,7 @@ fn copy_items_picks_items_and_shifts_them() {
                "items": [1], "offset_seconds": -2.5}),
     );
     assert_eq!(result["copied"].as_array().unwrap().len(), 1);
-    let items = reaper.ok("list_items", json!({"track": 1}));
+    let items = reaper.items(json!({"track": 1}));
     assert_eq!(items.as_array().unwrap().len(), 1);
     approx(&items[0]["position"], 7.5);
     approx(&items[0]["length"], 2.0);
@@ -146,7 +142,7 @@ fn export_then_import_returns_the_same_notes_at_the_same_place() {
     assert_eq!(imported["cc_events"], 2);
     // The first note is a beat into the file and stays there; the item is as long as the original.
     assert_eq!(notes(&reaper, 1), notes(&reaper, 0));
-    let items = reaper.ok("list_items", json!({"track": 1}));
+    let items = reaper.items(json!({"track": 1}));
     approx(&items[0]["position"], 3.0);
     approx(&items[0]["length"], 4.0);
 }
@@ -255,13 +251,13 @@ fn import_midi_reads_a_file_written_elsewhere() {
     approx(&listed[0]["start_seconds"], 1.5);
     approx(&listed[0]["end_seconds"], 1.625);
     assert_eq!(listed[0]["channel"], 9);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     approx(&items[0]["position"], 1.0);
     approx(&items[0]["length"], 2.0);
 }
 
 fn sorted_positions(reaper: &FakeReaper, track: i32) -> Vec<f64> {
-    let items = reaper.ok("list_items", json!({"track": track}));
+    let items = reaper.items(json!({"track": track}));
     let mut positions: Vec<f64> = items
         .as_array()
         .unwrap()

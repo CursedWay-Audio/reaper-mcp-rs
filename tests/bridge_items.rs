@@ -30,7 +30,7 @@ fn with_item(reaper: &FakeReaper, position: f64) -> String {
 fn insert_media_uses_the_length_of_the_source() {
     let reaper = reaper!();
     let path = with_item(&reaper, 1.5);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 1);
     approx(&items[0]["position"], 1.5);
     approx(&items[0]["length"], 2.5);
@@ -51,7 +51,7 @@ fn insert_media_reports_midi_length_in_seconds() {
     );
     approx(&inserted["length"], 249.0);
     approx(&inserted["length_qn"], 498.0);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     approx(&items[0]["length"], 249.0);
 }
 
@@ -101,7 +101,7 @@ fn insert_media_rejects_a_track_out_of_range() {
 fn list_items_is_empty_for_a_track_without_items() {
     let reaper = reaper!();
     reaper.tracks(&["A"]);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().map_or(usize::MAX, Vec::len), 0);
 }
 
@@ -110,7 +110,7 @@ fn list_items_reports_the_position_as_bar_and_beat() {
     let reaper = reaper!();
     with_item(&reaper, 1.5);
     // 120 BPM in 4/4: 1.5 s is 3 beats, the fourth beat of the first bar.
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items[0]["position_bbt"], "1.4.00");
 }
 
@@ -118,7 +118,7 @@ fn list_items_reports_the_position_as_bar_and_beat() {
 fn list_items_reports_defaults_of_a_fresh_take() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);
-    let item = &reaper.ok("list_items", json!({"track": 0}))[0];
+    let item = &reaper.items(json!({"track": 0}))[0];
     approx(&item["volume_db"], 0.0);
     assert_eq!(item["mute"], false);
     assert_eq!(item["channel_mode"], "normal");
@@ -151,7 +151,7 @@ fn set_item_applies_volume_mute_position_and_length() {
 fn list_items_reports_no_color_for_a_fresh_item() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);
-    let item = &reaper.ok("list_items", json!({"track": 0}))[0];
+    let item = &reaper.items(json!({"track": 0}))[0];
     assert!(item.get("color").is_none_or(Value::is_null), "{item}");
     assert!(item.get("take_color").is_none_or(Value::is_null), "{item}");
 }
@@ -166,7 +166,7 @@ fn set_item_colors_the_item_and_its_active_take() {
     );
     assert_eq!(item["color"], "#ff0000");
     assert_eq!(item["take_color"], "#00ff80");
-    let listed = &reaper.ok("list_items", json!({"track": 0}))[0];
+    let listed = &reaper.items(json!({"track": 0}))[0];
     assert_eq!(listed["color"], "#ff0000");
 }
 
@@ -413,7 +413,7 @@ fn normalize_items_dry_run_reports_without_changing_the_gain() {
     assert_eq!(report["count"], 1);
     // The fake source peaks at 0.5, so reaching 0 dB needs +6.02 dB.
     approx(&report["items"][0]["after_db"], 20.0 * 2f64.log10());
-    let item = &reaper.ok("list_items", json!({"track": 0}))[0];
+    let item = &reaper.items(json!({"track": 0}))[0];
     approx(&item["volume_db"], 0.0);
 }
 
@@ -422,7 +422,7 @@ fn normalize_items_sets_the_item_gain() {
     let reaper = reaper!();
     with_item(&reaper, 0.0);
     reaper.ok("normalize_items", json!({"target_db": 0.0}));
-    let item = &reaper.ok("list_items", json!({"track": 0}))[0];
+    let item = &reaper.items(json!({"track": 0}))[0];
     approx(&item["volume_db"], 20.0 * 2f64.log10());
 }
 

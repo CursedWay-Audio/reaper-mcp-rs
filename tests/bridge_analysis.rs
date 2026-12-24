@@ -94,7 +94,7 @@ fn read_audio_of_a_track_leaves_out_fixed_lanes_that_do_not_play() {
         .fold(0.0f32, f32::max);
     // One lane at half scale; both together would reach full scale.
     assert!((peak - 0.5).abs() < 0.01, "peak {peak}");
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert!(items.as_array().unwrap().iter().all(|i| i["mute"] == false));
 }
 
@@ -446,11 +446,7 @@ fn strip_silence_dry_run_reports_the_cuts_and_changes_nothing() {
     assert!((number(&cuts[0]["end_seconds"]) - 2.99).abs() < 0.01);
     assert!((number(&result["removed_seconds"]) - 0.98).abs() < 0.02);
     assert_eq!(
-        reaper
-            .ok("list_items", json!({"track": 0}))
-            .as_array()
-            .unwrap()
-            .len(),
+        reaper.items(json!({"track": 0})).as_array().unwrap().len(),
         1
     );
 }
@@ -461,7 +457,7 @@ fn strip_silence_splits_deletes_the_silence_and_sets_the_fades() {
     gapped_item(&reaper);
     let result = strip(&reaper, 0.01, false);
     assert_eq!(result["applied"], true, "{result}");
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     let items = items.as_array().unwrap();
     assert_eq!(items.len(), 2, "{items:?}");
     // The sound before the gap keeps its start and fades out into the silence left on it.
@@ -506,7 +502,7 @@ fn cut_item_tolerates_rounding_at_the_item_ends_and_snaps_to_them() {
     // The item runs 1.0..3.5; a flush cut off the decoded length can overshoot by a hair.
     let cuts = json!([{"start_seconds": 2.0, "end_seconds": 3.5 + 1e-5, "fade_out_seconds": 0.0}]);
     reaper.ok("cut_item", json!({"track": 0, "item": 0, "cuts": cuts}));
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     let items = items.as_array().unwrap();
     assert_eq!(items.len(), 1, "{items:?}");
     assert!((number(&items[0]["length"]) - 1.0).abs() < 1e-6);
@@ -518,7 +514,7 @@ fn cut_item_tolerates_a_start_a_hair_before_the_item() {
     gapped_item(&reaper);
     let cuts = json!([{"start_seconds": 1.0 - 1e-5, "end_seconds": 2.0}]);
     reaper.ok("cut_item", json!({"track": 0, "item": 0, "cuts": cuts}));
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     let items = items.as_array().unwrap();
     assert_eq!(items.len(), 1, "{items:?}");
     assert!((number(&items[0]["position"]) - 2.0).abs() < 1e-6);
@@ -551,7 +547,7 @@ fn strip_silence_refuses_when_the_read_covers_less_than_the_item() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("does not cover the whole item"), "{error}");
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 1);
 }
 
@@ -589,11 +585,7 @@ fn split_at_transients_dry_run_reports_the_positions_in_project_time() {
         assert!((number(found) - expected).abs() < 0.01, "{result}");
     }
     assert_eq!(
-        reaper
-            .ok("list_items", json!({"track": 0}))
-            .as_array()
-            .unwrap()
-            .len(),
+        reaper.items(json!({"track": 0})).as_array().unwrap().len(),
         1
     );
 }
@@ -611,7 +603,7 @@ fn split_at_transients_splits_the_item_at_every_position() {
     )
     .unwrap();
     assert_eq!(result["applied"], true, "{result}");
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     let items = items.as_array().unwrap();
     assert_eq!(items.len(), 5, "{items:?}");
     // The pieces are adjacent and cover the original item 1.0..3.5.
@@ -732,11 +724,7 @@ fn split_at_transients_of_continuous_sound_reports_no_positions() {
     assert_eq!(result["applied"], false);
     assert_eq!(result["positions"], json!([]));
     assert_eq!(
-        reaper
-            .ok("list_items", json!({"track": 0}))
-            .as_array()
-            .unwrap()
-            .len(),
+        reaper.items(json!({"track": 0})).as_array().unwrap().len(),
         1
     );
 }

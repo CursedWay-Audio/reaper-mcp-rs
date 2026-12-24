@@ -356,9 +356,9 @@ end
 -- The whole project in one call: tracks with folder structure, fader, pan, mute, FX (name and
 -- state), sends (destination and channels) and item counts. Compare two snapshots to see what
 -- changed.
-handlers.project_snapshot = function()
-  local tracks = {}
-  for i = 0, reaper.CountTracks(0) - 1 do
+handlers.project_snapshot = function(args)
+  local count = reaper.CountTracks(0)
+  local tracks, next_offset = S.page(args, count, function() return true end, function(i)
     local track = reaper.GetTrack(0, i)
     local info = describe_track(track, i)
     local fx = {}
@@ -373,13 +373,13 @@ handlers.project_snapshot = function()
         source_channel = send.source_channel, dest_channel = send.dest_channel,
       }
     end
-    tracks[#tracks + 1] = {
+    return {
       index = i, name = info.name, folder_depth = info.folder_depth, parent = info.parent_index,
       volume_db = info.volume_db, pan = info.pan, mute = info.mute, solo = info.solo,
       phase_inverted = info.phase_inverted, master_send = info.master_send, items = info.item_count,
       fx = fx, sends = sends,
     }
-  end
+  end)
   local master_fx = {}
   local master = reaper.GetMasterTrack(0)
   for f = 0, reaper.TrackFX_GetCount(master) - 1 do
@@ -388,7 +388,9 @@ handlers.project_snapshot = function()
   return {
     path = project_path(),
     length_seconds = reaper.GetProjectLength(0),
-    track_count = #tracks,
+    track_count = count,
+    returned = #tracks,
+    next_offset = next_offset,
     tracks = tracks,
     master_fx = master_fx,
   }

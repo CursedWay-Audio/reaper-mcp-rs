@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mcp_client import call, check, finish, ok, start, tracks  # noqa: E402
+from mcp_client import call, check, finish, ok, start, tracks, item_list  # noqa: E402
 
 server, ipc, work = sys.argv[1:4]
 tools = start(server, ipc)
@@ -132,7 +132,7 @@ ramped = ok("edit_midi", {"track": 0, "item": 0, "operation": "ramp_velocity",
 vel = [n.get("velocity") for n in (ok("list_midi_notes", {"track": 0, "item": 0}) or {}).get("notes", [])]
 check("edit_midi ramp_velocity runs from first to last onset", vel[0] == 20 and vel[-1] == 100 and vel == sorted(vel), vel)
 ok("create_midi_item", {"track": 0, "start_seconds": 40, "end_seconds": 44})
-last = len(ok("list_items", {"track": 0}) or []) - 1
+last = len(item_list({"track": 0}) or []) - 1
 ok("add_midi_notes", {"track": 0, "item": last, "notes": [
     {"start_seconds": 40, "end_seconds": 42, "pitch": 48}, {"start_seconds": 41, "end_seconds": 43, "pitch": 48}]})
 trimmed = ok("edit_midi", {"track": 0, "item": last, "operation": "remove_overlaps"}) or {}
@@ -210,7 +210,7 @@ ok("set_envelope_points", {"track": 1, "envelope": "Volume", "points": [
     {"time": 0, "value_db": -12}, {"time": 4, "value_db": 0},
 ]})
 ok("move_items", {"tracks": [0], "value": 0.5, "unit": "bar"})
-items = ok("list_items", {"track": 0}) or []
+items = item_list({"track": 0}) or []
 check("item moved to bar 1 beat 3", bool(items) and items[0].get("position_bbt") == "1.3.00", items[:1])
 ok("move_items", {"tracks": [0], "value": -0.5, "unit": "bar"})
 ok("project_snapshot")
@@ -228,7 +228,7 @@ if os.path.exists(mix):
     ok("insert_media", {"track": 1, "path": mix, "position": 0})
     split = ok("split_items", {"tracks": [1], "seconds": 1.0}) or {}
     check("split cut one item", split.get("split") == 1, split)
-    items = ok("list_items", {"track": 1}) or []
+    items = item_list({"track": 1}) or []
     check("two items after the split", len(items) == 2 and abs(items[1]["position"] - 1.0) < 1e-6, items)
     check("the right part plays on in the source", abs((items[1].get("start_offset") or 0) - 1.0) < 1e-6, items[1:])
     item = ok("set_item", {"track": 1, "item": 0, "fade_in": 0.1, "fade_out": 0.2, "fade_in_shape": "fast_start",

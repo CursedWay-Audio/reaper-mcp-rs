@@ -1,4 +1,4 @@
-//! The paged list tools (#237): `list_tracks` and `list_fx_params`.
+//! The paged list tools (#237, #252).
 
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 
@@ -26,5 +26,26 @@ impl ReaperMcp {
         let mut args = to_args(&args);
         PageSizes::from_env().fill("list_fx_params", &mut args);
         bridge_tool(&self.bridge, "list_fx_params", args).await
+    }
+
+    #[tool(
+        description = "List media items on a track with position, length, gain, mute, take pan, take channel mode, source channel count and source file. Take pan acts before the track FX. Returns 50 items by default (`item_count` says how many there are); `next_offset` is set when more remain."
+    )]
+    async fn list_items(&self, Parameters(args): Parameters<ListItemsArgs>) -> CallToolResult {
+        let mut args = to_args(&args);
+        PageSizes::from_env().fill("list_items", &mut args);
+        bridge_tool(&self.bridge, "list_items", args).await
+    }
+
+    #[tool(
+        description = "The whole project in one call: tracks with folder structure, fader, pan, mute, FX, sends and item counts, plus the master FX. Compare two snapshots to see what changed. Returns 50 tracks by default (`track_count` says how many there are); `next_offset` is set when more remain."
+    )]
+    async fn project_snapshot(
+        &self,
+        Parameters(args): Parameters<ProjectSnapshotArgs>,
+    ) -> CallToolResult {
+        let mut args = to_args(&args);
+        PageSizes::from_env().fill("project_snapshot", &mut args);
+        bridge_tool(&self.bridge, "project_snapshot", args).await
     }
 }

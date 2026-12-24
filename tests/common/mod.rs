@@ -104,6 +104,11 @@ impl FakeReaper {
             .unwrap_or_else(|error| panic!("{command} failed: {error}"))
     }
 
+    /// The items of one `list_items` call.
+    pub fn items(&self, args: Value) -> Value {
+        self.ok("list_items", args)["items"].clone()
+    }
+
     /// Creates tracks with the given names.
     pub fn tracks(&self, names: &[&str]) {
         for name in names {

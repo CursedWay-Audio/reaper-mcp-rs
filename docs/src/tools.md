@@ -88,7 +88,9 @@ once, with the number of items, relative or absolute, existing or not, inside th
 not, and totals), to answer whether the project will open on another computer. Only files the
 `REAPER_MCP_ALLOWED_PATHS` list allows are looked at; samples loaded inside plugins are not listed. `list_plugins` lists the plugins
 in use with their instance count and the VST3 version on disk. REAPER keeps an old DLL loaded
-after an update, so a newer version on disk needs a REAPER restart.
+after an update, so a newer version on disk needs a REAPER restart. Like `list_tracks`, `project_snapshot` and `list_items` return pages of 50: give
+`limit` and `offset`, and continue at `next_offset` while it is set. A `batch` whose results add up to
+more than a size limit replaces the rest with a note (tool and size); every call still runs.
 
 ## Transport, cursor and undo
 

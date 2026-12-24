@@ -30,7 +30,7 @@ fn split_items_cuts_every_item_under_the_position() {
     with_item(&reaper, 1.0);
     let result = reaper.ok("split_items", json!({"tracks": [0], "seconds": 2.0}));
     assert_eq!(result["split"], 1);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 2);
     approx(&items[0]["position"], 1.0);
     approx(&items[0]["length"], 1.0);
@@ -94,7 +94,7 @@ fn reverse_items_adds_an_active_reversed_take_and_keeps_the_original() {
         reaper.ok("get_selection", json!({}))["items"],
         json!([{"track": 1, "item": 0}])
     );
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 1);
     approx(&items[0]["position"], 0.0);
     approx(&items[0]["length"], 2.5);
@@ -145,7 +145,7 @@ fn glue_items_merges_the_chosen_items_into_one_and_keeps_other_selection() {
     reaper.ok("select_items", json!({"items": [{"track": 0, "item": 2}]}));
     let glued = reaper.ok("glue_items", json!({"track": 0, "items": [1, 0]}));
     assert_eq!(glued["items_glued"], 2);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 2);
     let index = glued["item"].as_u64().unwrap() as usize;
     approx(&items[index]["position"], 0.0);
@@ -240,11 +240,7 @@ fn glue_items_rejects_bad_arguments() {
         assert!(error.contains(message), "{args}: {error}");
     }
     assert_eq!(
-        reaper
-            .ok("list_items", json!({"track": 0}))
-            .as_array()
-            .unwrap()
-            .len(),
+        reaper.items(json!({"track": 0})).as_array().unwrap().len(),
         1
     );
 }
@@ -277,7 +273,7 @@ fn explode_takes_in_order_makes_one_item_per_take_and_keeps_the_selection() {
     assert_eq!(result["mode"], "in_order");
     assert_eq!(result["takes"], 2);
     assert_eq!(result["tracks_added"], 0);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 3);
     // The exploded item is replaced, so the item that stayed selected moves up to index 0.
     assert_eq!(
@@ -405,7 +401,7 @@ fn takes_are_listed_and_the_active_one_can_be_chosen() {
     let takes = reaper.ok("set_active_take", json!({"track": 0, "item": 0, "take": 1}));
     assert_eq!(takes[0]["active"], false);
     assert_eq!(takes[1]["active"], true);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items[0]["take_name"], "other.wav");
 
     let error = reaper.call_err("set_active_take", json!({"track": 0, "item": 0, "take": 5}));

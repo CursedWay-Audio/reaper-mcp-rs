@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 const SIZES: &[(&str, &str, u32)] = &[
     ("list_tracks", "REAPER_MCP_TRACKS_PAGE_SIZE", 50),
     ("list_fx_params", "REAPER_MCP_FX_PARAMS_PAGE_SIZE", 200),
+    ("list_items", "REAPER_MCP_ITEMS_PAGE_SIZE", 50),
+    ("project_snapshot", "REAPER_MCP_SNAPSHOT_PAGE_SIZE", 50),
 ];
 
 pub(crate) struct PageSizes(Vec<(&'static str, u32)>);
@@ -72,7 +74,12 @@ mod tests {
         sizes.fill("list_tracks", &mut args);
         assert_eq!(args, json!({"limit": 3}));
         let mut args = Value::Null;
-        sizes.fill("list_items", &mut args);
+        sizes.fill("list_markers", &mut args);
         assert_eq!(args, Value::Null);
+        for tool in ["list_items", "project_snapshot"] {
+            let mut args = Value::Null;
+            sizes.fill(tool, &mut args);
+            assert_eq!(args, json!({"limit": 50}), "{tool}");
+        }
     }
 }

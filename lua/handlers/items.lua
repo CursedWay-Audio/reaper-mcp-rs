@@ -86,11 +86,11 @@ end
 
 handlers.list_items = function(args)
   local track = resolve_track(args.track)
-  local items = {}
-  for i = 0, reaper.CountTrackMediaItems(track) - 1 do
-    items[#items + 1] = describe_item(reaper.GetTrackMediaItem(track, i), i)
-  end
-  return items
+  local count = reaper.CountTrackMediaItems(track)
+  local items, next_offset = S.page(args, count, function() return true end, function(i)
+    return describe_item(reaper.GetTrackMediaItem(track, i), i)
+  end)
+  return { item_count = count, returned = #items, next_offset = next_offset, items = items }
 end
 
 -- Sets the time base of the items (C_BEATATTACHMODE): "time" keeps them at their position in seconds when the

@@ -687,7 +687,7 @@ fn chord_progression_creates_an_item_over_the_whole_span_and_adds_the_notes() {
     let result = progression(&reaper, &["C", "Am7", "F/C"]).unwrap();
     assert_eq!(result["item"], 0);
     assert_eq!(result["notes"], 11);
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     let items = items.as_array().unwrap();
     assert_eq!(items.len(), 1);
     approx(&items[0]["position"], 0.0);
@@ -706,7 +706,7 @@ fn chord_progression_with_a_bad_chord_creates_no_item() {
     reaper.tracks(&["Keys"]);
     let error = progression(&reaper, &["C", "Hm7", "F"]).unwrap_err();
     assert!(error.to_string().contains("Hm7"), "{error}");
-    let items = reaper.ok("list_items", json!({"track": 0}));
+    let items = reaper.items(json!({"track": 0}));
     assert_eq!(items.as_array().unwrap().len(), 0, "{items}");
 }
 
