@@ -18,7 +18,9 @@ of a single drum, becomes a normal tool: [#241](https://github.com/CursedWay-Aud
   checked against a real REAPER with exact values.
 - **The pieces for a client exist.** `list_items` gives the file, the offset and the position of an item. Any
   transcription program can work on that file, and `import_midi` brings its result into the project. The agent
-  joins them; the server need not know the program.
+  joins them; the server need not know the program. One rule for the agent: `import_midi` places notes by
+  quarter notes in the tempo of the project, so the MIDI file must be written in that tempo. A file at another
+  tempo lands at the wrong times.
 - **Close-miked drums need no model.** One microphone holds one instrument, `split_at_transients` already finds
   the attacks, and the peak gives the velocity.
 
