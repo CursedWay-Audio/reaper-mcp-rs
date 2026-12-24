@@ -202,3 +202,66 @@ fn reading_a_missing_envelope_fails_and_creates_nothing() {
     let listed = reaper.ok("list_track_envelopes", json!({"track": 0}));
     assert!(!listed.to_string().contains("Volume"), "{listed}");
 }
+
+/// Times whose 14 digits on the wire round up, above the stored value.
+fn long_time(n: u32) -> f64 {
+    f64::from(n) * 15.0 / 174.0
+}
+
+fn with_long_times(reaper: &FakeReaper) {
+    reaper.tracks(&["Bus"]);
+    let points: Vec<Value> = [2, 4, 7, 9, 11]
+        .iter()
+        .map(|&n| json!({"time": long_time(n), "value": 0.5}))
+        .collect();
+    reaper.ok(
+        "set_envelope_points",
+        json!({"track": 0, "envelope": "Pan", "points": points}),
+    );
+}
+
+fn read_pan(reaper: &FakeReaper, extra: Value) -> Value {
+    let mut args = json!({"track": 0, "envelope": "Pan"});
+    for (key, value) in extra.as_object().unwrap() {
+        args[key] = value.clone();
+    }
+    reaper.ok("get_envelope_points", args)
+}
+
+#[test]
+fn a_later_page_with_long_times_written_back_duplicates_nothing() {
+    let reaper = reaper!();
+    with_long_times(&reaper);
+    let page = read_pan(&reaper, json!({"limit": 2, "offset": 2}));
+    reaper.ok("set_envelope_points", page);
+    assert_eq!(read_pan(&reaper, json!({}))["total"], 5);
+}
+
+#[test]
+fn a_range_starting_at_a_time_as_read_includes_and_replaces_that_point() {
+    let reaper = reaper!();
+    with_long_times(&reaper);
+    let first = read_pan(&reaper, json!({}))["points"][1]["time"].clone();
+    let part = read_pan(&reaper, json!({ "start": first }));
+    assert_eq!(part["total"], 4);
+    reaper.ok("set_envelope_points", part);
+    assert_eq!(read_pan(&reaper, json!({}))["total"], 5);
+}
+
+#[test]
+fn an_offset_inside_points_that_share_a_time_moves_back_to_the_first_of_them() {
+    let reaper = reaper!();
+    reaper.tracks(&["Bus"]);
+    reaper.ok(
+        "set_envelope_points",
+        json!({"track": 0, "envelope": "Pan", "points": [
+            {"time": 0.0, "value": 0.0}, {"time": 1.0, "value": 0.5},
+            {"time": 1.0, "value": -0.5}, {"time": 2.0, "value": 0.0}
+        ]}),
+    );
+    let page = read_pan(&reaper, json!({"offset": 2}));
+    assert_eq!(page["offset"], 1);
+    assert_eq!(times(&page), [1.0, 1.0, 2.0]);
+    reaper.ok("set_envelope_points", page);
+    assert_eq!(read_pan(&reaper, json!({}))["total"], 4);
+}

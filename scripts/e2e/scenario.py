@@ -513,6 +513,17 @@ for label, target in (("volume", {"track": count, "envelope": "Volume"}),
     after = ok("get_envelope_points", target) or {}
     check(f"{label}: replacing a range keeps the rest",
           [p.get("time") for p in after.get("points", [])] == [0, 0.75, 2], after)
+# Times are sent with 14 digits; writing a page or a range back must not duplicate its first point.
+target = {"track": count, "envelope": "Pan"}
+ok("set_envelope_points", {**target, "points": [{"time": n * 15 / 174, "value": 0.5} for n in (0, 2, 4, 7, 9, 11)]})  # REAPER keeps a point at 0
+ok("set_envelope_points", ok("get_envelope_points", {**target, "limit": 2, "offset": 2}) or {})
+times = [p.get("time") for p in (ok("get_envelope_points", target) or {}).get("points", [])]
+check("writing a later page with long times back duplicates nothing", len(times) == 6, times)
+part = ok("get_envelope_points", {**target, "start": times[1] if len(times) > 1 else 0}) or {}
+ok("set_envelope_points", part)
+after = (ok("get_envelope_points", target) or {}).get("points", [])
+check("a range that starts at a long time as read replaces its first point", part.get("total") == 5 and len(after) == 6,
+      (part, after))
 ok("delete_track", {"track": count})
 
 finish()

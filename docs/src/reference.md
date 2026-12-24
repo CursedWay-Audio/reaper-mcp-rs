@@ -539,7 +539,7 @@ Read the points of a track, FX parameter or take envelope: time, value (value_db
 | `fx` | integer | FX index when the envelope belongs to an FX parameter. |
 | `item` | integer | Item index on the track: read an envelope of its active take (with `fx`, of a take FX). |
 | `limit` | integer | Most points to return (default 1000); points that share a time are not split. |
-| `offset` | integer | Points to skip, from `next_offset`. |
+| `offset` | integer | Points to skip, from `next_offset`; an offset between points that share a time moves back to the first of them (the result says which). |
 | `start` | number | Only points from this time in seconds (inclusive). |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 

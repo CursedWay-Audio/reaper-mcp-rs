@@ -123,6 +123,8 @@ end
 -- Point values ---------------------------------------------------------------------------------
 -- value_db -150 is what a gain of zero reads as, so it writes zero back.
 local SILENCE_DB = -150
+-- The bridge writes numbers with 14 digits, so a time that was read may be a little off the stored one.
+local TIME_EPS = 1e-9
 
 -- Checks the points and the replaced range (start, end; both ends included) before anything changes.
 local function check_points(args)
@@ -137,7 +139,7 @@ local function check_points(args)
     if type(point.time) ~= "number" or type(point.value_db or point.value) ~= "number" then
       error("point " .. i .. ": each point needs time and value (or value_db)", 0)
     end
-    if (from and point.time < from) or (to and point.time > to) then
+    if (from and point.time < from - TIME_EPS) or (to and point.time > to + TIME_EPS) then
       error("point " .. i .. " is outside start..end", 0)
     end
   end
@@ -146,7 +148,8 @@ end
 local function write_points(env, args)
   if args.clear ~= false then
     -- DeleteEnvelopePointRange leaves a point at its end time, so step just past it.
-    reaper.DeleteEnvelopePointRange(env, args.start or -1e9, args["end"] and args["end"] + 1e-9 or 1e9)
+    reaper.DeleteEnvelopePointRange(env, args.start and args.start - TIME_EPS or -1e9,
+      args["end"] and args["end"] + TIME_EPS or 1e9)
   end
   local mode = reaper.GetEnvelopeScalingMode(env)
   for _, point in ipairs(args.points) do
@@ -270,7 +273,7 @@ handlers.get_envelope_points = function(args)
   local found = {}
   for i = 0, reaper.CountEnvelopePoints(env) - 1 do
     local _, time, value, shape, tension = reaper.GetEnvelopePoint(env, i)
-    if (not from or time >= from) and (not to or time <= to) then
+    if (not from or time >= from - TIME_EPS) and (not to or time <= to + TIME_EPS) then
       local point = { time = time, shape = math.floor(shape), tension = tension }
       if unit == "dB" then
         point.value_db = gain_to_db(reaper.ScaleFromEnvelopeMode(mode, value))
@@ -283,7 +286,9 @@ handlers.get_envelope_points = function(args)
   if offset > 0 and offset >= #found then error("offset is past the last point (" .. #found .. " points)", 0) end
   local last = math.min(offset + limit, #found)
   -- Points that share a time stay on one page: writing a page back replaces its whole time span.
-  while last > 0 and last < #found and found[last + 1].time == found[last].time do last = last + 1 end
+  local function share_time(a, b) return math.abs(found[a].time - found[b].time) <= TIME_EPS end
+  while offset > 0 and share_time(offset, offset + 1) do offset = offset - 1 end
+  while last > 0 and last < #found and share_time(last, last + 1) do last = last + 1 end
   local points = {}
   for i = offset + 1, last do points[#points + 1] = found[i] end
   if offset > 0 or last < #found then
