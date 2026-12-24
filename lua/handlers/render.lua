@@ -3,23 +3,83 @@
 
 local S, handlers = ...
 
-local bring_online, file_exists, get_project_string, get_track_name, project_path, render_state, require_int, resolve_track, safe_filename, set_project_string, track_index_of = S.bring_online, S.file_exists, S.get_project_string, S.get_track_name, S.project_path, S.render_state, S.require_int, S.resolve_track, S.safe_filename, S.set_project_string, S.track_index_of
+local bring_online, file_exists, get_project_string, get_track_name, project_path, render_state, require_int, resolve_track, set_project_string, track_index_of = S.bring_online, S.file_exists, S.get_project_string, S.get_track_name, S.project_path, S.render_state, S.require_int, S.resolve_track, S.set_project_string, S.track_index_of
 
--- Render file formats as REAPER's base64 render config strings (WAV only).
+-- Render formats as REAPER takes them: a base64 render configuration, or the four-letter code of
+-- a format for its default settings.
 local RENDER_FORMATS = {
   pcm16 = "ZXZhdxAAAAABAA==",
   pcm24 = "ZXZhdxgAAAABAA==",
   float32 = "ZXZhdyAAAAADAA==",
+  flac = "calf",
 }
 
--- Switches the project's render format when args.format names one (or is a raw base64 string)
--- and returns a function that restores the previous format.
-local function use_render_format(args)
-  if args.format == nil then return function() end end
-  local code = RENDER_FORMATS[args.format] or args.format
-  local before = get_project_string("RENDER_FORMAT")
-  set_project_string("RENDER_FORMAT", code)
-  return function() set_project_string("RENDER_FORMAT", before) end
+local MP3_BITRATES = { 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 }
+local MP3_DEFAULT_KBPS = 128 -- REAPER's own default
+-- Every tail bound flag: whatever the render covers gets the tail.
+local TAIL_ALL_BOUNDS = 63
+
+local BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+local function base64(data)
+  local out = {}
+  for i = 1, #data, 3 do
+    local a, b, c = data:byte(i, i + 2)
+    local n = (a << 16) | ((b or 0) << 8) | (c or 0)
+    for k = 1, 4 do
+      local index = (n >> (24 - 6 * k)) & 63
+      local used = k <= 2 or (k == 3 and b) or (k == 4 and c)
+      out[#out + 1] = used and BASE64:sub(index + 1, index + 1) or "="
+    end
+  end
+  return table.concat(out)
+end
+
+-- REAPER's MP3 configuration: the code, the bit rate and its default values for the rest.
+local function mp3_config(kbps)
+  return base64(string.pack("<c4i4i4i4i4i4i4i4", "l3pm", kbps, 0, 2, -1, 4, 128, 0))
+end
+
+-- Fails on output arguments that cannot be rendered, before anything is changed.
+local function check_output(args)
+  if args.bitrate_kbps ~= nil then
+    if args.format ~= "mp3" then error("bitrate_kbps is only for mp3", 0) end
+    local known = false
+    for _, kbps in ipairs(MP3_BITRATES) do known = known or kbps == args.bitrate_kbps end
+    if not known then error("bitrate_kbps must be one of " .. table.concat(MP3_BITRATES, ", "), 0) end
+  end
+  if args.tail_seconds ~= nil and (type(args.tail_seconds) ~= "number" or args.tail_seconds < 0) then
+    error("tail_seconds must be a number of 0 or more", 0)
+  end
+end
+
+-- Applies the format, tail and channel count the arguments name and returns a function that
+-- restores the previous ones.
+local function use_render_output(args)
+  local restore = {}
+  local function set_number(key, value)
+    local before = reaper.GetSetProjectInfo(0, key, 0, false)
+    reaper.GetSetProjectInfo(0, key, value, true)
+    restore[#restore + 1] = function() reaper.GetSetProjectInfo(0, key, before, true) end
+  end
+  if args.format ~= nil then
+    local code = args.format == "mp3" and mp3_config(math.floor(args.bitrate_kbps or MP3_DEFAULT_KBPS))
+      or RENDER_FORMATS[args.format] or args.format
+    local before = get_project_string("RENDER_FORMAT")
+    -- Some formats (MP3) also set the render sample rate, so that is put back too.
+    local rate = reaper.GetSetProjectInfo(0, "RENDER_SRATE", 0, false)
+    restore[#restore + 1] = function() reaper.GetSetProjectInfo(0, "RENDER_SRATE", rate, true) end
+    set_project_string("RENDER_FORMAT", code)
+    restore[#restore + 1] = function() set_project_string("RENDER_FORMAT", before) end
+  end
+  if args.mono == true then set_number("RENDER_CHANNELS", 1) end
+  if args.tail_seconds ~= nil then
+    set_number("RENDER_TAILFLAG", args.tail_seconds > 0 and TAIL_ALL_BOUNDS or 0)
+    set_number("RENDER_TAILMS", math.floor(args.tail_seconds * 1000 + 0.5))
+  end
+  return function()
+    for _, undo_one in ipairs(restore) do undo_one() end
+  end
 end
 
 -- Sets a custom render range (seconds) when both start and end are given; returns a function
@@ -166,29 +226,28 @@ end
 
 -- Seconds of audio a render of the given range should produce (nil when it cannot be known).
 local function expected_seconds(args)
-  if args.start_seconds ~= nil and args.end_seconds ~= nil then return args.end_seconds - args.start_seconds end
+  local tail = args.tail_seconds or 0
+  if args.start_seconds ~= nil and args.end_seconds ~= nil then return args.end_seconds - args.start_seconds + tail end
   local length = reaper.GetProjectLength(0)
   local rate = reaper.Master_GetPlayRate and reaper.Master_GetPlayRate(0) or 1
-  if length > 0 and rate > 0 then return length / rate end
+  if length > 0 and rate > 0 then return length / rate + tail end
 end
 
 -- Render helpers ------------------------------------------------------------------------------
 -- REAPER never overwrites a render: it writes NAME-001.wav and leaves the old file in place, so a
 -- caller that reads NAME.wav reads stale audio. The render handlers delete the files they are
 -- about to write (args.overwrite = false keeps them) and report what ended up on disk.
-local function render_targets(directory, pattern, track_names)
-  local base = (directory:gsub("[/" .. string.char(92) .. "]+$", ""))
-  if (pattern:gsub("%$track", "")):find("%$") then return nil end -- other wildcards: names are not predictable
+-- REAPER names the files itself: right extension for any format, wildcards filled in, and the
+-- plain name even when such a file exists. Read it after the render settings are set.
+local function render_targets()
   local paths = {}
-  if track_names then
-    for _, name in ipairs(track_names) do
-      paths[#paths + 1] = base .. "/" .. safe_filename((pattern:gsub("%$track", name))) .. ".wav"
-    end
-  else
-    paths[1] = base .. "/" .. safe_filename(pattern) .. ".wav"
+  for path in (get_project_string("RENDER_TARGETS") .. ";"):gmatch("([^;]*);") do
+    if path ~= "" then paths[#paths + 1] = path end
   end
   return paths
 end
+
+local NO_TARGETS = "REAPER did not name the files it writes: old files were not deleted and the written files are not listed"
 
 local function clear_targets(paths)
   local removed, failed = {}, {}
@@ -210,7 +269,7 @@ local function describe_files(paths)
       files[#files + 1] = { path = path, bytes = size }
     else
       files[#files + 1] = { path = path, missing = true }
-      local numbered = path:gsub("%.wav$", "-001.wav")
+      local numbered = path:gsub("(%.%w+)$", "-001%1")
       if file_exists(numbered) then
         warnings[#warnings + 1] = path .. " was not written, but " .. numbered .. " exists: an older file blocked the render"
       else
@@ -235,26 +294,27 @@ end
 handlers.render_project = function(args)
   if type(args.directory) ~= "string" or args.directory == "" then error("directory must be a non-empty string") end
   if type(args.name) ~= "string" or args.name == "" then error("name must be a non-empty string") end
+  check_output(args)
   if args.fresh then refresh_project() end
   local source_warnings, brought = check_sources(nil, args.start_seconds, args.end_seconds)
   refuse_when_offline(args, source_warnings)
   local finish = dirty_guard(args)
   local before = render_state()
-  local targets = render_targets(args.directory, args.name, nil)
-  local removed, failed = {}, {}
-  if args.overwrite ~= false then removed, failed = clear_targets(targets) end
   set_project_string("RENDER_FILE", args.directory)
   set_project_string("RENDER_PATTERN", args.name)
   reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", 0, true)
   local restore_range = use_render_range(args)
-  local restore_format = use_render_format(args)
+  local restore_output = use_render_output(args)
   if args.sample_rate then reaper.GetSetProjectInfo(0, "RENDER_SRATE", args.sample_rate, true) end
+  local targets = render_targets()
+  local removed, failed = {}, {}
+  if args.overwrite ~= false then removed, failed = clear_targets(targets) end
   local started = reaper.time_precise()
   -- File: Render project, using the most recent render settings, auto-close render dialog
   reaper.Main_OnCommand(42230, 0)
   local elapsed = reaper.time_precise() - started
   restore_range()
-  restore_format()
+  restore_output()
   local settings = render_state()
   set_project_string("RENDER_FILE", before.file)
   set_project_string("RENDER_PATTERN", before.pattern)
@@ -264,6 +324,7 @@ handlers.render_project = function(args)
   for _, path in ipairs(failed) do
     warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path
   end
+  if #targets == 0 then warnings[#warnings + 1] = NO_TARGETS end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
   return finish({
     directory = args.directory,
@@ -285,6 +346,7 @@ end
 handlers.render_stems = function(args)
   if type(args.directory) ~= "string" or args.directory == "" then error("directory must be a non-empty string") end
   if type(args.tracks) ~= "table" or #args.tracks == 0 then error("tracks must be a non-empty list of indexes") end
+  check_output(args)
   if args.fresh then refresh_project() end
   local wanted = {}
   for _, index in ipairs(args.tracks) do wanted[#wanted + 1] = resolve_track(index, "tracks") end
@@ -305,19 +367,19 @@ handlers.render_stems = function(args)
     names[#names + 1] = get_track_name(track)
   end
   local pattern = args.pattern or "$track"
-  local targets = render_targets(args.directory, pattern, names)
-  local removed, failed = {}, {}
-  if args.overwrite ~= false then removed, failed = clear_targets(targets) end
   set_project_string("RENDER_FILE", args.directory)
   set_project_string("RENDER_PATTERN", pattern)
   reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", 3, true) -- stems: selected tracks
   local restore_range = use_render_range(args)
-  local restore_format = use_render_format(args)
+  local restore_output = use_render_output(args)
+  local targets = render_targets()
+  local removed, failed = {}, {}
+  if args.overwrite ~= false then removed, failed = clear_targets(targets) end
   local started = reaper.time_precise()
   reaper.Main_OnCommand(42230, 0)
   local elapsed = reaper.time_precise() - started
   restore_range()
-  restore_format()
+  restore_output()
   set_project_string("RENDER_FILE", before.file)
   set_project_string("RENDER_PATTERN", before.pattern)
   reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", before.settings, true)
@@ -329,9 +391,7 @@ handlers.render_stems = function(args)
   for _, path in ipairs(failed) do
     warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path
   end
-  if targets == nil then
-    warnings[#warnings + 1] = "the pattern has wildcards other than $track: old files were not deleted and the written files are not listed"
-  end
+  if #targets == 0 then warnings[#warnings + 1] = NO_TARGETS end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
   return finish({
     directory = args.directory,
@@ -356,6 +416,7 @@ handlers.render_variants = function(args)
   if type(args.variants) ~= "table" or #args.variants == 0 then error("variants must be a non-empty list") end
   if type(args.tracks) ~= "table" or #args.tracks == 0 then error("tracks must be a non-empty list of indexes") end
   require_saved_project(args)
+  check_output(args)
   local function find_track(ref)
     if type(ref) == "number" then return (resolve_track(ref, "track")) end
     for i = 0, reaper.CountTracks(0) - 1 do
@@ -382,6 +443,7 @@ handlers.render_variants = function(args)
         render = handlers.render_stems({
           directory = args.directory, tracks = args.tracks, pattern = pattern,
           start_seconds = args.start_seconds, end_seconds = args.end_seconds, format = args.format,
+          bitrate_kbps = args.bitrate_kbps, mono = args.mono, tail_seconds = args.tail_seconds,
           overwrite = args.overwrite, fresh = args.fresh ~= false,
         }),
       }
@@ -462,6 +524,7 @@ end
 handlers.render_regions = function(args)
   if type(args.directory) ~= "string" or args.directory == "" then error("directory must be a non-empty string", 0) end
   if #project_regions() == 0 then error("the project has no regions", 0) end
+  check_output(args)
   local use_matrix = args.use_matrix == true
   if use_matrix and matrix_is_empty() then error("the region render matrix is empty", 0) end
   -- The matrix can render any track, muted or not, so with it every track is checked.
@@ -477,17 +540,14 @@ handlers.render_regions = function(args)
   set_project_string("RENDER_PATTERN", args.pattern or (use_matrix and "$region-$track" or "$region"))
   reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", use_matrix and 8 or 0, true)
   reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", 3, true) -- all project regions
-  local restore_format = use_render_format(args)
-  local targets = {}
-  for path in (get_project_string("RENDER_TARGETS") .. ";"):gmatch("([^;]*);") do
-    if path ~= "" then targets[#targets + 1] = path end
-  end
+  local restore_output = use_render_output(args)
+  local targets = render_targets()
   local removed, failed = {}, {}
   if args.overwrite ~= false then removed, failed = clear_targets(targets) end
   local started = reaper.time_precise()
   reaper.Main_OnCommand(42230, 0)
   local elapsed = reaper.time_precise() - started
-  restore_format()
+  restore_output()
   set_project_string("RENDER_FILE", before.file)
   set_project_string("RENDER_PATTERN", before.pattern)
   reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", before.settings, true)

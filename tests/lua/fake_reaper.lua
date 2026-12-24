@@ -172,13 +172,22 @@ local function fake_bpm() return project.tempos[1] and project.tempos[1].bpm or 
 function fake_render_targets()
   local strings = project.strings or {}
   local dir, pattern = strings.RENDER_FILE or "", strings.RENDER_PATTERN or "render"
+  local format = strings.RENDER_FORMAT or ""
+  -- "calf" is FLAC; "l3pm" (base64 "bDNw") is MP3.
+  local ext = (format == "calf" and ".flac") or ((format == "l3pm" or format:find("^bDNw")) and ".mp3") or ".wav"
   local targets = {}
   if (project.info.RENDER_BOUNDSFLAG or 0) == 3 then
     for _, m in ipairs(project.markers) do
-      if m.is_region then targets[#targets + 1] = dir .. "/" .. pattern:gsub("%$region", m.name) .. ".wav" end
+      if m.is_region then targets[#targets + 1] = dir .. "/" .. pattern:gsub("%$region", m.name) .. ext end
+    end
+  elseif project.info.RENDER_SETTINGS == 3 then
+    for _, track in ipairs(project.tracks) do
+      if track.selected then
+        targets[#targets + 1] = dir .. "/" .. pattern:gsub("%$track", track.name or ""):gsub("%$year", "2000") .. ext
+      end
     end
   else
-    targets[1] = dir .. "/" .. pattern .. ".wav"
+    targets[1] = dir .. "/" .. pattern .. ext
   end
   return targets
 end
@@ -480,10 +489,17 @@ fake = {
         local existing = io.open(path, "rb")
         if existing then
           existing:close()
-          path = path:gsub("%.wav$", "-001.wav")
+          path = path:gsub("(%.%w+)$", "-001%1")
         end
         local file = io.open(path, "wb")
-        if file then file:write("RIFF fake render") file:close() end
+        -- The file records the settings it was rendered with, so a test can read them.
+        if file then
+          local info = project.info
+          file:write("RIFF fake render format=", (project.strings or {}).RENDER_FORMAT or "",
+            " channels=", tostring(info.RENDER_CHANNELS or 0), " tailflag=", tostring(info.RENDER_TAILFLAG or 0),
+            " tailms=", tostring(info.RENDER_TAILMS or 0), "\n")
+          file:close()
+        end
       end
     elseif command == 40440 or command == 40439 then
       -- Item: set selected media offline / online.
@@ -1298,6 +1314,10 @@ fake = {
     if key == "RENDER_TARGETS" and not set then return true, table.concat(fake_render_targets(), ";") end
     if set and key:find("^RENDER_") and (project.strings[key] or "") ~= value then project.dirty = true end
     if set then project.strings[key] = value end
+    -- Like REAPER, choosing MP3 also sets a render sample rate where the project had none.
+    if set and key == "RENDER_FORMAT" and value:find("^bDNw") and (project.info.RENDER_SRATE or 0) == 0 then
+      project.info.RENDER_SRATE = 44100
+    end
     return true, project.strings[key] or ""
   end,
   -- Region render matrix: the tracks each region renders, by region number.

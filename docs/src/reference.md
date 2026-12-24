@@ -1165,20 +1165,23 @@ Rename a REAPER track by its zero-based index from list_tracks.
 
 ## `render_project`
 
-Render the whole project master mix to directory/name.&lt;ext&gt; using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Never writes the project file unless fresh or save_after asks; project_dirty_before/after say whether the tab has unsaved changes. Blocks until the render finishes.
+Render the whole project master mix to directory/name.&lt;ext&gt; in the project's saved render format or the one named by format (flac and mp3 too; only WAV files are checked for silence and length). Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Never writes the project file unless fresh or save_after asks; project_dirty_before/after say whether the tab has unsaved changes. Blocks until the render finishes.
 
 | Argument | Type | Description |
 |---|---|---|
+| `bitrate_kbps` | integer | MP3 bit rate in kbps, only with format `mp3` (default 128). |
 | `directory` (required) | string | Output directory. |
 | `end_seconds` | number | Render only up to this time (seconds). |
-| `format` | string | Output format: `pcm16`, `pcm24`, `float32` (keeps levels above 0 dBFS) or a raw base64 render config. Default: the project's saved format. |
+| `format` | string | Output format: `pcm16`, `pcm24`, `float32` (WAV; keeps levels above 0 dBFS), `flac`, `mp3` or a raw base64 render config. Default: the project's saved format. |
 | `fresh` | boolean | Save the project and open it again before rendering, so the render sees the saved state (default false). This writes the project file. |
+| `mono` | boolean | Render one channel (default: the project's channel count). |
 | `name` (required) | string | File name without extension; the extension comes from the project's render format. |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). REAPER itself never overwrites: it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake. |
 | `refuse_offline` | boolean | Refuse to render when an item that feeds the render has an offline or missing source (default false: the render runs and the result carries a warning naming the item). |
 | `sample_rate` | integer |  |
 | `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
+| `tail_seconds` | number | Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the tail off. Default: the project's tail setting. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 1800). |
 
 ## `render_regions`
@@ -1187,10 +1190,13 @@ Render every region to its own file, through the master mix or the region render
 
 | Argument | Type | Description |
 |---|---|---|
+| `bitrate_kbps` | integer | MP3 bit rate in kbps, only with format `mp3` (default 128). |
 | `directory` (required) | string | Output directory. |
-| `format` | string | Output format: `pcm16`, `pcm24`, `float32` or a raw base64 render config. Default: the project's. |
+| `format` | string | Output format: `pcm16`, `pcm24`, `float32`, `flac`, `mp3` or a raw base64 render config. Default: the project's. |
+| `mono` | boolean | Render one channel (default: the project's channel count). |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). |
 | `pattern` | string | File name pattern with REAPER wildcards; default `$region` (with the matrix `$region-$track`). |
+| `tail_seconds` | number | Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the tail off. Default: the project's tail setting. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 1800). |
 | `use_matrix` | boolean | Render the tracks the region render matrix assigns to each region instead of the master mix. |
 
@@ -1200,15 +1206,18 @@ Render the given tracks as separate stem files (each track's own output includin
 
 | Argument | Type | Description |
 |---|---|---|
+| `bitrate_kbps` | integer | MP3 bit rate in kbps, only with format `mp3` (default 128). |
 | `directory` (required) | string | Output directory. |
 | `end_seconds` | number | Render only up to this time (seconds). |
-| `format` | string | Output format: `pcm16`, `pcm24`, `float32` (keeps levels above 0 dBFS) or a raw base64 render config. Default: the project's saved format. |
+| `format` | string | Output format: `pcm16`, `pcm24`, `float32` (WAV; keeps levels above 0 dBFS), `flac`, `mp3` or a raw base64 render config. Default: the project's saved format. |
 | `fresh` | boolean | Save the project and open it again before rendering, so the render sees the saved state (default false). This writes the project file. |
+| `mono` | boolean | Render one channel (default: the project's channel count). |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). REAPER itself never overwrites: it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake. |
 | `pattern` | string | File name pattern; defaults to `$track`. |
 | `refuse_offline` | boolean | Refuse to render when an item that feeds the render has an offline or missing source (default false: the render runs and the result carries a warning naming the item). |
 | `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
+| `tail_seconds` | number | Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the tail off. Default: the project's tail setting. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
 | `tracks` (required) | array | Zero-based indexes of the tracks to render, each as its own file named after the track. |
 
@@ -1218,14 +1227,17 @@ Render the same tracks as stems several times with different tracks muted or unm
 
 | Argument | Type | Description |
 |---|---|---|
+| `bitrate_kbps` | integer | MP3 bit rate in kbps, only with format `mp3` (default 128). |
 | `directory` (required) | string | Output directory. |
 | `end_seconds` | number |  |
 | `format` | string |  |
 | `fresh` | boolean | Save and reopen the project before each render (default true). This writes the project file. |
+| `mono` | boolean | Render one channel (default: the project's channel count). |
 | `overwrite` | boolean | Delete the files a render is about to write (default true). |
 | `pattern` | string | File name pattern, default `$track-{variant}`. |
 | `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number |  |
+| `tail_seconds` | number | Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the tail off. Default: the project's tail setting. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
 | `tracks` (required) | array | Zero-based indexes of the tracks to render as stems in every variant. |
 | `variants` (required) | array |  |

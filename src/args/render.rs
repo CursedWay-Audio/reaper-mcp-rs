@@ -16,10 +16,21 @@ pub(crate) struct RenderProjectArgs {
     /// Render only up to this time (seconds).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) end_seconds: Option<f64>,
-    /// Output format: `pcm16`, `pcm24`, `float32` (keeps levels above 0 dBFS) or a raw base64 render config.
+    /// Output format: `pcm16`, `pcm24`, `float32` (WAV; keeps levels above 0 dBFS), `flac`, `mp3` or a raw
+    /// base64 render config.
     /// Default: the project's saved format.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) format: Option<String>,
+    /// MP3 bit rate in kbps, only with format `mp3` (default 128).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bitrate_kbps: Option<u32>,
+    /// Render one channel (default: the project's channel count).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) mono: Option<bool>,
+    /// Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the
+    /// tail off. Default: the project's tail setting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tail_seconds: Option<f64>,
     /// Delete the files this render is about to write (default true). REAPER itself never overwrites:
     /// it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -55,10 +66,21 @@ pub(crate) struct RenderStemsArgs {
     /// Render only up to this time (seconds).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) end_seconds: Option<f64>,
-    /// Output format: `pcm16`, `pcm24`, `float32` (keeps levels above 0 dBFS) or a raw base64 render config.
+    /// Output format: `pcm16`, `pcm24`, `float32` (WAV; keeps levels above 0 dBFS), `flac`, `mp3` or a raw
+    /// base64 render config.
     /// Default: the project's saved format.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) format: Option<String>,
+    /// MP3 bit rate in kbps, only with format `mp3` (default 128).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bitrate_kbps: Option<u32>,
+    /// Render one channel (default: the project's channel count).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) mono: Option<bool>,
+    /// Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the
+    /// tail off. Default: the project's tail setting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tail_seconds: Option<f64>,
     /// Delete the files this render is about to write (default true). REAPER itself never overwrites:
     /// it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,6 +129,16 @@ pub(crate) struct RenderVariantsArgs {
     pub(crate) end_seconds: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) format: Option<String>,
+    /// MP3 bit rate in kbps, only with format `mp3` (default 128).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bitrate_kbps: Option<u32>,
+    /// Render one channel (default: the project's channel count).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) mono: Option<bool>,
+    /// Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the
+    /// tail off. Default: the project's tail setting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tail_seconds: Option<f64>,
     /// Save and reopen the project before each render (default true). This writes the project file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) fresh: Option<bool>,
@@ -174,9 +206,20 @@ pub(crate) struct RenderRegionsArgs {
     /// Render the tracks the region render matrix assigns to each region instead of the master mix.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) use_matrix: Option<bool>,
-    /// Output format: `pcm16`, `pcm24`, `float32` or a raw base64 render config. Default: the project's.
+    /// Output format: `pcm16`, `pcm24`, `float32`, `flac`, `mp3` or a raw base64 render config. Default: the
+    /// project's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) format: Option<String>,
+    /// MP3 bit rate in kbps, only with format `mp3` (default 128).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bitrate_kbps: Option<u32>,
+    /// Render one channel (default: the project's channel count).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) mono: Option<bool>,
+    /// Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the
+    /// tail off. Default: the project's tail setting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tail_seconds: Option<f64>,
     /// Delete the files this render is about to write (default true).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) overwrite: Option<bool>,

@@ -114,6 +114,9 @@ python3 -I "$repo_root/scripts/e2e/tools_scenario.py" "$server" "$work/ipc" "$wo
 echo "== paged lists scenario"
 mkdir -p "$work/paging"
 python3 -I "$repo_root/scripts/e2e/paging_scenario.py" "$server" "$work/ipc" "$work/paging" || status=1
+echo "== render formats scenario"
+mkdir -p "$work/formats"
+python3 -I "$repo_root/scripts/e2e/render_format_scenario.py" "$server" "$work/ipc" "$work/formats" || status=1
 echo "== offline media scenario"
 mkdir -p "$work/offline"
 python3 -I "$repo_root/scripts/e2e/offline_media_scenario.py" "$server" "$work/ipc" "$work/offline" || status=1
