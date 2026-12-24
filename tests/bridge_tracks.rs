@@ -45,6 +45,24 @@ fn set_track_hides_resizes_and_lays_out_a_track() {
 }
 
 #[test]
+fn set_track_shows_the_master_in_the_track_list_and_mixer_separately() {
+    let reaper = reaper!();
+    let fresh = reaper.ok("describe_track", json!({"track": -1}));
+    assert_eq!(fresh["show_in_tcp"], false, "{fresh}");
+    assert_eq!(fresh["show_in_mixer"], true, "{fresh}");
+    for (field, value, tcp, mixer) in [
+        ("show_in_tcp", true, true, true),
+        ("show_in_mixer", false, true, false),
+        ("show_in_tcp", false, false, false),
+        ("show_in_mixer", true, false, true),
+    ] {
+        let set = reaper.ok("set_track", json!({"track": -1, field: value}));
+        assert_eq!(set["show_in_tcp"], tcp, "{field}={value}: {set}");
+        assert_eq!(set["show_in_mixer"], mixer, "{field}={value}: {set}");
+    }
+}
+
+#[test]
 fn set_track_rejects_a_negative_height() {
     let reaper = reaper!();
     reaper.tracks(&["A"]);

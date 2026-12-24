@@ -3,7 +3,7 @@
 
 local S, handlers = ...
 
-local db_to_gain, describe_send, describe_track, fx_name, get_track_name, require_int, resolve_track, safe_filename, undo = S.db_to_gain, S.describe_send, S.describe_track, S.fx_name, S.get_track_name, S.require_int, S.resolve_track, S.safe_filename, S.undo
+local db_to_gain, describe_send, describe_track, fx_name, get_track_name, require_int, resolve_track, safe_filename, set_track_shown, undo = S.db_to_gain, S.describe_send, S.describe_track, S.fx_name, S.get_track_name, S.require_int, S.resolve_track, S.safe_filename, S.set_track_shown, S.undo
 
 handlers.create_track = function(args)
   if type(args.name) ~= "string" or args.name:match("^%s*$") or #args.name > 255 then
@@ -140,10 +140,10 @@ end
 -- default height), tcp_layout / mcp_layout names ("" = the theme default).
 local function apply_view_fields(track, args)
   if args.show_in_tcp ~= nil then
-    reaper.SetMediaTrackInfo_Value(track, "B_SHOWINTCP", args.show_in_tcp and 1 or 0)
+    set_track_shown(track, "B_SHOWINTCP", args.show_in_tcp)
   end
   if args.show_in_mixer ~= nil then
-    reaper.SetMediaTrackInfo_Value(track, "B_SHOWINMIXER", args.show_in_mixer and 1 or 0)
+    set_track_shown(track, "B_SHOWINMIXER", args.show_in_mixer)
   end
   if args.height ~= nil then
     if type(args.height) ~= "number" or args.height < 0 or args.height > 2000 then

@@ -19,6 +19,26 @@ local function require_int(value, field, minimum)
   return math.floor(value)
 end
 
+-- The master ignores B_SHOWINTCP and B_SHOWINMIXER. Its own flags: 1 = shown in the track list,
+-- 2 = hidden in the mixer.
+local MASTER_VISIBILITY = { B_SHOWINTCP = { bit = 1, shown = 1 }, B_SHOWINMIXER = { bit = 2, shown = 0 } }
+
+local function track_shown(track, key)
+  if track ~= reaper.GetMasterTrack(0) then return reaper.GetMediaTrackInfo_Value(track, key) ~= 0 end
+  local flag = MASTER_VISIBILITY[key]
+  return (reaper.GetMasterTrackVisibility() & flag.bit) // flag.bit == flag.shown
+end
+
+local function set_track_shown(track, key, shown)
+  if track ~= reaper.GetMasterTrack(0) then
+    reaper.SetMediaTrackInfo_Value(track, key, shown and 1 or 0)
+    return
+  end
+  local flag = MASTER_VISIBILITY[key]
+  local bit = (shown and flag.shown or 1 - flag.shown) * flag.bit
+  reaper.SetMasterTrackVisibility((reaper.GetMasterTrackVisibility() & ~flag.bit) | bit)
+end
+
 -- Track index -1 addresses the master track.
 local function resolve_track(index, field)
   field = field or "track"
@@ -139,8 +159,8 @@ local function describe_track(track, index)
     send_count = reaper.GetTrackNumSends(track, 0),
     receive_count = reaper.GetTrackNumSends(track, -1),
     item_count = reaper.CountTrackMediaItems(track),
-    show_in_tcp = reaper.GetMediaTrackInfo_Value(track, "B_SHOWINTCP") ~= 0,
-    show_in_mixer = reaper.GetMediaTrackInfo_Value(track, "B_SHOWINMIXER") ~= 0,
+    show_in_tcp = track_shown(track, "B_SHOWINTCP"),
+    show_in_mixer = track_shown(track, "B_SHOWINMIXER"),
     height = reaper.GetMediaTrackInfo_Value(track, "I_HEIGHTOVERRIDE"),
     tcp_layout = select(2, reaper.GetSetMediaTrackInfo_String(track, "P_TCP_LAYOUT", "", false)),
     mcp_layout = select(2, reaper.GetSetMediaTrackInfo_String(track, "P_MCP_LAYOUT", "", false)),
@@ -384,6 +404,7 @@ color_hex = color_hex,
   safe_filename = safe_filename,
   set_items_offline = set_items_offline,
   set_project_string = set_project_string,
+  set_track_shown = set_track_shown,
   track_index_of = track_index_of,
   undo = undo,
 }

@@ -68,6 +68,22 @@ ok("set_track", {"track": INDEX["Reverb"], "volume_db": -6})
 shown = ok("set_track", {"track": INDEX["Reverb"], "height": 90, "show_in_mixer": False}) or {}
 check("track height and mixer visibility are set", shown.get("height") == 90 and shown.get("show_in_mixer") is False, shown)
 ok("set_track", {"track": INDEX["Reverb"], "height": 0, "show_in_mixer": True})
+
+# The master has visibility of its own. REAPER's toggle actions for it tell what really happened.
+def master_shown():
+    track = ok("describe_track", {"track": -1}) or {}
+    actions = [(ok("get_action_state", {"command_id": action}) or {}).get("state") == "on"
+               for action in (40075, 41209)]  # View: master track visible; Mixer: master track visible
+    return [track.get("show_in_tcp"), track.get("show_in_mixer")], actions
+
+
+before = master_shown()[1]
+for field, value, expected in [("show_in_tcp", True, [True, before[1]]), ("show_in_mixer", False, [True, False]),
+                               ("show_in_tcp", False, [False, False]), ("show_in_mixer", True, [False, True])]:
+    ok("set_track", {"track": -1, field: value})
+    read, actual = master_shown()
+    check(f"master {field}={value} is applied and read back", read == expected and actual == expected, (read, actual))
+ok("set_track", {"track": -1, "show_in_tcp": before[0], "show_in_mixer": before[1]})
 ok("set_fx_param", {"track": INDEX["Lead Vox"], "fx": 0, "param": 0, "display_value": -18})
 ok("set_fx_param", {"track": INDEX["MIX BUS"], "fx": 1, "param": 0, "display_value": -1})
 ok("add_markers", {"markers": [
