@@ -685,7 +685,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. A missing Volume or Pan envelope is created; the fader and pan stay as they were (reported as fader_db_before and fader_db_after), so the level heard is envelope plus fader. Use set_envelope_active to switch the envelope on or off."
+        description = "Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx), or with item to a take envelope. Replaces the existing points unless clear is false; start and end replace only that time range. A missing Volume or Pan envelope is created; the fader and pan stay as they were (reported as fader_db_before and fader_db_after), so the level heard is envelope plus fader. Use set_envelope_active to switch the envelope on or off."
     )]
     async fn set_envelope_points(
         &self,

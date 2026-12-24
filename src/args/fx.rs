@@ -247,11 +247,18 @@ pub(crate) struct AutomationPoint {
     /// 0 linear, 1 square, 2 slow start/end, 3 fast start, 4 fast end, 5 bezier.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) shape: Option<i32>,
+    /// Bezier tension, -1 to 1 (shape 5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tension: Option<f64>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct SetEnvelopePointsArgs {
     pub(crate) track: i32,
+    /// Item index on the track: write an envelope of its active take (with `fx`, of a take FX).
+    /// Point times then count from the item start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
     /// `Volume` or `Pan` (created and shown if it does not exist), or, with `fx`, the parameter name or index.
     pub(crate) envelope: serde_json::Value,
     /// FX index when the envelope belongs to an FX parameter.
@@ -261,6 +268,40 @@ pub(crate) struct SetEnvelopePointsArgs {
     /// Delete the existing points first (default true).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) clear: Option<bool>,
+    /// Replace only the points from this time in seconds (inclusive).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start: Option<f64>,
+    /// Replace only the points up to this time in seconds (inclusive).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct GetEnvelopePointsArgs {
+    /// Zero-based track index; -1 is the master track.
+    pub(crate) track: i32,
+    /// Item index on the track: read an envelope of its active take (with `fx`, of a take FX).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) item: Option<i32>,
+    /// Envelope name (`Volume`, `Pan` …; take: `Volume`, `Pan`, `Mute`, `Pitch`), or with `fx` the
+    /// parameter name or index.
+    pub(crate) envelope: ParamRef,
+    /// FX index when the envelope belongs to an FX parameter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) fx: Option<i32>,
+    /// Only points from this time in seconds (inclusive).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) start: Option<f64>,
+    /// Only points up to this time in seconds (inclusive).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) end: Option<f64>,
+    /// Most points to return (default 1000); points that share a time are not split.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) limit: Option<u32>,
+    /// Points to skip, from `next_offset`; an offset between points that share a time moves back
+    /// to the first of them (the result says which).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) offset: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

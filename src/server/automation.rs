@@ -28,6 +28,16 @@ impl ReaperMcp {
     }
 
     #[tool(
+        description = "Read the points of a track, FX parameter or take envelope: time, value (value_db for volume), shape and tension, with a time range, limit and offset. The result can be given to set_envelope_points unchanged; a part of the envelope carries start and end so that only that part is replaced. Points inside automation items are not included."
+    )]
+    async fn get_envelope_points(
+        &self,
+        Parameters(args): Parameters<GetEnvelopePointsArgs>,
+    ) -> CallToolResult {
+        bridge_tool(&self.bridge, "get_envelope_points", to_args(&args)).await
+    }
+
+    #[tool(
         description = "List the automation items on a track or FX parameter envelope: pool, position, length, start offset, rate, baseline, amplitude, loop."
     )]
     async fn list_automation_items(
