@@ -1,5 +1,5 @@
 //! Safety checks around renders (#117, #118): offline sources are found before the render and the
-//! project tab is left as clean as it was.
+//! project file is written only when the caller asks (#235).
 #![cfg(unix)]
 
 mod common;
@@ -120,22 +120,64 @@ fn a_stem_checks_the_tracks_that_feed_it_and_not_the_others() {
     );
 }
 
+/// Saves the project to a file of its own and returns the file's path and content.
+fn saved_project(reaper: &FakeReaper) -> (std::path::PathBuf, Vec<u8>) {
+    let path = reaper.dir.join("song.rpp");
+    reaper.ok("save_project", json!({"path": path, "switch": true}));
+    reaper.ok("save_project", json!({}));
+    let content = std::fs::read(&path).unwrap();
+    (path, content)
+}
+
 #[test]
-fn a_render_leaves_a_clean_project_clean() {
+fn a_render_does_not_write_the_project_file() {
     let reaper = reaper!();
     reaper.tracks(&["A"]);
-    let result = reaper.ok(
+    let (path, saved) = saved_project(&reaper);
+    // The fake, like some REAPER setups, marks the project changed by the render settings.
+    let mix = reaper.ok(
         "render_project",
         json!({"directory": out_dir(&reaper), "name": "mix", "sample_rate": 48000}),
     );
-    assert_eq!(result["project_dirty_before"], false);
-    assert_eq!(result["project_dirty_after"], false);
-    assert_eq!(reaper.ok("get_project_info", json!({}))["dirty"], false);
-    let stems = reaper.ok(
+    assert_eq!(mix["project_dirty_before"], false);
+    assert_eq!(mix["project_dirty_after"], true);
+    assert_eq!(reaper.ok("get_project_info", json!({}))["dirty"], true);
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    reaper.ok(
         "render_stems",
         json!({"directory": out_dir(&reaper), "tracks": [0]}),
     );
-    assert_eq!(stems["project_dirty_after"], false);
+    reaper.ok(
+        "render_variants",
+        json!({"directory": out_dir(&reaper), "tracks": [0], "variants": [{"name": "full"}], "fresh": false}),
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+}
+
+#[test]
+fn save_after_saves_the_project_after_the_render() {
+    for (tool, args) in [
+        ("render_project", json!({"name": "mix"})),
+        ("render_stems", json!({"tracks": [0]})),
+        (
+            "render_variants",
+            json!({"tracks": [0], "variants": [{"name": "full"}], "fresh": false}),
+        ),
+    ] {
+        let reaper = reaper!();
+        reaper.tracks(&["A"]);
+        let (path, saved) = saved_project(&reaper);
+        let mut args = args;
+        args["directory"] = json!(out_dir(&reaper));
+        args["save_after"] = json!(true);
+        let result = reaper.ok(tool, args);
+        assert_ne!(std::fs::read(&path).unwrap(), saved, "{tool}");
+        assert_eq!(
+            reaper.ok("get_project_info", json!({}))["dirty"],
+            false,
+            "{tool}: {result}"
+        );
+    }
 }
 
 #[test]

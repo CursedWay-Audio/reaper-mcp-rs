@@ -161,6 +161,8 @@ try {
         Write-Host '== project built from stems'
         if ((Invoke-Python (Join-Path $scenarios 'stems_scenario.py') $server $ipc (Join-Path $work 'stems') $Stems) -ne 0) { $status = 1 }
     }
+    Write-Host '== renders do not save the project scenario'
+    if ((Invoke-Python (Join-Path $scenarios 'render_save_scenario.py') $server $ipc (Join-Path $work 'no-save')) -ne 0) { $status = 1 }
     Write-Host '== remaining tools scenario'
     if ((Invoke-Python (Join-Path $scenarios 'tools_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
 

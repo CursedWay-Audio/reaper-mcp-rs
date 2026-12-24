@@ -94,6 +94,9 @@ if [[ -n "$stems" ]]; then
   mkdir -p "$work/stems"
   python3 -I "$repo_root/scripts/e2e/stems_scenario.py" "$server" "$work/ipc" "$work/stems" "$stems" || status=1
 fi
+echo "== renders do not save the project scenario"
+mkdir -p "$work/no-save"
+python3 -I "$repo_root/scripts/e2e/render_save_scenario.py" "$server" "$work/ipc" "$work/no-save" || status=1
 echo "== remaining tools scenario"
 mkdir -p "$work/tools"
 python3 -I "$repo_root/scripts/e2e/tools_scenario.py" "$server" "$work/ipc" "$work/tools" || status=1

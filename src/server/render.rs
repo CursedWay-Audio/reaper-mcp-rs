@@ -13,7 +13,7 @@ use crate::{args::*, bridge::bridge_tool_checked, render_check};
 #[tool_router(router = render_router, vis = "pub(crate)")]
 impl ReaperMcp {
     #[tool(
-        description = "Render the whole project master mix to directory/name.<ext> using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Reports project_dirty_before/after: a clean project stays clean. Blocks until the render finishes."
+        description = "Render the whole project master mix to directory/name.<ext> using the project's saved render format. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Never writes the project file unless fresh or save_after asks; project_dirty_before/after say whether the tab has unsaved changes. Blocks until the render finishes."
     )]
     async fn render_project(
         &self,
@@ -33,7 +33,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline or missing source (refuse_offline=true refuses instead; offline media whose file exists is brought online first, see brought_online), reports project_dirty_before/after and restores render settings and track selection afterwards. Blocks until done."
+        description = "Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline or missing source (refuse_offline=true refuses instead; offline media whose file exists is brought online first, see brought_online), reports project_dirty_before/after and restores render settings and track selection afterwards. Never writes the project file unless fresh or save_after asks. Blocks until done."
     )]
     async fn render_stems(
         &self,
@@ -53,7 +53,7 @@ impl ReaperMcp {
     }
 
     #[tool(
-        description = "Render the same tracks as stems several times with different tracks muted or unmuted per variant (for example live only, trigger only, both). Saves and reopens the project before each render and restores the original mutes at the end."
+        description = "Render the same tracks as stems several times with different tracks muted or unmuted per variant (for example live only, trigger only, both). Saves and reopens the project before each render (unless fresh=false) and restores the original mutes at the end. With fresh=false the project file is not written unless save_after asks."
     )]
     async fn render_variants(
         &self,

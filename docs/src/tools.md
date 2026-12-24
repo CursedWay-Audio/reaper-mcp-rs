@@ -336,11 +336,12 @@ render are checked. Offline media whose file exists (REAPER can leave it offline
 between project tabs) is brought online and listed in `brought_online`; `analyze_item` and
 `analyze_track` do the same. A source that is still offline, or a missing file, adds a warning
 naming item, track and file, and `refuse_offline: true` stops the render instead. The result carries
-`project_dirty_before` and `project_dirty_after`: a project that was clean is saved again after
-the render settings are restored, so its tab stays clean; a project with changes of its own is
-never saved. `fresh: true` saves and
-reopens the project before rendering. `render_variants` renders the same stems several times with
-different tracks muted per variant and restores the mutes.
+`project_dirty_before` and `project_dirty_after`. A render never writes the project file unless
+asked: `fresh: true` saves and reopens the project before rendering, and `save_after: true` saves it
+after the render (the project must have been saved once). Without them a change the render leaves in
+the project, such as a track added by REAPER's "add rendered files to project" option, stays unsaved
+in the tab. `render_variants` renders the same stems several times with different tracks muted per
+variant and restores the mutes; `fresh` is on by default there, so it saves unless `fresh: false`.
 
 `render_regions` renders every region to its own file (pattern `$region` by default), through the
 master mix or, with `use_matrix`, through the region render matrix, with the same safe behaviour:
