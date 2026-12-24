@@ -20,6 +20,7 @@ pub mod sections;
 pub mod self_test;
 pub mod server;
 pub mod silence;
+pub mod stems;
 pub mod tab;
 pub mod track_templates;
 pub mod transients;

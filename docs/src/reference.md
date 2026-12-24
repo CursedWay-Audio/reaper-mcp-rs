@@ -1,6 +1,6 @@
 # Tool reference
 
-All 177 tools with their arguments, generated from the tool definitions. To change a
+All 178 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -120,6 +120,19 @@ Run several tools in one call: calls is a list of {tool, args}. Stops at the fir
 | `calls` (required) | array |  |
 | `continue_on_error` | boolean | Keep going after a failed call (default false: stop at the first error). |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 3600). |
+
+## `check_stems`
+
+Check a set of stems (WAV files) before delivery, without REAPER. Give `stems` (a list) or `directory` (its .wav files, not the subfolders), and optionally `mix`. Reports a sample rate, bit depth, length or channel count unlike the other stems, silent files, samples at or above 0 dBFS, two files with the same audio, unreadable files, and with a mix the difference between the sum of the stems and the mix, with the time of the largest difference. A mix with processing on the master cannot match the sum: that is reported as mix_differs, not as a failed call.
+
+| Argument | Type | Description |
+|---|---|---|
+| `clip_db` | number | Samples at or above this level in dBFS are reported. Default 0. |
+| `directory` | string | Absolute path of a folder; every .wav file directly in it is a stem (the mix is left out). |
+| `mix` | string | Absolute path of the mix WAV that the stems should add up to. |
+| `mix_difference_db` | number | The mix differs when a sample is further from the sum than this level in dBFS. Default -60. |
+| `silence_db` | number | A file with a peak at or below this level in dBFS is silent. Default -90. |
+| `stems` | array | Absolute paths of the stem WAV files; instead of `directory`. |
 
 ## `chord_progression`
 

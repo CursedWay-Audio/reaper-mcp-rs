@@ -31,6 +31,7 @@ mod project_file;
 mod regions;
 mod render;
 mod resources;
+mod stems;
 mod support;
 mod tab;
 mod takes;
