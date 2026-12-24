@@ -8,6 +8,7 @@ pub mod chords;
 pub mod drum_pattern;
 pub mod eq;
 pub mod measure_change;
+mod paging;
 pub mod policy;
 pub mod profile;
 pub mod reaper_audio;

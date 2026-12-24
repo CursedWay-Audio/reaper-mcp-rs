@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mcp_client import call, check, finish, ok, start  # noqa: E402
+from mcp_client import call, check, finish, ok, start, tracks  # noqa: E402
 
 server, ipc, work = sys.argv[1:4]
 tools = start(server, ipc)
@@ -23,7 +23,7 @@ ok("create_track", {"name": "Synth"})
 ok("create_track", {"name": "Bass"})
 track = ok("set_track", {"track": 1, "volume_db": -6, "pan": -0.25}) or {}
 check("fader is -6 dB", abs(track.get("volume_db", 0) + 6) < 0.01, track.get("volume_db"))
-names = [t["name"] for t in ok("list_tracks") or []]
+names = [t["name"] for t in tracks()]
 check("tracks are Synth, Bass", names == ["Synth", "Bass"], names)
 
 # Track color and recording (#18).
@@ -379,10 +379,10 @@ check("repeat is on", state.get("repeat") is True, state.get("repeat"))
 ok("rename_track", {"index": 1, "name": "Renamed"})
 undone = ok("undo") or {}
 check("undo names the step", undone.get("undone") == ["MCP: rename track"], undone)
-names = [t["name"] for t in ok("list_tracks") or []]
+names = [t["name"] for t in tracks()]
 check("undo restored the track name", names[1:2] == ["Bass"], names)
 ok("redo")
-names = [t["name"] for t in ok("list_tracks") or []]
+names = [t["name"] for t in tracks()]
 check("redo applied it again", names[1:2] == ["Renamed"], names)
 ok("undo")
 
@@ -454,14 +454,14 @@ check("discover_drum_map reads the names ReaSynDr exposes for all channels",
       and named[:4] == [(0, "Kick", -1), (1, "Snare", -1), (2, "Blip", -1), (3, "Tick", -1)], drum_map)
 
 # A new envelope leaves the fader and pan alone (#236).
-count = len(ok("list_tracks") or [])
+count = len(tracks())
 ok("create_track", {"name": "Fader"})
 ok("set_track", {"track": count, "volume_db": -7, "pan": 0.3})
 for name, point in (("Volume", {"time": 0, "value_db": -3}), ("Pan", {"time": 0, "value": -0.5})):
     result = ok("set_envelope_points", {"track": count, "envelope": name, "points": [point]}) or {}
     check(f"{name}: the result says the fader stayed at -7 dB",
           abs((result.get("fader_db_before") or 0) + 7) < 0.01 and abs((result.get("fader_db_after") or 0) + 7) < 0.01, result)
-    track = (ok("list_tracks") or [])[count]
+    track = tracks()[count]
     check(f"{name} envelope created: the fader is still -7 dB", abs(track.get("volume_db", 0) + 7) < 0.01, track.get("volume_db"))
     check(f"{name} envelope created: the pan is still 0.3", abs(track.get("pan", 0) - 0.3) < 0.001, track.get("pan"))
 # Undoing the call that created an envelope takes the envelope away and leaves the fader.
@@ -469,7 +469,7 @@ ok("delete_envelope", {"track": count, "envelope": "Volume"})
 ok("set_envelope_points", {"track": count, "envelope": "Volume", "points": [{"time": 0, "value_db": -3}]})
 ok("undo")
 names = [e.get("name") for e in (ok("list_track_envelopes", {"track": count}) or {}).get("envelopes", [])]
-track = (ok("list_tracks") or [])[count]
+track = tracks()[count]
 check("one undo removes the new envelope and keeps the fader",
       "Volume" not in names and abs(track.get("volume_db", 0) + 7) < 0.01, (names, track.get("volume_db")))
 ok("delete_track", {"track": count})

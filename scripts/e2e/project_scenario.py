@@ -12,7 +12,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from mcp_client import call, check, finish, ok, start  # noqa: E402
+from mcp_client import call, check, finish, ok, start, tracks as all_tracks  # noqa: E402
 
 server, ipc, work = sys.argv[1:4]
 audio = os.path.join(work, "audio")
@@ -243,7 +243,7 @@ check("the fader, pan and mute came back", abs(back.get("volume_db", 99) - (diff
 check("nothing differs after the restore", (ok("diff_mixer_snapshots", {"a": "e2e-a"}) or {}).get("changes") == [])
 # Routing and FX parameters come back too.
 ok("create_track", {"name": "SnapDest"})
-dest = len(ok("list_tracks") or []) - 1
+dest = len(all_tracks()) - 1
 ok("create_track", {"name": "SnapSource"})
 source = dest + 1
 ok("add_fx", {"track": source, "name": "ReaComp"})

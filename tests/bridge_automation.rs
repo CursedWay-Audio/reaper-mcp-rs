@@ -173,7 +173,7 @@ fn a_new_volume_or_pan_envelope_keeps_the_fader_and_pan() {
         );
         approx(&result["fader_db_before"], -7.0);
         approx(&result["fader_db_after"], -7.0);
-        let track = &reaper.ok("list_tracks", json!({}))[0];
+        let track = &reaper.ok("list_tracks", json!({}))["tracks"][0];
         approx(&track["volume_db"], -7.0);
         approx(&track["pan"], 0.3);
     }

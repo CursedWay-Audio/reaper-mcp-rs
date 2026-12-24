@@ -43,7 +43,7 @@ fn tracks_round_trip_through_the_bridge() {
     assert_eq!(set["mute"], true);
 
     let tracks = reaper.call("list_tracks", json!({})).unwrap();
-    let names: Vec<_> = tracks
+    let names: Vec<_> = tracks["tracks"]
         .as_array()
         .unwrap()
         .iter()
@@ -237,7 +237,7 @@ fn two_clients_in_parallel_each_get_their_own_answers() {
         worker.join().unwrap();
     }
     let tracks = reaper.ok("list_tracks", json!({}));
-    assert_eq!(tracks.as_array().unwrap().len(), 30);
+    assert_eq!(tracks["tracks"].as_array().unwrap().len(), 30);
 }
 
 #[test]

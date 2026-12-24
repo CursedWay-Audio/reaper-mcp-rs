@@ -14,7 +14,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from mcp_client import call, check, finish, ok, start  # noqa: E402
+from mcp_client import call, check, finish, ok, start, tracks  # noqa: E402
 
 server, ipc, work = sys.argv[1:4]
 audio = os.path.join(work, "audio")
@@ -291,18 +291,18 @@ pairs = probe.get("pairs", probe.get("outputs", []))
 check("probe reports two output pairs of ReaSynDr", len(pairs) == 2, probe)
 multi = ok("create_multiout_tracks", {"track": DRUMS, "folder": "KIT", "outputs": [
     {"name": "Out 1-2", "source_channel": 0}, {"name": "Out 3-4", "source_channel": 2}]}) or {}
-names = [t.get("name") for t in ok("list_tracks") or []]
+names = [t.get("name") for t in tracks()]
 check("one track per output pair, in a folder", {"KIT", "Out 1-2", "Out 3-4"} <= set(names), names)
 
 # Items and tracks ------------------------------------------------------------------------------
-index = {t.get("name"): t.get("index") for t in ok("list_tracks") or []}
+index = {t.get("name"): t.get("index") for t in tracks()}
 gtr = index.get("Guitar")
 placed = ok("set_item_position", {"track": gtr, "item": 0, "bar": 2, "beat": 1}) or {}
 check("guitar item at bar 2", placed.get("position_bbt") == "2.1.00", placed)
 timebase = ok("set_items_time_base", {"tracks": [gtr], "time_base": "beats"}) or {}
 check("time base set on the guitar item", timebase.get("changed", 0) >= 1 or timebase.get("items", 0) >= 1, timebase)
 moved = ok("move_track", {"index": gtr, "before_index": 0}) or {}
-check("Guitar moved to the top", (ok("list_tracks") or [{}])[0].get("name") == "Guitar", moved)
+check("Guitar moved to the top", (tracks() or [{}])[0].get("name") == "Guitar", moved)
 ok("delete_item", {"track": 0, "item": 0})
 check("the guitar item deleted", ok("list_items", {"track": 0}) == [])
 offline = ok("set_media_offline", {"path": clip, "offline": True}) or {}
@@ -311,9 +311,9 @@ ok("set_media_offline", {"path": clip, "offline": False})
 ok("select_tracks", {"tracks": [1]})
 selection = ok("get_selection") or {}
 check("the selection reads back", selection.get("tracks") == [1], selection)
-before = len(ok("list_tracks") or [])
+before = len(tracks())
 ok("run_action", {"command_id": 40001})  # Track: Insert new track
-check("run_action inserted a track", len(ok("list_tracks") or []) == before + 1, before)
+check("run_action inserted a track", len(tracks()) == before + 1, before)
 deleted = ok("delete_track", {"track": before}) or {}
 check("delete_track removed it", deleted.get("track_count") == before, deleted)
 # Glue two clips on a scratch track, then remove it

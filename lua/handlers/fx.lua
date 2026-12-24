@@ -131,14 +131,24 @@ handlers.set_fx_enabled = function(args)
   end)
 end
 
+local PARAM_COLUMNS = { "index", "name", "normalized", "formatted", "min", "max" }
+
 handlers.list_fx_params = function(args)
   local chain = resolve_chain(args)
   local fx = resolve_fx(chain, args.fx)
-  local params = {}
-  for i = 0, fx_call(chain, "GetNumParams", fx) - 1 do
-    params[#params + 1] = describe_param(chain, fx, i)
-  end
-  return { fx = fx_name(chain, fx), params = params }
+  local count = fx_call(chain, "GetNumParams", fx)
+  local named = S.name_filter(args.name)
+  local params, next_offset = S.page(args, count, function(i)
+    return args.name == nil or named((select(2, fx_call(chain, "GetParamName", fx, i, ""))))
+  end, function(i)
+    local info = describe_param(chain, fx, i)
+    if args.compact ~= true then return info end
+    local row = {}
+    for n, column in ipairs(PARAM_COLUMNS) do row[n] = info[column] end
+    return row
+  end)
+  return { fx = fx_name(chain, fx), param_count = count, returned = #params, next_offset = next_offset,
+    params = params, columns = args.compact == true and PARAM_COLUMNS or nil }
 end
 
 -- Number shown by a plugin for a parameter, for example "-18.0 dB" -> -18,

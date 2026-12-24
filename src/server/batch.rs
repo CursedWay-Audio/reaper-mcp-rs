@@ -12,6 +12,7 @@ use super::ReaperMcp;
 use crate::{
     args::*,
     bridge::{bridge_tool_checked, LONG_TIMEOUT},
+    paging::PageSizes,
 };
 
 /// The longest a `batch` may run when its caller gives no `timeout_seconds`.
@@ -48,6 +49,13 @@ impl ReaperMcp {
     ) -> CallToolResult {
         let cap = Duration::from_secs(args.timeout_seconds.unwrap_or(3600));
         let mut bridge_args = serde_json::to_value(&args).unwrap_or_else(|_| json!({}));
+        if let Some(calls) = bridge_args["calls"].as_array_mut() {
+            let sizes = PageSizes::from_env();
+            for call in calls {
+                let tool = call["tool"].as_str().unwrap_or_default().to_owned();
+                sizes.fill(&tool, &mut call["args"]);
+            }
+        }
         bridge_args["deadline_seconds"] = json!(deadline(&args.calls, cap).as_secs());
         bridge_tool_checked(
             &self.bridge,

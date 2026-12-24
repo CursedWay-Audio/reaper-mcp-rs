@@ -26,8 +26,8 @@ a.ok("new_project_tab")
 b.ok("new_project_tab")
 a.ok("create_track", {"name": "only in A"})
 b.ok("create_track", {"name": "only in B"})
-names_a = [t.get("name") for t in a.ok("list_tracks") or []]
-names_b = [t.get("name") for t in b.ok("list_tracks") or []]
+names_a = [t.get("name") for t in a.tracks()]
+names_b = [t.get("name") for t in b.tracks()]
 check("A has only its own track", names_a == ["only in A"], names_a)
 check("B has only its own track", names_b == ["only in B"], names_b)
 
@@ -49,10 +49,10 @@ for worker in workers:
 for worker in workers:
     worker.join()
 check("two clients at once: every request got its own answer", not errors, errors[:3])
-names_a = [t.get("name") for t in a.ok("list_tracks") or []]
+names_a = [t.get("name") for t in a.tracks()]
 check("both clients' tracks are in A", len(names_a) == 21 and {f"second {i}" for i in range(10)} <= set(names_a),
       len(names_a))
-check("B was not touched", [t.get("name") for t in b.ok("list_tracks") or []] == ["only in B"])
+check("B was not touched", [t.get("name") for t in b.tracks()] == ["only in B"])
 
 # close_reaper_fx_windows closes a dialog only in the REAPER behind its own IPC directory (#148):
 # with a window open in A, server B posts nothing, and server A closes it.

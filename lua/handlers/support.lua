@@ -153,6 +153,31 @@ local function describe_track(track, index)
   }
 end
 
+-- Paging of a long list, the contract of list_midi_notes: `offset` skips entries by index, `limit` caps
+-- how many are returned (the server fills in its default), and next_offset is the index of the next
+-- matching entry. `match(i)` filters, `row(i)` describes. Returns the rows and next_offset.
+local function page(args, count, match, row)
+  local limit = args.limit and require_int(args.limit, "limit", 1) or math.huge
+  local offset = args.offset and require_int(args.offset, "offset", 0) or 0
+  if args.compact ~= nil and type(args.compact) ~= "boolean" then error("compact must be true or false", 0) end
+  local rows = {}
+  for i = offset, count - 1 do
+    if match(i) then
+      if #rows >= limit then return rows, i end
+      rows[#rows + 1] = row(i)
+    end
+  end
+  return rows, nil
+end
+
+-- A case-insensitive "contains" filter on names; no filter matches everything.
+local function name_filter(wanted)
+  if wanted == nil then return function() return true end end
+  if type(wanted) ~= "string" then error("name must be a string", 0) end
+  wanted = wanted:lower()
+  return function(name) return name:lower():find(wanted, 1, true) ~= nil end
+end
+
 local function fx_name(chain, fx)
   local _, name = fx_call(chain, "GetFXName", fx, "")
   return name
@@ -349,6 +374,8 @@ color_hex = color_hex,
   gain_to_db = gain_to_db,
   get_project_string = get_project_string,
   get_track_name = get_track_name,
+  name_filter = name_filter,
+  page = page,
   project_path = project_path,
   render_state = render_state,
   require_int = require_int,

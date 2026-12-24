@@ -337,3 +337,24 @@ pub(crate) struct DiffMixerSnapshotsArgs {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) b: Option<String>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ListTracksArgs {
+    /// Return at most this many tracks (default 50). When tracks remain, `next_offset` says where to
+    /// continue.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) limit: Option<u32>,
+    /// Skip the tracks before this index.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) offset: Option<u32>,
+    /// Only tracks whose name contains this text (any case).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    /// Only the tracks inside this folder track (its index), at any depth.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) folder: Option<u32>,
+    /// Return each track as an array `[index, name, guid, parent_index, folder_depth, volume_db,
+    /// pan, mute, solo, fx_count, item_count]` (the field names come once in `columns`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) compact: Option<bool>,
+}

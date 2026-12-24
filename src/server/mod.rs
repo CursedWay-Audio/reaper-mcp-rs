@@ -22,6 +22,7 @@ mod diagnostics;
 mod eq;
 mod groups;
 mod handlers;
+mod listing;
 mod markers;
 mod midi;
 mod mixer_snapshots;
@@ -179,13 +180,6 @@ impl ReaperMcp {
         Parameters(args): Parameters<SetProjectSampleRateArgs>,
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "set_project_sample_rate", to_args(&args)).await
-    }
-
-    #[tool(
-        description = "List current REAPER tracks with zero-based indexes, names, GUIDs, and volume."
-    )]
-    async fn list_tracks(&self) -> CallToolResult {
-        bridge_tool(&self.bridge, "list_tracks", json!({})).await
     }
 
     #[tool(description = "Create a named track at the end of the current REAPER project.")]
@@ -390,13 +384,6 @@ impl ReaperMcp {
         Parameters(args): Parameters<SetFxEnabledArgs>,
     ) -> CallToolResult {
         bridge_tool(&self.bridge, "set_fx_enabled", to_args(&args)).await
-    }
-
-    #[tool(
-        description = "List all parameters of an FX with names, normalized values and formatted values (real units)."
-    )]
-    async fn list_fx_params(&self, Parameters(args): Parameters<FxRef>) -> CallToolResult {
-        bridge_tool(&self.bridge, "list_fx_params", to_args(&args)).await
     }
 
     #[tool(

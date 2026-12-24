@@ -431,12 +431,37 @@ handlers.get_track = function(args)
   return describe_track(track, index)
 end
 
-handlers.list_tracks = function()
-  local tracks = {}
-  for index = 0, reaper.CountTracks(0) - 1 do
-    tracks[#tracks + 1] = describe_track(reaper.GetTrack(0, index), index)
+-- The columns of a compact track; top-level tracks have parent_index -1.
+local TRACK_COLUMNS = { "index", "name", "guid", "parent_index", "folder_depth", "volume_db", "pan", "mute",
+  "solo", "fx_count", "item_count" }
+
+-- True when `track` is inside the folder track `folder`, at any depth.
+local function is_inside(track, folder)
+  local parent = reaper.GetParentTrack(track)
+  while parent do
+    if parent == folder then return true end
+    parent = reaper.GetParentTrack(parent)
   end
-  return tracks
+  return false
+end
+
+handlers.list_tracks = function(args)
+  local count = reaper.CountTracks(0)
+  local folder = args.folder and resolve_track(require_int(args.folder, "folder", 0), "folder")
+  local named = S.name_filter(args.name)
+  local tracks, next_offset = S.page(args, count, function(index)
+    local track = reaper.GetTrack(0, index)
+    return named(get_track_name(track)) and (not folder or is_inside(track, folder))
+  end, function(index)
+    local info = describe_track(reaper.GetTrack(0, index), index)
+    if args.compact ~= true then return info end
+    info.parent_index = info.parent_index or -1
+    local row = {}
+    for i, column in ipairs(TRACK_COLUMNS) do row[i] = info[column] end
+    return row
+  end)
+  return { track_count = count, returned = #tracks, next_offset = next_offset, tracks = tracks,
+    columns = args.compact == true and TRACK_COLUMNS or nil }
 end
 
 -- Moves one track so it sits before `before_index` (0-based; CountTracks() = to the end).

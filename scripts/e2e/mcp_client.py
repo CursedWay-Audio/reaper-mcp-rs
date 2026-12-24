@@ -61,6 +61,15 @@ class Client:
         check(f"{name} succeeds", success, str(value)[:300])
         return value if success else None
 
+    def tracks(self):
+        """Every track of the project, read page by page."""
+        tracks, offset = [], 0
+        while offset is not None:
+            page = self.ok("list_tracks", {"offset": offset}) or {}
+            tracks += page.get("tracks", [])
+            offset = page.get("next_offset")
+        return tracks
+
     def close(self):
         self._proc.stdin.close()
         self._proc.wait(timeout=10)
@@ -93,6 +102,10 @@ def call(name, args=None):
 
 def ok(name, args=None):
     return _default.ok(name, args)
+
+
+def tracks():
+    return _default.tracks()
 
 
 def finish():

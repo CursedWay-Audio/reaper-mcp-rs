@@ -450,8 +450,7 @@ fn batch_stops_at_the_first_error_by_default() {
         .unwrap()
         .contains("track index is out of range"));
     assert_eq!(
-        reaper
-            .ok("list_tracks", json!({}))
+        reaper.ok("list_tracks", json!({}))["tracks"]
             .as_array()
             .unwrap()
             .len(),
@@ -509,7 +508,7 @@ fn batch_runs_a_call_without_args_with_empty_args() {
     let reaper = reaper!();
     reaper.tracks(&["A"]);
     let result = reaper.ok("batch", json!({"calls": [{"tool": "list_tracks"}]}));
-    assert_eq!(result["results"][0]["result"][0]["name"], "A");
+    assert_eq!(result["results"][0]["result"]["tracks"][0]["name"], "A");
 }
 
 #[test]
