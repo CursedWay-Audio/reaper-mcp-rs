@@ -302,7 +302,10 @@ and the item ends at the file's end of track.
 ## Automation
 
 `set_envelope_points` writes the points of a track envelope: `Volume` with `value_db`, `Pan`, or an
-FX parameter with `fx`; a missing envelope is created and shown. `set_fx_envelope` does the same
+FX parameter with `fx`; a missing envelope is created and shown. REAPER resets the fader or pan
+when it creates a Volume or Pan envelope, so the tool puts them back and returns `fader_db_before`
+and `fader_db_after`. The envelope holds only the points you give, so the level heard is envelope
+plus fader: do not repeat the fader level in the points. `set_fx_envelope` does the same
 for one FX parameter. `list_track_envelopes` lists volume, trim, pan, width, mute and plugin
 envelopes with their state and range; `set_envelope_active` switches one on or off without
 deleting it, and `delete_envelope` removes a track or FX parameter envelope with its lane.
