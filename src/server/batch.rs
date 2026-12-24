@@ -13,6 +13,7 @@ use crate::{
     args::*,
     bridge::{bridge_tool_checked, LONG_TIMEOUT},
     paging::PageSizes,
+    policy::READ_ONLY_TOOLS,
 };
 
 /// The longest a `batch` may run when its caller gives no `timeout_seconds`.
@@ -48,8 +49,8 @@ fn result_limit(value: Option<String>) -> usize {
         .unwrap_or(RESULT_LIMIT)
 }
 
-/// Once the results of a batch add up to more than `limit` characters, each further successful
-/// result is replaced by a note with its size. Errors stay in full.
+/// Leaves out each successful result that would take the results of a batch over `limit`
+/// characters, with a note in its place; only the entries that are kept count. Errors stay in full.
 fn limit_results(value: &mut Value, limit: usize) {
     let Some(results) = value["results"].as_array_mut() else {
         return;
@@ -57,16 +58,26 @@ fn limit_results(value: &mut Value, limit: usize) {
     let mut total = 0;
     for entry in results {
         let size = serde_json::to_string_pretty(entry).map_or(0, |text| text.len());
-        total += size;
-        if total > limit && entry["ok"] == true {
-            *entry = json!({
-                "tool": entry["tool"],
-                "ok": true,
-                "omitted": format!(
-                    "result of {size} characters left out: the batch passed its limit of {limit}; call the tool alone to read it"
-                ),
-            });
+        if total + size <= limit || entry["ok"] != true {
+            total += size;
+            continue;
         }
+        // Only a call that changes nothing may be made again.
+        let advice = if entry["tool"]
+            .as_str()
+            .is_some_and(|tool| READ_ONLY_TOOLS.contains(&tool))
+        {
+            "call the tool alone to read it"
+        } else {
+            "the call was done, do not repeat it"
+        };
+        *entry = json!({
+            "tool": entry["tool"],
+            "ok": true,
+            "omitted": format!(
+                "result of {size} characters left out: the batch passed its limit of {limit}; {advice}"
+            ),
+        });
     }
 }
 
@@ -80,7 +91,7 @@ fn bound_results(value: &mut Value) {
 #[tool_router(router = batch_router, vis = "pub(crate)")]
 impl ReaperMcp {
     #[tool(
-        description = "Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step. Sends progress notifications (\"n of m: tool\") when the client asks for them. A total deadline (the sum of the calls' usual limits, at most timeout_seconds) applies between calls: when it passes, the result holds the calls done so far, an error for each of the rest, and deadline_exceeded true. Results that add up to more than a size limit are replaced by a note with the tool and size; every call still runs, and errors are always shown."
+        description = "Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step. Sends progress notifications (\"n of m: tool\") when the client asks for them. A total deadline (the sum of the calls' usual limits, at most timeout_seconds) applies between calls: when it passes, the result holds the calls done so far, an error for each of the rest, and deadline_exceeded true. A result that would take the total over a size limit is replaced by a note with the tool and size; every call still runs, and errors are always shown."
     )]
     async fn batch(
         &self,
@@ -125,28 +136,32 @@ mod tests {
 
     #[test]
     fn results_over_the_limit_become_notes_but_errors_stay_in_full() {
-        let long = "x".repeat(200);
+        let long = "x".repeat(600);
+        let error = "e".repeat(200);
         let mut value = json!({"results": [
-            {"tool": "a", "ok": true, "result": "small"},
-            {"tool": "b", "ok": true, "result": long},
-            {"tool": "c", "ok": false, "error": long},
-            {"tool": "d", "ok": true, "result": "small"},
-        ], "total": 4});
-        limit_results(&mut value, 150);
+            {"tool": "list_tracks", "ok": true, "result": "small"},
+            {"tool": "list_tracks", "ok": true, "result": long},
+            {"tool": "add_fx", "ok": false, "error": error},
+            {"tool": "create_track", "ok": true, "result": long},
+            {"tool": "list_tracks", "ok": true, "result": "small"},
+        ], "total": 5});
+        limit_results(&mut value, 450);
         let results = &value["results"];
         assert_eq!(results[0]["result"], "small");
-        assert_eq!(results[1]["tool"], "b");
+        assert_eq!(results[1]["tool"], "list_tracks");
         assert!(results[1].get("result").is_none());
-        assert!(results[1]["omitted"]
-            .as_str()
-            .unwrap()
-            .contains("characters"));
-        assert_eq!(results[2]["error"], long);
-        assert!(
-            results[3].get("result").is_none(),
-            "after the limit everything is a note"
+        let note = results[1]["omitted"].as_str().unwrap();
+        assert!(note.contains("characters"), "{note}");
+        assert!(note.contains("call the tool alone to read it"), "{note}");
+        assert_eq!(results[2]["error"], error);
+        let note = results[3]["omitted"].as_str().unwrap();
+        assert!(note.contains("do not repeat it"), "{note}");
+        assert!(!note.contains("call the tool alone"), "{note}");
+        assert_eq!(
+            results[4]["result"], "small",
+            "a later result that fits still arrives"
         );
-        assert_eq!(value["total"], 4);
+        assert_eq!(value["total"], 5);
     }
 
     #[test]

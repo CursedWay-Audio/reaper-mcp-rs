@@ -90,7 +90,7 @@ not, and totals), to answer whether the project will open on another computer. O
 in use with their instance count and the VST3 version on disk. REAPER keeps an old DLL loaded
 after an update, so a newer version on disk needs a REAPER restart. Like `list_tracks`, `project_snapshot` and `list_items` return pages of 50: give
 `limit` and `offset`, and continue at `next_offset` while it is set. A `batch` whose results add up to
-more than a size limit replaces the rest with a note (tool and size); every call still runs.
+more than a size limit gets a note (tool and size) instead of each result that does not fit; every call still runs.
 
 ## Transport, cursor and undo
 

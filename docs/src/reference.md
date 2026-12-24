@@ -113,7 +113,7 @@ Read, close, or open REAPER's audio and MIDI devices. Reports observed running s
 
 ## `batch`
 
-Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step. Sends progress notifications ("n of m: tool") when the client asks for them. A total deadline (the sum of the calls' usual limits, at most timeout_seconds) applies between calls: when it passes, the result holds the calls done so far, an error for each of the rest, and deadline_exceeded true. Results that add up to more than a size limit are replaced by a note with the tool and size; every call still runs, and errors are always shown.
+Run several tools in one call: calls is a list of {tool, args}. Stops at the first error unless continue_on_error is true. Each call has its own undo step. Sends progress notifications ("n of m: tool") when the client asks for them. A total deadline (the sum of the calls' usual limits, at most timeout_seconds) applies between calls: when it passes, the result holds the calls done so far, an error for each of the rest, and deadline_exceeded true. A result that would take the total over a size limit is replaced by a note with the tool and size; every call still runs, and errors are always shown.
 
 | Argument | Type | Description |
 |---|---|---|
