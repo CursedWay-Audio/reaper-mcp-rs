@@ -12,6 +12,7 @@ pub mod measure_change;
 mod paging;
 pub mod policy;
 pub mod profile;
+pub mod project_media;
 pub mod reaper_audio;
 pub mod reaper_chords;
 mod reaper_host;

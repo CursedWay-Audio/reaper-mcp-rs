@@ -2,18 +2,22 @@
 
 use std::fs;
 
-use reaper_mcp_rs::{bridge::BridgeClient, server::ReaperMcp};
+use reaper_mcp_rs::{bridge::BridgeClient, policy::Policy, server::ReaperMcp};
 use rmcp::ServiceExt;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 async fn call(arguments: Value) -> (Value, bool) {
+    call_with(Policy::open(), arguments).await
+}
+
+async fn call_with(policy: Policy, arguments: Value) -> (Value, bool) {
     let dir = std::env::temp_dir().join(format!("reaper-mcp-rpp-{}", uuid::Uuid::new_v4()));
     let client = BridgeClient::with_dir(&dir).unwrap();
     let (server_io, client_io) = tokio::io::duplex(1 << 20);
     let (server_read, server_write) = tokio::io::split(server_io);
     let server = tokio::spawn(async move {
-        let service = ReaperMcp::new(client)
+        let service = ReaperMcp::with_policy(client, policy)
             .serve((server_read, server_write))
             .await
             .unwrap();
@@ -79,4 +83,51 @@ async fn a_missing_file_is_an_error() {
         .as_str()
         .unwrap()
         .contains("cannot read"));
+}
+
+#[tokio::test]
+async fn media_are_listed_only_when_asked_and_only_allowed_files_are_looked_at() {
+    let base = std::env::temp_dir().join(format!("reaper-mcp-media-{}", uuid::Uuid::new_v4()));
+    let (folder, away) = (base.join("song"), base.join("away"));
+    fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&away).unwrap();
+    fs::write(folder.join("here.wav"), b"x").unwrap();
+    fs::write(away.join("there.wav"), b"x").unwrap();
+    let files = [
+        "here.wav".to_string(),
+        "gone.wav".to_string(),
+        away.join("there.wav").display().to_string(),
+    ];
+    let items: String = files
+        .iter()
+        .map(|f| format!("<ITEM\n<SOURCE WAVE\nFILE \"{f}\"\n>\n>\n"))
+        .collect();
+    let project = folder.join("song.rpp");
+    fs::write(
+        &project,
+        format!("<REAPER_PROJECT 0.1\n<TRACK\n{items}>\n>\n"),
+    )
+    .unwrap();
+    let path = project.display().to_string();
+    let parse = |result: &Value| -> Value {
+        assert_eq!(result["isError"], json!(false), "{result}");
+        serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap()
+    };
+
+    let (plain, _) = call(json!({"path": path})).await;
+    assert!(parse(&plain).get("media").is_none());
+
+    let allowed = Policy::from_vars(None, None, Some(folder.clone().into_os_string()));
+    let (listed, _) = call_with(allowed, json!({"path": path, "media": true})).await;
+    let media = parse(&listed)["media"].clone();
+    assert_eq!(media["totals"]["files"], 3, "{media}");
+    let exists: Vec<&Value> = media["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| &f["exists"])
+        .collect();
+    assert_eq!(exists, [&json!(true), &json!(false), &Value::Null]);
+    assert_eq!(media["totals"]["not_checked"], 1);
+    let _ = fs::remove_dir_all(&base);
 }

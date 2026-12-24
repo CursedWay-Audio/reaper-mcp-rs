@@ -215,6 +215,13 @@ impl Policy {
         policy
     }
 
+    /// Whether the allow-list lets the server look at this file.
+    pub fn allows_path(&self, path: &Path) -> bool {
+        self.allowed_paths.as_ref().is_none_or(|allowed| {
+            resolve(path).is_ok_and(|real| allowed.iter().any(|root| real.starts_with(root)))
+        })
+    }
+
     /// Whether the tool is offered at all under these rules.
     pub fn offers(&self, tool: &str) -> bool {
         if !self.profile.includes(tool) || self.disabled.iter().any(|name| name == tool) {
