@@ -234,6 +234,11 @@ check("take FX presets are named", len(take_presets.get("presets", [])) == take_
 env = ok("set_fx_envelope", {**take, "fx": 0, "param": "Threshold", "points": [
     {"time": 0, "value": 0.3}, {"time": 1, "value": 0.6}]}) or {}
 check("a take FX envelope with two points", env.get("points") == 2, env)
+read = ok("get_envelope_points", {**take, "fx": 0, "envelope": "Threshold"}) or {}
+check("the take FX envelope is read", [p.get("time") for p in read.get("points", [])] == [0, 1], read)
+ok("set_envelope_points", read)
+again = ok("get_envelope_points", {**take, "fx": 0, "envelope": "Threshold"}) or {}
+check("writing the take FX points back changes nothing", again.get("points") == read.get("points"), again)
 mod = ok("set_param_modulation", {**take, "fx": 0, "param": "Ratio", "lfo": {"active": True, "shape": "square"}}) or {}
 check("an LFO on a take FX parameter", mod.get("lfo", {}).get("shape") == "square", mod)
 ok("remove_fx", {**take, "fx": 1})
@@ -253,6 +258,11 @@ ok("set_fx_envelope", {"track": VOX, "fx": 1, "param": "Threshold", "points": [
 envelopes = ok("list_track_envelopes", {"track": VOX}) or {}
 fx_envs = envelopes.get("fx_envelopes", [])
 check("ReaComp threshold has an envelope of two points", any(e.get("points") == 2 for e in fx_envs), fx_envs)
+target = {"track": VOX, "fx": 1, "envelope": "Threshold"}
+read = ok("get_envelope_points", target) or {}
+ok("set_envelope_points", read)
+check("track FX points are read and written back unchanged",
+      len(read.get("points", [])) == 2 and (ok("get_envelope_points", target) or {}).get("points") == read["points"], read)
 off = ok("set_envelope_active", {"track": VOX, "fx": 1, "envelope": "Threshold", "active": False}) or {}
 check("the threshold envelope switched off", off.get("active") is False, off)
 modulation = ok("get_param_modulation", {"track": VOX, "fx": 1, "param": "Ratio"}) or {}

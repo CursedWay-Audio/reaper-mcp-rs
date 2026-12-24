@@ -32,6 +32,7 @@ pub const READ_ONLY_TOOLS: &[&str] = &[
     "get_action_state",
     "get_ext_state",
     "get_eq_bands",
+    "get_envelope_points",
     "get_fx_pins",
     "get_grid",
     "get_markers_at",

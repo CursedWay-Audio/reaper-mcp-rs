@@ -474,4 +474,45 @@ check("one undo removes the new envelope and keeps the fader",
       "Volume" not in names and abs(track.get("volume_db", 0) + 7) < 0.01, (names, track.get("volume_db")))
 ok("delete_track", {"track": count})
 
+# Points read and written back leave the envelope the same (#239).
+count = len(ok("list_tracks") or [])
+ok("create_track", {"name": "Points"})
+ok("insert_media", {"track": count, "path": mix, "position": 0})
+
+
+def same(a, b):
+    """Equal point lists, allowing for float noise in the dB conversion."""
+    return len(a) == len(b) and all(
+        p.keys() == q.keys() and all(abs(p[k] - q[k]) < 1e-6 for k in p) for p, q in zip(a, b))
+
+
+for label, target in (("volume", {"track": count, "envelope": "Volume"}),
+                      ("pan", {"track": count, "envelope": "Pan"}),
+                      ("take volume", {"track": count, "item": 0, "envelope": "Volume"})):
+    key = "value" if label == "pan" else "value_db"
+    low = -0.5 if label == "pan" else -12
+    high = 0.5 if label == "pan" else -1.5
+    ok("set_envelope_points", {**target, "points": [
+        {"time": 0, key: low}, {"time": 0.5, key: high, "shape": 5, "tension": -0.6},
+        {"time": 1, key: low, "shape": 1}, {"time": 1, key: high, "shape": 2}, {"time": 2, key: low}]})
+    before = ok("get_envelope_points", target) or {}
+    points = before.get("points", [])
+    check(f"{label}: five points are read with shape and tension",
+          len(points) == 5 and points[1].get("shape") == 5 and abs(points[1].get("tension", 0) + 0.6) < 1e-6
+          and abs(points[1].get(key, 0) - high) < 1e-6, before)
+    ok("set_envelope_points", before)
+    after = ok("get_envelope_points", target) or {}
+    check(f"{label}: writing the result back changes nothing", same(points, after.get("points", [])), (before, after))
+    page = ok("get_envelope_points", {**target, "limit": 2, "offset": 1}) or {}
+    ok("set_envelope_points", page)
+    after = ok("get_envelope_points", target) or {}
+    check(f"{label}: writing a page back changes nothing", same(points, after.get("points", [])), (page, after))
+    part = ok("get_envelope_points", {**target, "start": 0.5, "end": 1}) or {}
+    check(f"{label}: a time range includes both ends", part.get("total") == 3, part)
+    ok("set_envelope_points", {**target, "start": 0.5, "end": 1, "points": [{"time": 0.75, key: high}]})
+    after = ok("get_envelope_points", target) or {}
+    check(f"{label}: replacing a range keeps the rest",
+          [p.get("time") for p in after.get("points", [])] == [0, 0.75, 2], after)
+ok("delete_track", {"track": count})
+
 finish()

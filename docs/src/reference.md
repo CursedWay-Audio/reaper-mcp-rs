@@ -1,6 +1,6 @@
 # Tool reference
 
-All 178 tools with their arguments, generated from the tool definitions. To change a
+All 179 tools with their arguments, generated from the tool definitions. To change a
 description, edit `src/server/mod.rs` or `src/args/` and run
 `REAPER_MCP_UPDATE_DOCS=1 cargo test`.
 
@@ -527,6 +527,21 @@ Read an action's name and on/off state (on, off, or null for an action without o
 | Argument | Type | Description |
 |---|---|---|
 | `command_id` (required) | ActionId | Numeric action ID or a named command such as `_SWS_SAVEALLSELTRK`. |
+
+## `get_envelope_points`
+
+Read the points of a track, FX parameter or take envelope: time, value (value_db for volume), shape and tension, with a time range, limit and offset. The result can be given to set_envelope_points unchanged; a part of the envelope carries start and end so that only that part is replaced. Points inside automation items are not included.
+
+| Argument | Type | Description |
+|---|---|---|
+| `end` | number | Only points up to this time in seconds (inclusive). |
+| `envelope` (required) | ParamRef | Envelope name (`Volume`, `Pan` …; take: `Volume`, `Pan`, `Mute`, `Pitch`), or with `fx` the parameter name or index. |
+| `fx` | integer | FX index when the envelope belongs to an FX parameter. |
+| `item` | integer | Item index on the track: read an envelope of its active take (with `fx`, of a take FX). |
+| `limit` | integer | Most points to return (default 1000); points that share a time are not split. |
+| `offset` | integer | Points to skip, from `next_offset`. |
+| `start` | number | Only points from this time in seconds (inclusive). |
+| `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `get_eq_bands`
 
@@ -1369,14 +1384,17 @@ Switch an automation envelope on or off without deleting its points, to check wh
 
 ## `set_envelope_points`
 
-Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx). Replaces the existing points unless clear is false. A missing Volume or Pan envelope is created; the fader and pan stay as they were (reported as fader_db_before and fader_db_after), so the level heard is envelope plus fader. Use set_envelope_active to switch the envelope on or off.
+Write automation points to a track envelope (Volume with value_db, Pan, or an FX parameter with fx), or with item to a take envelope. Replaces the existing points unless clear is false; start and end replace only that time range. A missing Volume or Pan envelope is created; the fader and pan stay as they were (reported as fader_db_before and fader_db_after), so the level heard is envelope plus fader. Use set_envelope_active to switch the envelope on or off.
 
 | Argument | Type | Description |
 |---|---|---|
 | `clear` | boolean | Delete the existing points first (default true). |
+| `end` | number | Replace only the points up to this time in seconds (inclusive). |
 | `envelope` (required) | value | `Volume` or `Pan` (created and shown if it does not exist), or, with `fx`, the parameter name or index. |
 | `fx` | integer | FX index when the envelope belongs to an FX parameter. |
+| `item` | integer | Item index on the track: write an envelope of its active take (with `fx`, of a take FX). Point times then count from the item start. |
 | `points` (required) | array |  |
+| `start` | number | Replace only the points from this time in seconds (inclusive). |
 | `track` (required) | integer |  |
 
 ## `set_eq_band`

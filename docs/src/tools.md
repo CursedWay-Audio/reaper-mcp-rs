@@ -310,6 +310,12 @@ for one FX parameter. `list_track_envelopes` lists volume, trim, pan, width, mut
 envelopes with their state and range; `set_envelope_active` switches one on or off without
 deleting it, and `delete_envelope` removes a track or FX parameter envelope with its lane.
 
+`get_envelope_points` reads the points of a track, FX parameter or take envelope (`item`, and `fx`
+for a take FX): time, `value_db` for volume or `value` for the rest, `shape` and `tension`, with
+`start`, `end`, `limit` and `offset`. Its result can be given to `set_envelope_points` unchanged.
+A part of the envelope (a time range or a page) carries `start` and `end`, so writing it back
+replaces only that part. Points inside automation items are not returned.
+
 Take envelopes: `set_take_envelope_points` writes the Volume (`value_db`), Pan, Mute or Pitch
 (semitones) envelope of an item's active take, creating it if missing; point times are seconds
 from the item start. `list_take_envelopes` lists them.

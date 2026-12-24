@@ -788,17 +788,17 @@ fake = {
   GetEnvelopePoint = function(env, index)
     local p = env.points[index + 1]
     if not p then return false end
-    return true, p.time, p.value, p.shape, 0, false
+    return true, p.time, p.value, p.shape, p.tension, false
   end,
   DeleteEnvelopePointRange = function(env, from, to)
     for i = #env.points, 1, -1 do
       local t = env.points[i].time
-      if t >= from and t <= to then table.remove(env.points, i) end
+      if t >= from and t < to then table.remove(env.points, i) end
     end
     return true
   end,
-  InsertEnvelopePoint = function(env, time, value, shape)
-    table.insert(env.points, { time = time, value = value, shape = shape })
+  InsertEnvelopePoint = function(env, time, value, shape, tension)
+    table.insert(env.points, { time = time, value = value, shape = shape, tension = tension or 0 })
     return true
   end,
   Envelope_SortPoints = function(env)

@@ -4,6 +4,7 @@
 local S, handlers = ...
 
 local db_to_gain, find_param, fx_name, gain_to_db, get_track_name, resolve_fx, resolve_track, undo = S.db_to_gain, S.find_param, S.fx_name, S.gain_to_db, S.get_track_name, S.resolve_fx, S.resolve_track, S.undo
+local fx_envelope, resolve_chain = S.fx_envelope, S.resolve_chain
 
 -- Automation envelopes of a track and everything that sets the level after its FX chain.
 -- The track volume envelope and the fader act after the plugins, so they move the
@@ -119,43 +120,48 @@ local function create_track_envelope(track, name, command)
   return env, gain_to_db(volume), gain_to_db(reaper.GetMediaTrackInfo_Value(track, "D_VOL"))
 end
 
--- Replaces (or, with clear = false, adds to) the points of a track envelope ("Volume", "Pan", ...)
--- or of an FX parameter envelope (give fx and the parameter as `envelope`). For Volume give
--- value_db; for the others give value (the envelope's own range).
-handlers.set_envelope_points = function(args)
-  local track = resolve_track(args.track)
-  if type(args.points) ~= "table" then error("points must be a list of {time, value} or {time, value_db}") end
-  local env, command
-  if args.fx ~= nil then
-    local fx = resolve_fx(track, args.fx)
-    env = reaper.GetFXEnvelope(track, fx, find_param(track, fx, args.envelope), true)
-  else
-    if type(args.envelope) ~= "string" then error("envelope must be a name such as Volume or Pan") end
-    env = reaper.GetTrackEnvelopeByName(track, args.envelope)
-    if not env then
-      command = NEW_ENVELOPE_COMMANDS[args.envelope]
-      if not command then error("no such envelope on this track: " .. args.envelope) end
+-- Point values ---------------------------------------------------------------------------------
+-- value_db -150 is what a gain of zero reads as, so it writes zero back.
+local SILENCE_DB = -150
+
+-- Checks the points and the replaced range (start, end; both ends included) before anything changes.
+local function check_points(args)
+  if type(args.points) ~= "table" then error("points must be a list of {time, value} or {time, value_db}", 0) end
+  local from, to = args.start, args["end"]
+  for key, bound in pairs({ start = from, ["end"] = to }) do
+    if type(bound) ~= "number" then error(key .. " must be a number of seconds", 0) end
+  end
+  if (from or to) and args.clear == false then error("start and end replace points, so clear cannot be false", 0) end
+  if from and to and from > to then error("start must not be after end", 0) end
+  for i, point in ipairs(args.points) do
+    if type(point.time) ~= "number" or type(point.value_db or point.value) ~= "number" then
+      error("point " .. i .. ": each point needs time and value (or value_db)", 0)
+    end
+    if (from and point.time < from) or (to and point.time > to) then
+      error("point " .. i .. " is outside start..end", 0)
     end
   end
-  return undo("set envelope points", function()
-    local fader_before, fader_after
-    if command then env, fader_before, fader_after = create_track_envelope(track, args.envelope, command) end
-    if args.clear ~= false then reaper.DeleteEnvelopePointRange(env, -1e9, 1e9) end
-    local mode = reaper.GetEnvelopeScalingMode(env)
-    for _, point in ipairs(args.points) do
-      local value = point.value
-      if point.value_db ~= nil then value = reaper.ScaleToEnvelopeMode(mode, db_to_gain(point.value_db)) end
-      if type(point.time) ~= "number" or type(value) ~= "number" then error("each point needs time and value (or value_db)") end
-      reaper.InsertEnvelopePoint(env, point.time, value, point.shape or 0, 0, false, true)
-    end
-    reaper.Envelope_SortPoints(env)
-    return { points = reaper.CountEnvelopePoints(env), fader_db_before = fader_before, fader_db_after = fader_after }
-  end)
 end
 
--- Take envelopes ------------------------------------------------------------------------------
--- The active take's Volume, Pan, Mute and Pitch envelopes. Point times are seconds from the start
--- of the item.
+local function write_points(env, args)
+  if args.clear ~= false then
+    -- DeleteEnvelopePointRange leaves a point at its end time, so step just past it.
+    reaper.DeleteEnvelopePointRange(env, args.start or -1e9, args["end"] and args["end"] + 1e-9 or 1e9)
+  end
+  local mode = reaper.GetEnvelopeScalingMode(env)
+  for _, point in ipairs(args.points) do
+    local value = point.value
+    if point.value_db ~= nil then
+      local gain = point.value_db <= SILENCE_DB and 0 or db_to_gain(point.value_db)
+      value = reaper.ScaleToEnvelopeMode(mode, gain)
+    end
+    reaper.InsertEnvelopePoint(env, point.time, value, point.shape or 0, point.tension or 0, false, true)
+  end
+  reaper.Envelope_SortPoints(env)
+  return reaper.CountEnvelopePoints(env)
+end
+
+-- The take envelope, or with create = true a new one made by its toggle action.
 local TAKE_ENVELOPE_COMMANDS = { Volume = 40693, Pan = 40694, Mute = 40695, Pitch = 41612 }
 
 local function item_take(args)
@@ -167,6 +173,132 @@ local function item_take(args)
   return take, item
 end
 
+local function take_envelope_command(name)
+  local command = TAKE_ENVELOPE_COMMANDS[name]
+  if not command then error("envelope must be Volume, Pan, Mute or Pitch", 0) end
+  return command
+end
+
+local function write_take_points(args)
+  local take, item = item_take(args)
+  local command = take_envelope_command(args.envelope)
+  check_points(args)
+  return undo("set take envelope points", function()
+    local env = reaper.GetTakeEnvelopeByName(take, args.envelope)
+    if not env then
+      -- The take envelope actions work on the selected items.
+      reaper.SelectAllMediaItems(0, false)
+      reaper.SetMediaItemSelected(item, true)
+      reaper.Main_OnCommand(command, 0)
+      env = reaper.GetTakeEnvelopeByName(take, args.envelope)
+      if not env then error("could not create the take " .. args.envelope .. " envelope", 0) end
+    end
+    local count = write_points(env, args)
+    reaper.UpdateItemInProject(item)
+    return { envelope = args.envelope, points = count }
+  end)
+end
+
+-- Replaces (or, with clear = false, adds to) the points of a track envelope ("Volume", "Pan", ...),
+-- of an FX parameter envelope (give fx and the parameter as `envelope`) or, with item, of the
+-- active take. For Volume give value_db; for the others give value (the envelope's own range).
+handlers.set_envelope_points = function(args)
+  if args.item ~= nil and args.fx == nil then return write_take_points(args) end
+  check_points(args)
+  local track = resolve_track(args.track)
+  local env, command, chain, fx, param
+  if args.fx ~= nil then
+    chain = resolve_chain(args)
+    fx = resolve_fx(chain, args.fx)
+    param = find_param(chain, fx, args.envelope)
+  else
+    if type(args.envelope) ~= "string" then error("envelope must be a name such as Volume or Pan") end
+    env = reaper.GetTrackEnvelopeByName(track, args.envelope)
+    if not env then
+      command = NEW_ENVELOPE_COMMANDS[args.envelope]
+      if not command then error("no such envelope on this track: " .. args.envelope) end
+    end
+  end
+  return undo("set envelope points", function()
+    local fader_before, fader_after
+    if command then env, fader_before, fader_after = create_track_envelope(track, args.envelope, command) end
+    if chain then env = fx_envelope(chain, fx, param, true) end
+    if not env then error("could not create the FX envelope") end
+    return { points = write_points(env, args), fader_db_before = fader_before, fader_db_after = fader_after }
+  end)
+end
+
+-- Reading points ------------------------------------------------------------------------------
+local DEFAULT_LIMIT = 1000
+
+local function envelope_to_read(args)
+  local env
+  if args.fx ~= nil then
+    local chain = resolve_chain(args)
+    local fx = resolve_fx(chain, args.fx)
+    env = fx_envelope(chain, fx, find_param(chain, fx, args.envelope), false)
+  elseif args.item ~= nil then
+    local take = item_take(args)
+    take_envelope_command(args.envelope)
+    env = reaper.GetTakeEnvelopeByName(take, args.envelope)
+  else
+    if type(args.envelope) ~= "string" then error("envelope must be a name such as Volume or Pan", 0) end
+    env = reaper.GetTrackEnvelopeByName(resolve_track(args.track), args.envelope)
+  end
+  if not env then error("no such envelope: " .. tostring(args.envelope), 0) end
+  return env
+end
+
+local function unit_of(args)
+  if args.fx ~= nil then return "parameter" end
+  if args.envelope:find("Volume", 1, true) then return "dB" end
+  if args.envelope == "Mute" then return "0/1" end
+  if args.envelope == "Pitch" then return "semitones" end
+  return "-1..1"
+end
+
+-- The points of the envelope itself (not of its automation items) in the shape that
+-- set_envelope_points takes. A result that is not the whole envelope carries start and end, so that
+-- writing it back replaces only what was read.
+handlers.get_envelope_points = function(args)
+  local env = envelope_to_read(args)
+  local from, to = args.start, args["end"]
+  local limit = args.limit and S.require_int(args.limit, "limit", 1) or DEFAULT_LIMIT
+  local offset = args.offset and S.require_int(args.offset, "offset", 0) or 0
+  local unit = unit_of(args)
+  local mode = reaper.GetEnvelopeScalingMode(env)
+  local found = {}
+  for i = 0, reaper.CountEnvelopePoints(env) - 1 do
+    local _, time, value, shape, tension = reaper.GetEnvelopePoint(env, i)
+    if (not from or time >= from) and (not to or time <= to) then
+      local point = { time = time, shape = math.floor(shape), tension = tension }
+      if unit == "dB" then
+        point.value_db = gain_to_db(reaper.ScaleFromEnvelopeMode(mode, value))
+      else
+        point.value = value
+      end
+      found[#found + 1] = point
+    end
+  end
+  if offset > 0 and offset >= #found then error("offset is past the last point (" .. #found .. " points)", 0) end
+  local last = math.min(offset + limit, #found)
+  -- Points that share a time stay on one page: writing a page back replaces its whole time span.
+  while last > 0 and last < #found and found[last + 1].time == found[last].time do last = last + 1 end
+  local points = {}
+  for i = offset + 1, last do points[#points + 1] = found[i] end
+  if offset > 0 or last < #found then
+    from, to = points[1].time, points[#points].time
+  end
+  return {
+    track = args.track, item = args.item, fx = args.fx, envelope = args.envelope, unit = unit,
+    total = #found, offset = offset, next_offset = last < #found and last or nil,
+    start = from, ["end"] = to, points = points,
+  }
+end
+
+-- Take envelopes ------------------------------------------------------------------------------
+-- The active take's Volume, Pan, Mute and Pitch envelopes. Point times are seconds from the start
+-- of the item.
 handlers.list_take_envelopes = function(args)
   local take = item_take(args)
   local envelopes = {}
@@ -178,36 +310,7 @@ handlers.list_take_envelopes = function(args)
   return envelopes
 end
 
-handlers.set_take_envelope_points = function(args)
-  local take, item = item_take(args)
-  local command = TAKE_ENVELOPE_COMMANDS[args.envelope]
-  if not command then error("envelope must be Volume, Pan, Mute or Pitch", 0) end
-  if type(args.points) ~= "table" then error("points must be a list of {time, value} or {time, value_db}", 0) end
-  return undo("set take envelope points", function()
-    local env = reaper.GetTakeEnvelopeByName(take, args.envelope)
-    if not env then
-      -- The take envelope actions work on the selected items.
-      reaper.SelectAllMediaItems(0, false)
-      reaper.SetMediaItemSelected(item, true)
-      reaper.Main_OnCommand(command, 0)
-      env = reaper.GetTakeEnvelopeByName(take, args.envelope)
-      if not env then error("could not create the take " .. args.envelope .. " envelope", 0) end
-    end
-    if args.clear ~= false then reaper.DeleteEnvelopePointRange(env, -1e9, 1e9) end
-    local mode = reaper.GetEnvelopeScalingMode(env)
-    for i, point in ipairs(args.points) do
-      local value = point.value
-      if point.value_db ~= nil then value = reaper.ScaleToEnvelopeMode(mode, db_to_gain(point.value_db)) end
-      if type(point.time) ~= "number" or type(value) ~= "number" then
-        error("point " .. i .. " needs time and value (or value_db)", 0)
-      end
-      reaper.InsertEnvelopePoint(env, point.time, value, point.shape or 0, 0, false, true)
-    end
-    reaper.Envelope_SortPoints(env)
-    reaper.UpdateItemInProject(item)
-    return { envelope = args.envelope, points = reaper.CountEnvelopePoints(env) }
-  end)
-end
+handlers.set_take_envelope_points = function(args) return write_take_points(args) end
 
 -- Automation items ----------------------------------------------------------------------------
 -- On a track envelope ("Volume", "Pan" ...) or an FX parameter envelope (fx and the parameter as

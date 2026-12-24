@@ -10,7 +10,7 @@ local M = { LIMIT = 200 }
 local READS = [[
 analyze_audio analyze_item analyze_track check_stems compare_audio describe_track diff_mixer_snapshots
 discover_drum_map find_silence format_fx_param get_action_state get_eq_bands get_ext_state
-get_fx_pins get_grid get_markers_at get_param_modulation get_project_info get_project_notes
+get_envelope_points get_fx_pins get_grid get_markers_at get_param_modulation get_project_info get_project_notes
 get_region_render_matrix get_render_settings get_selection get_tempo_map get_track
 get_track_groups get_track_meters get_transport health inspect_reaper_windows
 list_automation_items list_fx list_fx_param_choices list_fx_params list_fx_presets list_fx_tree
