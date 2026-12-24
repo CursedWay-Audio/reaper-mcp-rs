@@ -195,6 +195,17 @@ Copy items (MIDI and audio) from a track of one open project tab to a track of a
 | `source_project` (required) | integer | Project tab to copy from (index from `list_projects`). |
 | `source_track` (required) | integer | Zero-based index of the track in that project. |
 
+## `copy_tracks`
+
+Copy tracks of one open project tab to the end of another, by tab index, without switching tabs: name, color, folder structure (a folder comes with its children), fader, pan, FX with their state, envelopes, items (files by full path) and the sends between the copied tracks. Sends to or from tracks that are not copied are listed in skipped_sends; what cannot be copied (automation items, automation on receives, freeze data) is named in warnings. Pass copy_tempo_map when the destination's tempo differs.
+
+| Argument | Type | Description |
+|---|---|---|
+| `copy_tempo_map` | boolean | Replace the destination's tempo and time-signature markers with the source's first (default false). |
+| `dest_project` (required) | integer | Project tab to copy to; may equal `source_project`. |
+| `source_project` (required) | integer | Project tab to copy from (index from `list_projects`). |
+| `tracks` (required) | array | Zero-based indexes of the tracks to copy; a folder track brings everything inside it. |
+
 ## `create_click_track`
 
 Create a MIDI click source on a track from the project's tempo map and time signatures. The MIDI notes need an instrument to produce audio. Clicks use MIDI channel 10; downbeats use a higher pitch and velocity. start_bar is 1-based (1-100000) and defaults to 1; bars must be 1-512.

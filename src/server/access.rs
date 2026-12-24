@@ -20,6 +20,7 @@ impl ReaperMcp {
             + Self::transport_router()
             + Self::takes_router()
             + Self::listing_router()
+            + Self::transfer_router()
             + Self::markers_router()
             + Self::midi_router()
             + Self::automation_router()

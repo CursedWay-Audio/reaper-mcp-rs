@@ -310,6 +310,12 @@ left alone. All operations act on every note of the item and report how many not
 by one more `offset_seconds` (default: the block's length, so the copies follow it back to back); takes,
 MIDI, fades and FX are kept.
 
+`copy_tracks` copies tracks of one open project tab to the end of another, without switching tabs: name,
+color, folder structure (a folder comes with its children), fader, pan, FX with their state, envelopes,
+items and the sends between the copied tracks. Sends to or from tracks that are not copied are listed in
+`skipped_sends`; automation items, automation on receives and freeze data are not copied and are named in
+`warnings`. `copy_tempo_map` works as in `copy_items`.
+
 `copy_items` copies items (MIDI and audio) from a track of one open project tab to a track of another,
 by tab index (`list_projects`), without switching tabs: position, length, takes, notes, CC, fades and
 time base are kept. Notes are stored in quarter notes, so when the tempos differ the copy sounds at other

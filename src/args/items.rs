@@ -288,3 +288,17 @@ pub(crate) struct GlueItemsArgs {
     /// Zero-based indexes of the items to glue (`list_items`).
     pub(crate) items: Vec<i32>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct CopyTracksArgs {
+    /// Project tab to copy from (index from `list_projects`).
+    pub(crate) source_project: i32,
+    /// Project tab to copy to; may equal `source_project`.
+    pub(crate) dest_project: i32,
+    /// Zero-based indexes of the tracks to copy; a folder track brings everything inside it.
+    pub(crate) tracks: Vec<i32>,
+    /// Replace the destination's tempo and time-signature markers with the source's first
+    /// (default false).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) copy_tempo_map: Option<bool>,
+}

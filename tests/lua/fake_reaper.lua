@@ -8,8 +8,17 @@
 local bridge_path, max_seconds = arg[1], tonumber(arg[2] or "30")
 local ipc_dir = assert(os.getenv("REAPER_MCP_DIR"), "REAPER_MCP_DIR must be set")
 
-local project = { tracks = {}, markers = {}, tempos = {}, dirty = false, next_guid = 1, info = {},
-  undo = {}, redo = {}, play_state = 0, cursor = 0, ["repeat"] = false }
+local fake_tracks = {}
+local function new_project()
+  return { tracks = {}, markers = {}, tempos = {}, dirty = false, next_guid = 1, info = {},
+    undo = {}, redo = {}, play_state = 0, cursor = 0, ["repeat"] = false }
+end
+-- The open project tabs; `project` is the active one. Functions that take a project accept a tab
+-- table, or 0 for the active one.
+local project = new_project()
+local projects = { project }
+local function resolve_project(p) return type(p) == "table" and p.tracks and p or project end
+local next_fake_guid = 0
 local master = { name = "MASTER", guid = "{MASTER}", info = { IP_TRACKNUMBER = -1, D_VOL = 1 },
   fx = {}, sends = {}, items = {}, envelopes = {}, note_names = {}, selected = false }
 
@@ -107,9 +116,18 @@ local function fx_at(track, address)
 end
 
 local function index_of(track)
-  for i, candidate in ipairs(project.tracks) do
-    if candidate == track then return i end
+  for _, tab in ipairs(projects) do
+    for i, candidate in ipairs(tab.tracks) do
+      if candidate == track then return i, tab end
+    end
   end
+end
+
+local function deep_copy(value)
+  if type(value) ~= "table" then return value end
+  local out = {}
+  for k, v in pairs(value) do out[k] = deep_copy(v) end
+  return out
 end
 
 -- Fake plugins. Each parameter has a normalized value and a function that prints it like a plugin does.
@@ -172,7 +190,6 @@ local function fake_action(id)
   for _, action in ipairs(fake_actions) do if action.id == id then return action end end
 end
 
-local project_handle = {}
 local function fake_bpm() return project.tempos[1] and project.tempos[1].bpm or 120 end
 
 -- The files the current render settings write: one per region with "all project regions" bounds,
@@ -271,7 +288,13 @@ fake = {
     local current = project[key] or { 0, 0 }
     return current[1], current[2]
   end,
-  MarkProjectDirty = function() project.dirty = true end,
+  MarkProjectDirty = function(p) resolve_project(p).dirty = true end,
+  genGuid = function()
+    next_fake_guid = next_fake_guid + 1
+    return string.format("{ABCDABCD-0000-4000-8000-%012d}", next_fake_guid)
+  end,
+  SelectProjectInstance = function(p) project = p end,
+  InsertTrackInProject = function(p, index) table.insert(resolve_project(p).tracks, index + 1, new_track()) end,
   IsProjectDirty = function() return project.dirty and 1 or 0 end,
   PreventUIRefresh = function() end,
   TrackList_AdjustWindows = function() end,
@@ -279,8 +302,8 @@ fake = {
   UpdateTimeline = function() end,
 
   -- Tracks.
-  CountTracks = function() return #project.tracks end,
-  GetTrack = function(_, index) return project.tracks[index + 1] end,
+  CountTracks = function(p) return #resolve_project(p).tracks end,
+  GetTrack = function(p, index) return resolve_project(p).tracks[index + 1] end,
   GetMasterTrack = function() return master end,
   -- &1: the master is shown in the track list; &2: it is hidden in the mixer. B_SHOWINTCP and
   -- B_SHOWINMIXER do nothing for it. A new project shows it in the mixer only.
@@ -292,8 +315,9 @@ fake = {
   end,
   InsertTrackAtIndex = function(index) table.insert(project.tracks, index + 1, new_track()) end,
   DeleteTrack = function(track)
-    table.remove(project.tracks, assert(index_of(track), "unknown track"))
-    for _, other in ipairs(project.tracks) do
+    local at, tab = index_of(track)
+    table.remove(tab.tracks, assert(at, "unknown track"))
+    for _, other in ipairs(tab.tracks) do
       for i = #other.sends, 1, -1 do
         if other.sends[i].dest == track then table.remove(other.sends, i) end
       end
@@ -341,13 +365,45 @@ fake = {
   -- Track chunks, selection and actions.
   GetTrackStateChunk = function(track)
     if track.chunk and not next(track_envelopes(track)) then return true, track.chunk end
-    local parts = { "<TRACK\n  NAME \"" .. track.name .. "\"\n" }
+    -- The FAKETRACK line names a snapshot that SetTrackStateChunk restores on another track. Items
+    -- and receives are written the way REAPER writes them, so a copier has to take them out.
+    fake_tracks[#fake_tracks + 1] = track
+    local parts = { "<TRACK " .. track.guid .. "\n  NAME \"" .. track.name .. "\"\n  TRACKID " .. track.guid
+      .. "\n  FAKETRACK " .. #fake_tracks .. "\n" }
+    local _, tab = index_of(track)
+    for index, other in ipairs(tab and tab.tracks or {}) do
+      for _, send in ipairs(other.sends) do
+        if send.dest == track then parts[#parts + 1] = "  AUXRECV " .. (index - 1) .. " 0\n" end
+      end
+    end
+    for _, item in ipairs(track.items) do
+      local _, chunk = fake.GetItemStateChunk(item)
+      parts[#parts + 1] = chunk
+    end
     for _, env in ipairs(track_envelopes(track)) do parts[#parts + 1] = envelope_chunk(env) end
     parts[#parts + 1] = ">\n"
     return true, table.concat(parts)
   end,
   -- Like REAPER, an envelope whose block is missing from the new chunk is gone.
   SetTrackStateChunk = function(track, chunk)
+    local source = fake_tracks[tonumber(chunk:match("FAKETRACK (%d+)"))]
+    if source and source ~= track then
+      for _, key in ipairs({ "name", "info", "fx", "envelopes", "note_names" }) do track[key] = deep_copy(source[key]) end
+      for _, env in ipairs(track_envelopes(track)) do
+        env.ai = {}
+      end
+      for id in chunk:gmatch("FAKEITEM (%d+)") do
+        fake.SetItemStateChunk(fake.AddMediaItemToTrack(track), "FAKEITEM " .. id)
+      end
+      -- As in REAPER, a receive names its source by track index in this project.
+      local _, tab = index_of(track)
+      for index in chunk:gmatch("AUXRECV (%d+)") do
+        local from = tab.tracks[tonumber(index) + 1]
+        if from then fake.CreateTrackSend(from, track) end
+      end
+      track.chunk = nil
+      return true
+    end
     local name = chunk:match('\n%s*NAME%s+"([^"]*)"')
     if name then track.name = name end
     track.note_names = {}
@@ -403,6 +459,10 @@ fake = {
   Main_OnCommand = function(command)
     local action = fake_action(command)
     if action and action.toggle then action.toggle = 1 - action.toggle end
+    if command == 40859 then
+      project = new_project()
+      projects[#projects + 1] = project
+    end
     if command == 40270 then
       for _, track in ipairs(project.tracks) do
         for _, item in ipairs(track.items) do
@@ -1260,10 +1320,11 @@ fake = {
   -- Project info, tempo map and time conversion.
   GetProjectName = function() return "fake-project.rpp" end,
   Master_GetPlayRate = function() return project.play_rate or 1 end,
-  -- One open project tab: the fake has no second project, so copy_items tests copy between tracks.
+  -- Project tabs (see `projects`).
   EnumProjects = function(index)
-    if index and index >= 1 then return nil end
-    return project_handle, project.path or "/fake/project.rpp"
+    local tab = (index == nil or index < 0) and project or projects[index + 1]
+    if not tab then return nil end
+    return tab, tab.path or "/fake/project.rpp"
   end,
   -- Opening a project only remembers its path: the fake does not parse .rpp files.
   Main_openProject = function(path) project.path = path:gsub("^noprompt:", "") end,
@@ -1368,15 +1429,16 @@ fake = {
     end
     project.matrix[region] = row
   end,
-  CountTempoTimeSigMarkers = function() return #project.tempos end,
-  DeleteTempoTimeSigMarker = function(_, index) return table.remove(project.tempos, index + 1) ~= nil end,
-  SetTempoTimeSigMarker = function(_, _, time, _, _, bpm, numerator, denominator)
-    table.insert(project.tempos, { time = time, bpm = bpm, num = numerator, den = denominator })
-    table.sort(project.tempos, function(a, b) return a.time < b.time end)
+  CountTempoTimeSigMarkers = function(p) return #resolve_project(p).tempos end,
+  DeleteTempoTimeSigMarker = function(p, index) return table.remove(resolve_project(p).tempos, index + 1) ~= nil end,
+  SetTempoTimeSigMarker = function(p, _, time, _, _, bpm, numerator, denominator)
+    local tempos = resolve_project(p).tempos
+    table.insert(tempos, { time = time, bpm = bpm, num = numerator, den = denominator })
+    table.sort(tempos, function(a, b) return a.time < b.time end)
     return true
   end,
-  GetTempoTimeSigMarker = function(_, index)
-    local m = project.tempos[index + 1]
+  GetTempoTimeSigMarker = function(p, index)
+    local m = resolve_project(p).tempos[index + 1]
     if not m then return false end
     return true, m.time, 0, 0, m.bpm, m.num, m.den, false
   end,
