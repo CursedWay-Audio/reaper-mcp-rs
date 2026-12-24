@@ -294,3 +294,23 @@ pub(crate) struct FxChainRef {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) item: Option<i32>,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub(crate) struct ListFxParamsArgs {
+    #[serde(flatten)]
+    pub(crate) fx: FxRef,
+    /// Return at most this many parameters (default 200). When parameters remain, `next_offset`
+    /// says where to continue.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) limit: Option<u32>,
+    /// Skip this many parameters first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) offset: Option<u32>,
+    /// Only parameters whose name contains this text (any case).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    /// Return each parameter as an array `[index, name, normalized, formatted, min, max]` (the
+    /// field names come once in `columns`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) compact: Option<bool>,
+}

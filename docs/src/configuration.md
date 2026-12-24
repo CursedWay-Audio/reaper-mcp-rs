@@ -11,6 +11,8 @@
 | `REAPER_MCP_READ_ONLY` | server | `1` offers only the tools that change nothing (lists, reads, analysis). Off by default. |
 | `REAPER_MCP_ALLOW_ACTIONS` | server | `0` hides and refuses `run_action` and `set_action_state`. On by default. |
 | `REAPER_MCP_PROFILE` | server | `mixing`, `midi`, `render`, `analysis` or `full` (default). A profile offers a core set (`health`, `batch`, `list_tracks`, `undo`, ...) and the tools of its area; the rest are not registered, so their schemas cost no tokens. An unknown name falls back to `full`; `health` reports it as `tools.profile_error`. |
+| `REAPER_MCP_TRACKS_PAGE_SIZE` | server | Tracks `list_tracks` returns when the call gives no `limit` (default 50). |
+| `REAPER_MCP_FX_PARAMS_PAGE_SIZE` | server | Parameters `list_fx_params` returns when the call gives no `limit` (default 200). |
 | `REAPER_MCP_DISABLED_TOOLS` | server | Tool names separated by commas, hidden on top of the profile (for example `run_action,render_project`). |
 
 `health` reports the active profile, the disabled tools and the number of tools offered under `tools`. A call to a

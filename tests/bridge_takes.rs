@@ -296,8 +296,7 @@ fn explode_takes_across_tracks_adds_a_track_per_extra_take() {
     );
     assert_eq!(result["tracks_added"], 1);
     assert_eq!(
-        reaper
-            .ok("list_tracks", json!({}))
+        reaper.ok("list_tracks", json!({}))["tracks"]
             .as_array()
             .unwrap()
             .len(),

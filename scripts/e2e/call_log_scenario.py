@@ -49,10 +49,10 @@ client.ok("set_project_notes", {"notes": ""})
 
 
 def check_paused(label):
-    tracks = len(client.ok("list_tracks") or [])
+    tracks = len(client.tracks())
     done, error = client.call("create_track", {"name": "while paused"})
     check(f"{label}: a change is refused", not done and "paused" in str(error), error)
-    check(f"{label}: reading still works, nothing changed", len(client.ok("list_tracks") or []) == tracks)
+    check(f"{label}: reading still works, nothing changed", len(client.tracks()) == tracks)
     check(f"{label}: the refusal is logged", ["refused", "create_track"] in [[e[1], e[3]] for e in entries()[-3:]])
 
 
@@ -100,7 +100,7 @@ if sys.platform.startswith("linux") and shutil.which("xdotool"):
     xdotool("mouseup", "1")
     check("window: the button resumes", wait_for(lambda: not os.path.exists(paused_path)))
     client.ok("create_track", {"name": "after resume"})
-    client.ok("delete_track", {"track": len(client.ok("list_tracks") or []) - 1})
+    client.ok("delete_track", {"track": len(client.tracks()) - 1})
     xdotool("windowfocus", window)
     xdotool("key", "--window", window, "Escape")
     check("window: Esc closes it", wait_for(lambda: not windows()), windows())

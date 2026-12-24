@@ -129,6 +129,13 @@ FAKE_PLUGINS = {
   },
 }
 
+-- A plugin with very many parameters, for the paging tests.
+FAKE_PLUGINS.Big = {}
+for i = 1, 4000 do
+  FAKE_PLUGINS.Big[i] = { name = string.format("Macro control number %04d", i), default = 0.5,
+    format = function(v) return string.format("%.1f %%", v * 100) end }
+end
+
 -- Global ExtState, by "section/key".
 local fake_snapshots = {}
 local fake_ext = {}
@@ -268,7 +275,16 @@ fake = {
     end
   end,
   GetTrackGUID = function(track) return track.guid end,
-  GetParentTrack = function() return nil end,
+  -- The nearest folder still open before the track, from the I_FOLDERDEPTH values.
+  GetParentTrack = function(track)
+    local open = {}
+    for _, other in ipairs(project.tracks) do
+      if other == track then return open[#open] end
+      local depth = other.info.I_FOLDERDEPTH or 0
+      if depth > 0 then open[#open + 1] = other end
+      for _ = 1, -depth do open[#open] = nil end
+    end
+  end,
   GetSetMediaTrackInfo_String = function(track, key, value, set)
     local lane = key:match("^P_LANENAME:(%d+)$")
     if lane then return true, tostring(tonumber(lane) + 1) end

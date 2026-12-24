@@ -106,7 +106,9 @@ the steps, for example `MCP: rename track`, so an agent can take back its own ed
 
 `list_tracks`, `get_track`, `create_track`, `rename_track`, `delete_track`, and `set_track` for the
 fader in dB, pan, mute, solo, phase, master send, channel count and the whole FX chain's enable
-state. `describe_track` shows everything that sets the level and sound of one track (fader, pan, FX
+state. `list_tracks` returns pages (`limit`, `offset`, `next_offset`; 50 tracks by default) so that a big project
+fits an MCP client's result size; `name` filters by a part of the name, `folder` keeps the tracks inside one folder
+track, and `compact` returns arrays with fewer fields. `describe_track` shows everything that sets the level and sound of one track (fader, pan, FX
 chain with pin mappings, envelopes, sends, receives) and notes what acts after the plugins, for
 example an active volume envelope that shifts a limiter's ceiling.
 
@@ -153,6 +155,8 @@ guitar amp sound"; a whole group with its tracks, routing and FX is a track temp
 
 `list_fx`, `add_fx`, `remove_fx`, `move_fx`, `set_fx_enabled`, presets with `list_fx_presets` (names
 every preset and leaves the plugin as it was) and `set_fx_preset`, and pin mappings with `get_fx_pins` and `set_fx_pins`.
+
+`list_fx_params` returns pages the same way (200 parameters by default) with a `name` filter and `compact`.
 
 Parameters: `list_fx_params`, `set_fx_param` and `set_fx_params` (several in one undo step). A
 parameter is found by index, exact name or a case-insensitive part of the name, and set by

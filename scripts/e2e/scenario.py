@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mcp_client import call, check, finish, ok, start  # noqa: E402
+from mcp_client import call, check, finish, ok, start, tracks  # noqa: E402
 
 server, ipc, work = sys.argv[1:4]
 tools = start(server, ipc)
@@ -23,7 +23,7 @@ ok("create_track", {"name": "Synth"})
 ok("create_track", {"name": "Bass"})
 track = ok("set_track", {"track": 1, "volume_db": -6, "pan": -0.25}) or {}
 check("fader is -6 dB", abs(track.get("volume_db", 0) + 6) < 0.01, track.get("volume_db"))
-names = [t["name"] for t in ok("list_tracks") or []]
+names = [t["name"] for t in tracks()]
 check("tracks are Synth, Bass", names == ["Synth", "Bass"], names)
 
 # Track color and recording (#18).
@@ -379,10 +379,10 @@ check("repeat is on", state.get("repeat") is True, state.get("repeat"))
 ok("rename_track", {"index": 1, "name": "Renamed"})
 undone = ok("undo") or {}
 check("undo names the step", undone.get("undone") == ["MCP: rename track"], undone)
-names = [t["name"] for t in ok("list_tracks") or []]
+names = [t["name"] for t in tracks()]
 check("undo restored the track name", names[1:2] == ["Bass"], names)
 ok("redo")
-names = [t["name"] for t in ok("list_tracks") or []]
+names = [t["name"] for t in tracks()]
 check("redo applied it again", names[1:2] == ["Renamed"], names)
 ok("undo")
 

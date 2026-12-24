@@ -694,7 +694,7 @@ fn measure_rename(reaper: &FakeReaper, min: f64, max: f64) -> Value {
 }
 
 fn track_name(reaper: &FakeReaper) -> String {
-    reaper.ok("list_tracks", json!({}))[0]["name"]
+    reaper.ok("list_tracks", json!({}))["tracks"][0]["name"]
         .as_str()
         .unwrap()
         .to_string()

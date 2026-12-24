@@ -782,12 +782,16 @@ List the distinct texts a choice parameter can show (shapes, modes, styles) with
 
 ## `list_fx_params`
 
-List all parameters of an FX with names, normalized values and formatted values (real units).
+List the parameters of an FX with names, normalized values and formatted values (real units). Returns 200 parameters by default; `next_offset` is set when more remain. `name` filters by a part of the name. `compact` returns each parameter as an array.
 
 | Argument | Type | Description |
 |---|---|---|
+| `compact` | boolean | Return each parameter as an array `[index, name, normalized, formatted, min, max]` (the field names come once in `columns`). |
 | `fx` (required) | integer | Zero-based FX index from `list_fx`. |
 | `item` | integer | Item index on the track: work on the FX of its active take instead of the track's. |
+| `limit` | integer | Return at most this many parameters (default 200). When parameters remain, `next_offset` says where to continue. |
+| `name` | string | Only parameters whose name contains this text (any case). |
+| `offset` | integer | Skip this many parameters first. |
 | `track` (required) | integer | Zero-based track index; -1 is the master track. |
 
 ## `list_fx_presets`
@@ -950,9 +954,15 @@ List the fixed item lanes of a track: per lane its name, whether it plays and th
 
 ## `list_tracks`
 
-List current REAPER tracks with zero-based indexes, names, GUIDs, and volume.
+List REAPER tracks with zero-based indexes, names, GUIDs, volume and more. Returns 50 tracks by default; `next_offset` is set when more remain. `name` filters by a part of the name, `folder` keeps the tracks inside one folder track. `compact` returns each track as an array with fewer fields.
 
-No arguments.
+| Argument | Type | Description |
+|---|---|---|
+| `compact` | boolean | Return each track as an array `[index, name, guid, parent_index, folder_depth, volume_db, pan, mute, solo, fx_count, item_count]` (the field names come once in `columns`). |
+| `folder` | integer | Only the tracks inside this folder track (its index), at any depth. |
+| `limit` | integer | Return at most this many tracks (default 50). When tracks remain, `next_offset` says where to continue. |
+| `name` | string | Only tracks whose name contains this text (any case). |
+| `offset` | integer | Skip the tracks before this index. |
 
 ## `measure_change`
 

@@ -164,6 +164,10 @@ try {
     Write-Host '== remaining tools scenario'
     if ((Invoke-Python (Join-Path $scenarios 'tools_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
 
+    Write-Host '== paged lists scenario'
+    New-Item -ItemType Directory -Force -Path (Join-Path $work 'paging') | Out-Null
+    if ((Invoke-Python (Join-Path $scenarios 'paging_scenario.py') $server $ipc (Join-Path $work 'paging')) -ne 0) { $status = 1 }
+
     Write-Host '== projects that open a blocking window'
     if ((Invoke-Python (Join-Path $scenarios 'dialogs_scenario.py') $server $ipc (Join-Path $work 'tools')) -ne 0) { $status = 1 }
 

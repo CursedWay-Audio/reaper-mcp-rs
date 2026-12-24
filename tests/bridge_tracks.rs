@@ -171,7 +171,7 @@ fn get_track_rejects_a_missing_track_field() {
 fn list_tracks_keeps_creation_order() {
     let reaper = reaper!();
     reaper.tracks(&["One", "Two", "Three"]);
-    let tracks = reaper.ok("list_tracks", json!({}));
+    let tracks = reaper.ok("list_tracks", json!({}))["tracks"].clone();
     assert_eq!(names(&tracks), ["One", "Two", "Three"]);
     assert_eq!(tracks[2]["index"], 2);
 }
@@ -319,7 +319,7 @@ fn folder_depth_shows_up_in_list_tracks() {
     reaper.tracks(&["Folder", "Child"]);
     reaper.ok("set_track_folder_depth", json!({"index": 0, "depth": 1}));
     reaper.ok("set_track_folder_depth", json!({"index": 1, "depth": -1}));
-    let tracks = reaper.ok("list_tracks", json!({}));
+    let tracks = reaper.ok("list_tracks", json!({}))["tracks"].clone();
     assert_eq!(tracks[0]["folder_depth"], 1);
     assert_eq!(tracks[1]["folder_depth"], -1);
 }
@@ -330,7 +330,10 @@ fn move_track_to_the_end_reorders_the_others_up() {
     reaper.tracks(&["A", "B", "C"]);
     let moved = reaper.ok("move_track", json!({"index": 0, "before_index": 3}));
     assert_eq!(moved["index"], 2);
-    assert_eq!(names(&reaper.ok("list_tracks", json!({}))), ["B", "C", "A"]);
+    assert_eq!(
+        names(&reaper.ok("list_tracks", json!({}))["tracks"]),
+        ["B", "C", "A"]
+    );
 }
 
 #[test]
@@ -339,7 +342,10 @@ fn move_track_to_the_front_puts_it_first() {
     reaper.tracks(&["A", "B", "C"]);
     let moved = reaper.ok("move_track", json!({"index": 2, "before_index": 0}));
     assert_eq!(moved["index"], 0);
-    assert_eq!(names(&reaper.ok("list_tracks", json!({}))), ["C", "A", "B"]);
+    assert_eq!(
+        names(&reaper.ok("list_tracks", json!({}))["tracks"]),
+        ["C", "A", "B"]
+    );
 }
 
 #[test]
@@ -398,7 +404,10 @@ fn delete_track_with_children_removes_the_whole_folder() {
     let deleted = reaper.ok("delete_track", json!({"track": 0, "with_children": true}));
     assert_eq!(deleted["deleted"], json!(["Folder", "A", "B"]));
     assert_eq!(deleted["track_count"], 1);
-    assert_eq!(names(&reaper.ok("list_tracks", json!({}))), ["Other"]);
+    assert_eq!(
+        names(&reaper.ok("list_tracks", json!({}))["tracks"]),
+        ["Other"]
+    );
 }
 
 #[test]
@@ -659,7 +668,7 @@ fn create_multiout_tracks_adds_one_track_and_send_per_output() {
     assert_eq!(result["channels_before"], 2);
     assert_eq!(result["channels"], 4);
     assert_eq!(
-        names(&reaper.ok("list_tracks", json!({}))),
+        names(&reaper.ok("list_tracks", json!({}))["tracks"]),
         ["Kontakt", "Kick", "Snare", "Last"]
     );
     let sends = reaper.ok("list_sends", json!({"track": 0}));
@@ -678,7 +687,7 @@ fn create_multiout_tracks_with_a_folder_wraps_the_new_tracks() {
         json!({"track": 0, "folder": "Drums", "outputs": [{"name": "Kick", "source_channel": 0}]}),
     );
     assert_eq!(result["folder"]["name"], "Drums");
-    let tracks = reaper.ok("list_tracks", json!({}));
+    let tracks = reaper.ok("list_tracks", json!({}))["tracks"].clone();
     assert_eq!(names(&tracks), ["Kontakt", "Drums", "Kick"]);
     assert_eq!(tracks[1]["folder_depth"], 1);
     assert_eq!(tracks[2]["folder_depth"], -1);
