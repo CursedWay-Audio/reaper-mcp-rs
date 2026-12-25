@@ -134,7 +134,6 @@ if __name__ == "__main__":
     # The rate of a project that never set one: REAPER picks it and writes it into the settings.
     ok("new_project_tab")
     fresh = os.path.join(work, "Unset.rpp")
-    ok("save_project", {"path": fresh})
     ok("create_track", {"name": "Unset"})
     ok("insert_media", {"track": 0, "path": clip, "position": 0})
     untouched = ok("get_render_settings")
@@ -144,18 +143,15 @@ if __name__ == "__main__":
     check("a new project: the result states the rate of the file", result.get("sample_rate") == actual, (actual, result))
     after = ok("get_render_settings")
     check("a new project: no render rate is left behind", after == untouched, (untouched, after))
+    # The tab becomes this run's own file, so it closes; then back to the Formats tab.
+    ok("save_project", {"path": fresh, "switch": True})
     listed = ok("list_projects") or {}
     listed = listed.get("projects", listed) if isinstance(listed, dict) else listed
     spare = next((p.get("index") for p in listed if (p.get("path") or "").endswith("Unset.rpp")), None)
-    if spare is not None:
-        ok("open_project", {"path": fresh, "discard_unsaved": True})
-        ok("switch_project", {"index": 0})
+    home = next((p.get("index") for p in listed if (p.get("path") or "").endswith("Formats.rpp")), None)
+    if spare is not None and home is not None:
+        ok("switch_project", {"index": home})
         ok("close_project_tab", {"index": spare})
-        projects = ok("list_projects") or {}
-        tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects
-        formats = next((p.get("index") for p in tabs if (p.get("path") or "").endswith("Formats.rpp")), None)
-        if formats is not None:
-            ok("switch_project", {"index": formats})
 
     projects = ok("list_projects") or {}
     tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects
