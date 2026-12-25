@@ -43,7 +43,7 @@ end
 -- Fails on output arguments that cannot be rendered, before anything is changed.
 local function check_output(args)
   local rate = args.sample_rate
-  if rate ~= nil and (math.type(math.tointeger(rate)) ~= "integer" or rate < 8000 or rate > 768000) then
+  if rate ~= nil and (type(rate) ~= "number" or math.type(math.tointeger(rate)) ~= "integer" or rate < 8000 or rate > 768000) then
     error("sample_rate must be a whole number of Hz between 8000 and 768000", 0)
   end
   if args.bitrate_kbps ~= nil then

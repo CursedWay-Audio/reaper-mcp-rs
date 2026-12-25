@@ -128,7 +128,7 @@ Check a set of stems (WAV files) before delivery, without REAPER. Give `stems` (
 
 | Argument | Type | Description |
 |---|---|---|
-| `bit_depth` | integer | Bits per sample every file must have (16, 24 or 32); without it the stems are only compared. |
+| `bit_depth` | integer | Bits per sample every file must have (16, 24 or 32; integer and float are not told apart); without it the stems are only compared. |
 | `clip_db` | number | Samples at or above this level in dBFS are reported. Default 0. |
 | `directory` | string | Absolute path of a folder; every .wav file directly in it is a stem (the mix is left out). |
 | `mix` | string | Absolute path of the mix WAV that the stems should add up to. |

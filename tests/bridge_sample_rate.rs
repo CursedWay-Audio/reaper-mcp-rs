@@ -159,9 +159,14 @@ fn every_variant_takes_the_rate_and_states_it() {
 fn a_rate_reaper_cannot_have_is_refused() {
     let reaper = reaper!();
     project(&reaper, 44100);
-    let error = reaper.call_err(
-        "render_stems",
-        json!({"directory": out_dir(&reaper), "tracks": [0], "sample_rate": 100}),
-    );
-    assert!(error.contains("sample_rate"), "{error}");
+    for rate in [json!(100), json!(44100.5), json!("48000"), json!(true)] {
+        let error = reaper.call_err(
+            "render_stems",
+            json!({"directory": out_dir(&reaper), "tracks": [0], "sample_rate": rate}),
+        );
+        assert!(
+            error.contains("sample_rate must be a whole number"),
+            "{rate}: {error}"
+        );
+    }
 }
