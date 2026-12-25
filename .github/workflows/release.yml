@@ -117,7 +117,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2
         with:
           tool: git-cliff@2.14.0
 
@@ -147,7 +147,7 @@ jobs:
           python3 scripts/mcp-registry.py server-json --repo "${{ github.repository }}" \
             --version "${{ needs.plan.outputs.version }}" --dir artifacts > artifacts/server.json
 
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           tag_name: v${{ needs.plan.outputs.version }}
           name: v${{ needs.plan.outputs.version }}
