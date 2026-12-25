@@ -42,6 +42,10 @@ end
 
 -- Fails on output arguments that cannot be rendered, before anything is changed.
 local function check_output(args)
+  local rate = args.sample_rate
+  if rate ~= nil and (math.type(math.tointeger(rate)) ~= "integer" or rate < 8000 or rate > 768000) then
+    error("sample_rate must be a whole number of Hz between 8000 and 768000", 0)
+  end
   if args.bitrate_kbps ~= nil then
     if args.format ~= "mp3" then error("bitrate_kbps is only for mp3", 0) end
     local known = false
@@ -57,6 +61,10 @@ end
 -- restores the previous ones.
 local function use_render_output(args)
   local restore = {}
+  -- Some formats (MP3) set the render sample rate, and so does REAPER itself when it renders a
+  -- project whose rate is not in force, so it is always put back.
+  local saved_rate = reaper.GetSetProjectInfo(0, "RENDER_SRATE", 0, false)
+  restore[#restore + 1] = function() reaper.GetSetProjectInfo(0, "RENDER_SRATE", saved_rate, true) end
   local function set_number(key, value)
     local before = reaper.GetSetProjectInfo(0, key, 0, false)
     reaper.GetSetProjectInfo(0, key, value, true)
@@ -66,19 +74,17 @@ local function use_render_output(args)
     local code = args.format == "mp3" and mp3_config(math.floor(args.bitrate_kbps or MP3_DEFAULT_KBPS))
       or RENDER_FORMATS[args.format] or args.format
     local before = get_project_string("RENDER_FORMAT")
-    -- Some formats (MP3) also set the render sample rate, so that is put back too.
-    local rate = reaper.GetSetProjectInfo(0, "RENDER_SRATE", 0, false)
-    restore[#restore + 1] = function() reaper.GetSetProjectInfo(0, "RENDER_SRATE", rate, true) end
     set_project_string("RENDER_FORMAT", code)
     restore[#restore + 1] = function() set_project_string("RENDER_FORMAT", before) end
   end
+  if args.sample_rate then set_number("RENDER_SRATE", args.sample_rate) end
   if args.mono == true then set_number("RENDER_CHANNELS", 1) end
   if args.tail_seconds ~= nil then
     set_number("RENDER_TAILFLAG", args.tail_seconds > 0 and TAIL_ALL_BOUNDS or 0)
     set_number("RENDER_TAILMS", math.floor(args.tail_seconds * 1000 + 0.5))
   end
   return function()
-    for _, undo_one in ipairs(restore) do undo_one() end
+    for i = #restore, 1, -1 do restore[i]() end
   end
 end
 
@@ -288,6 +294,24 @@ local function render_targets()
   return paths
 end
 
+-- The rate of the written files, and a warning when the project has another one and the caller did
+-- not ask. `render_srate` is the render setting after the render (REAPER fills it in when it picks a
+-- rate itself), 0 = the project's rate. MP3 has no rate above 48000 Hz.
+local function sample_rate_report(requested, render_srate, project_srate, targets)
+  local rate = render_srate > 0 and render_srate or project_srate
+  if rate <= 0 then return nil end
+  if (targets[1] or ""):lower():match("%.mp3$") then rate = math.min(rate, 48000) end
+  rate = math.floor(rate)
+  if requested ~= nil or project_srate <= 0 or rate == math.floor(project_srate) then return rate end
+  return rate, string.format("rendered at %d Hz while the project's sample rate is %d Hz (the saved render settings "
+    .. "or REAPER choose it): give sample_rate to set it for this render", rate, math.floor(project_srate))
+end
+
+local function rendered_rate(args, targets)
+  return sample_rate_report(args.sample_rate, reaper.GetSetProjectInfo(0, "RENDER_SRATE", 0, false),
+    reaper.GetSetProjectInfo(0, "PROJECT_SRATE", 0, false), targets)
+end
+
 local NO_TARGETS = "REAPER did not name the files it writes: old files were not deleted and the written files are not listed"
 
 local function clear_targets(paths)
@@ -346,7 +370,6 @@ handlers.render_project = function(args)
   reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", 0, true)
   local restore_range = use_render_range(args)
   local restore_output = use_render_output(args)
-  if args.sample_rate then reaper.GetSetProjectInfo(0, "RENDER_SRATE", args.sample_rate, true) end
   local targets = render_targets()
   local removed, failed = {}, {}
   if args.overwrite ~= false then removed, failed = clear_targets(targets) end
@@ -354,24 +377,26 @@ handlers.render_project = function(args)
   -- File: Render project, using the most recent render settings, auto-close render dialog
   reaper.Main_OnCommand(42230, 0)
   local elapsed = reaper.time_precise() - started
+  local rate, rate_warning = rendered_rate(args, targets)
+  local settings = render_state()
   restore_range()
   restore_output()
-  local settings = render_state()
   set_project_string("RENDER_FILE", before.file)
   set_project_string("RENDER_PATTERN", before.pattern)
   reaper.GetSetProjectInfo(0, "RENDER_SETTINGS", before.settings, true)
-  reaper.GetSetProjectInfo(0, "RENDER_SRATE", before.sample_rate, true)
   local files, warnings = describe_files(targets)
   for _, path in ipairs(failed) do
     warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path
   end
   if #targets == 0 then warnings[#warnings + 1] = NO_TARGETS end
+  if rate_warning then warnings[#warnings + 1] = rate_warning end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
   for _, text in ipairs(offline_fx_warnings(nil, args.start_seconds, args.end_seconds)) do warnings[#warnings + 1] = text end
   return finish({
     directory = args.directory,
     name = args.name,
     expected_seconds = expected_seconds(args),
+    sample_rate = rate,
     elapsed_seconds = elapsed,
     files = files,
     removed_old_files = removed,
@@ -420,6 +445,7 @@ handlers.render_stems = function(args)
   local started = reaper.time_precise()
   reaper.Main_OnCommand(42230, 0)
   local elapsed = reaper.time_precise() - started
+  local rate, rate_warning = rendered_rate(args, targets)
   restore_range()
   restore_output()
   set_project_string("RENDER_FILE", before.file)
@@ -434,12 +460,14 @@ handlers.render_stems = function(args)
     warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path
   end
   if #targets == 0 then warnings[#warnings + 1] = NO_TARGETS end
+  if rate_warning then warnings[#warnings + 1] = rate_warning end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
   for _, text in ipairs(offline_fx_warnings(feeding_tracks(wanted), args.start_seconds, args.end_seconds)) do warnings[#warnings + 1] = text end
   return finish({
     directory = args.directory,
     tracks = names,
     expected_seconds = expected_seconds(args),
+    sample_rate = rate,
     elapsed_seconds = elapsed,
     files = files,
     removed_old_files = removed,
@@ -486,7 +514,7 @@ handlers.render_variants = function(args)
         render = handlers.render_stems({
           directory = args.directory, tracks = args.tracks, pattern = pattern,
           start_seconds = args.start_seconds, end_seconds = args.end_seconds, format = args.format,
-          bitrate_kbps = args.bitrate_kbps, mono = args.mono, tail_seconds = args.tail_seconds,
+          bitrate_kbps = args.bitrate_kbps, sample_rate = args.sample_rate, mono = args.mono, tail_seconds = args.tail_seconds,
           overwrite = args.overwrite, fresh = args.fresh ~= false,
         }),
       }
@@ -590,6 +618,7 @@ handlers.render_regions = function(args)
   local started = reaper.time_precise()
   reaper.Main_OnCommand(42230, 0)
   local elapsed = reaper.time_precise() - started
+  local rate, rate_warning = rendered_rate(args, targets)
   restore_output()
   set_project_string("RENDER_FILE", before.file)
   set_project_string("RENDER_PATTERN", before.pattern)
@@ -597,10 +626,11 @@ handlers.render_regions = function(args)
   reaper.GetSetProjectInfo(0, "RENDER_BOUNDSFLAG", before_bounds, true)
   local files, warnings = describe_files(targets)
   for _, path in ipairs(failed) do warnings[#warnings + 1] = "could not delete the old file (in use?): " .. path end
+  if rate_warning then warnings[#warnings + 1] = rate_warning end
   for _, text in ipairs(source_warnings) do warnings[#warnings + 1] = text end
   -- With the matrix any track can be rendered, each with or without the master chain.
   if matrix_sources then matrix_sources[reaper.GetMasterTrack(0)] = true end
   for _, text in ipairs(offline_fx_warnings(matrix_sources)) do warnings[#warnings + 1] = text end
-  return { directory = args.directory, elapsed_seconds = elapsed, files = files, removed_old_files = removed,
+  return { directory = args.directory, sample_rate = rate, elapsed_seconds = elapsed, files = files, removed_old_files = removed,
     brought_online = brought, warnings = warnings }
 end

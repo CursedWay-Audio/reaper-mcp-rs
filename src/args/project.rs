@@ -29,6 +29,10 @@ pub(crate) struct CheckStemsArgs {
     pub(crate) mix: Option<String>,
     /// A file with a peak at or below this level in dBFS is silent. Default -90.
     pub(crate) silence_db: Option<f64>,
+    /// Sample rate in Hz every file must have; without it the stems are only compared with each other.
+    pub(crate) sample_rate: Option<u32>,
+    /// Bits per sample every file must have (16, 24 or 32); without it the stems are only compared.
+    pub(crate) bit_depth: Option<u16>,
     /// Samples at or above this level in dBFS are reported. Default 0.
     pub(crate) clip_db: Option<f64>,
     /// The mix differs when a sample is further from the sum than this level in dBFS. Default -60.

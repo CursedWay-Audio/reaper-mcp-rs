@@ -359,7 +359,11 @@ the files they are about to write (`overwrite: false` keeps them), because REAPE
 and writes `NAME-001.wav` next to the old file, which a caller then reads by mistake. The names
 come from REAPER, so they are right for any format and for wildcard patterns. `format` takes
 `pcm16`, `pcm24`, `float32` (WAV), `flac`, `mp3` (`bitrate_kbps`, default 128) or a raw render
-configuration; `mono` and `tail_seconds` change the channels and the tail for this render only. The result
+configuration; `sample_rate`, `mono` and `tail_seconds` change the sample rate, the channels and the
+tail for this render only. The saved render sample rate is not always the project's (in a project
+whose sample rate was never set REAPER renders at 44100 Hz and saves that as the render rate), so
+every render result, `render_regions` included, states the `sample_rate` of the written files and
+warns when it differs from the project's and no `sample_rate` was given. The result also
 lists the written files with their sizes and warns when one is missing. Each written WAV is
 measured (`peak_dbfs`, `seconds`; other formats are marked `not_measured`) and a warning names a file that rendered silent (peak below
 -90 dBFS) or is much shorter than the render range. Before rendering, the items that feed the
@@ -459,6 +463,8 @@ depth, length or channel count unlike that of the other stems; silent files; sam
 stems is not the mix, with the level of the difference and the time of the largest one. A mix with
 processing or a fader move on the master cannot match the sum, so `mix_differs` is expected there.
 The levels are arguments: `silence_db` (default -90), `clip_db` (0) and `mix_difference_db` (-60).
+Files that agree with each other can still be wrong for the delivery: give `sample_rate` and
+`bit_depth` to have every file that differs from them reported.
 
 ## Batches and actions
 

@@ -7,6 +7,7 @@ Works in a new project tab and closes it at the end.
 """
 import math
 import os
+import re
 import struct
 import sys
 import wave
@@ -92,6 +93,69 @@ if __name__ == "__main__":
         check("tail_seconds lengthens the file", abs(seconds - 2.5) < 0.05, seconds)
     after = ok("get_render_settings")
     check("the render settings are put back", after == before, (before, after))
+
+    # A 48 kHz project with a saved render rate of 44100 Hz (#274).
+    ok("set_project_sample_rate", {"sample_rate": 48000})
+    ok("save_project")
+    with open(rpp, encoding="utf-8", errors="surrogateescape") as f:
+        text = f.read()
+    text, changed = re.subn(r"(?m)^(\s*RENDER_FMT \S+ \S+) \S+", r"\1 44100", text)
+    check("the project file has a render rate to change", changed == 1, changed)
+    with open(rpp, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(text)
+    ok("open_project", {"path": rpp, "discard_unsaved": True})
+    saved = ok("get_render_settings") or {}
+    check("the saved render rate is 44100 Hz", saved.get("sample_rate") == 44100, saved)
+    for tool, args, stem in [
+        ("render_project", {"name": "rate"}, "rate"),
+        ("render_stems", {"tracks": [0], "pattern": "rate-$track"}, "rate-Tone"),
+        ("render_regions", {"pattern": "rate-$region"}, "rate-all"),
+    ]:
+        for asked, written in [(None, 44100), (48000, 48000)]:
+            call = dict(args, directory=renders, format="pcm24")
+            if asked:
+                call["sample_rate"] = asked
+            result = ok(tool, call) or {}
+            path = os.path.join(renders, f"{stem}.wav")
+            with wave.open(path) as w:
+                actual = w.getframerate()
+            warnings = [w for w in result.get("warnings", []) if "Hz" in w]
+            check(f"{tool} sample_rate {asked}: the file is {written} Hz", actual == written, actual)
+            check(f"{tool} sample_rate {asked}: the result states it", result.get("sample_rate") == written, result)
+            check(f"{tool} sample_rate {asked}: warns only when not asked",
+                  len(warnings) == (0 if asked else 1), result.get("warnings"))
+    after = ok("get_render_settings")
+    check("the saved render settings are unchanged after renders with a rate", after == saved, (saved, after))
+    stems = ok("check_stems", {"stems": [os.path.join(renders, "rate-Tone.wav")],
+                               "sample_rate": 44100, "bit_depth": 16}) or {}
+    check("check_stems reports REAPER files unlike the expected rate and depth",
+          [p.get("kind") for p in stems.get("problems", [])] == ["sample_rate", "bit_depth"], stems)
+
+    # The rate of a project that never set one: REAPER picks it and writes it into the settings.
+    ok("new_project_tab")
+    fresh = os.path.join(work, "Unset.rpp")
+    ok("save_project", {"path": fresh})
+    ok("create_track", {"name": "Unset"})
+    ok("insert_media", {"track": 0, "path": clip, "position": 0})
+    untouched = ok("get_render_settings")
+    result = ok("render_stems", {"directory": renders, "tracks": [0], "format": "pcm24"}) or {}
+    with wave.open(os.path.join(renders, "Unset.wav")) as w:
+        actual = w.getframerate()
+    check("a new project: the result states the rate of the file", result.get("sample_rate") == actual, (actual, result))
+    after = ok("get_render_settings")
+    check("a new project: no render rate is left behind", after == untouched, (untouched, after))
+    listed = ok("list_projects") or {}
+    listed = listed.get("projects", listed) if isinstance(listed, dict) else listed
+    spare = next((p.get("index") for p in listed if (p.get("path") or "").endswith("Unset.rpp")), None)
+    if spare is not None:
+        ok("open_project", {"path": fresh, "discard_unsaved": True})
+        ok("switch_project", {"index": 0})
+        ok("close_project_tab", {"index": spare})
+        projects = ok("list_projects") or {}
+        tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects
+        formats = next((p.get("index") for p in tabs if (p.get("path") or "").endswith("Formats.rpp")), None)
+        if formats is not None:
+            ok("switch_project", {"index": formats})
 
     projects = ok("list_projects") or {}
     tabs = projects.get("projects", projects) if isinstance(projects, dict) else projects
