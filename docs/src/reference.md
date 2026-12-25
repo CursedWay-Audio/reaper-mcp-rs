@@ -124,14 +124,16 @@ Run several tools in one call: calls is a list of {tool, args}. Stops at the fir
 
 ## `check_stems`
 
-Check a set of stems (WAV files) before delivery, without REAPER. Give `stems` (a list) or `directory` (its .wav files, not the subfolders), and optionally `mix`. Reports a sample rate, bit depth, length or channel count unlike the other stems, silent files, samples at or above 0 dBFS, two files with the same audio, unreadable files, and with a mix the difference between the sum of the stems and the mix, with the time of the largest difference. A mix with processing on the master cannot match the sum: that is reported as mix_differs, not as a failed call.
+Check a set of stems (WAV files) before delivery, without REAPER. Give `stems` (a list) or `directory` (its .wav files, not the subfolders), and optionally `mix`, and the `sample_rate` and `bit_depth` every file must have. Reports a sample rate, bit depth, length or channel count unlike the other stems, silent files, samples at or above 0 dBFS, two files with the same audio, unreadable files, and with a mix the difference between the sum of the stems and the mix, with the time of the largest difference. A mix with processing on the master cannot match the sum: that is reported as mix_differs, not as a failed call.
 
 | Argument | Type | Description |
 |---|---|---|
+| `bit_depth` | integer | Bits per sample every file must have (16, 24 or 32; integer and float are not told apart); without it the stems are only compared. |
 | `clip_db` | number | Samples at or above this level in dBFS are reported. Default 0. |
 | `directory` | string | Absolute path of a folder; every .wav file directly in it is a stem (the mix is left out). |
 | `mix` | string | Absolute path of the mix WAV that the stems should add up to. |
 | `mix_difference_db` | number | The mix differs when a sample is further from the sum than this level in dBFS. Default -60. |
+| `sample_rate` | integer | Sample rate in Hz every file must have; without it the stems are only compared with each other. |
 | `silence_db` | number | A file with a peak at or below this level in dBFS is silent. Default -90. |
 | `stems` | array | Absolute paths of the stem WAV files; instead of `directory`. |
 
@@ -1207,7 +1209,7 @@ Rename a REAPER track by its zero-based index from list_tracks.
 
 ## `render_project`
 
-Render the whole project master mix to directory/name.&lt;ext&gt; in the project's saved render format or the one named by format (flac and mp3 too; only WAV files are checked for silence and length). Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Never writes the project file unless fresh or save_after asks; project_dirty_before/after say whether the tab has unsaved changes. Blocks until the render finishes.
+Render the whole project master mix to directory/name.&lt;ext&gt; in the project's saved render format or the one named by format (flac and mp3 too; only WAV files are checked for silence and length). sample_rate sets the rate of this render; the result states the rate of the written files and warns when it is not the project's and was not asked for. Deletes an old file with that name first (overwrite=false keeps it), lists the written files and warns when one is missing, silent (peak below -90 dBFS), much shorter than the range, or fed by an offline or missing source (refuse_offline=true refuses instead). Offline media whose file exists is brought online first and listed in brought_online. Never writes the project file unless fresh or save_after asks; project_dirty_before/after say whether the tab has unsaved changes. Blocks until the render finishes.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1220,7 +1222,7 @@ Render the whole project master mix to directory/name.&lt;ext&gt; in the project
 | `name` (required) | string | File name without extension; the extension comes from the project's render format. |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). REAPER itself never overwrites: it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake. |
 | `refuse_offline` | boolean | Refuse to render when an item that feeds the render has an offline or missing source (default false: the render runs and the result carries a warning naming the item). |
-| `sample_rate` | integer |  |
+| `sample_rate` | integer | Sample rate in Hz of this render only; the saved render settings are put back. Default: the saved render rate (the result warns when it is not the project's). |
 | `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
 | `tail_seconds` | number | Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the tail off. Default: the project's tail setting. |
@@ -1238,13 +1240,14 @@ Render every region to its own file, through the master mix or the region render
 | `mono` | boolean | Render one channel (default: the project's channel count). |
 | `overwrite` | boolean | Delete the files this render is about to write (default true). |
 | `pattern` | string | File name pattern with REAPER wildcards; default `$region` (with the matrix `$region-$track`). |
+| `sample_rate` | integer | Sample rate in Hz of this render only; the saved render settings are put back. Default: the saved render rate (the result warns when it is not the project's). |
 | `tail_seconds` | number | Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the tail off. Default: the project's tail setting. |
 | `timeout_seconds` | integer | Give up waiting after this many seconds (default 1800). |
 | `use_matrix` | boolean | Render the tracks the region render matrix assigns to each region instead of the master mix. |
 
 ## `render_stems`
 
-Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format. Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline or missing source (refuse_offline=true refuses instead; offline media whose file exists is brought online first, see brought_online), reports project_dirty_before/after and restores render settings and track selection afterwards. Never writes the project file unless fresh or save_after asks. Blocks until done.
+Render the given tracks as separate stem files (each track's own output including its children), using the project's saved render format and sample rate (format and sample_rate change them for this render; the result states the sample_rate of the written files and warns when it is not the project's and was not asked for). Deletes old stems with the same names first (overwrite=false keeps them), lists the written files, warns when one is missing, silent, much shorter than the range or fed by an offline or missing source (refuse_offline=true refuses instead; offline media whose file exists is brought online first, see brought_online), reports project_dirty_before/after and restores render settings and track selection afterwards. Never writes the project file unless fresh or save_after asks. Blocks until done.
 
 | Argument | Type | Description |
 |---|---|---|
@@ -1257,6 +1260,7 @@ Render the given tracks as separate stem files (each track's own output includin
 | `overwrite` | boolean | Delete the files this render is about to write (default true). REAPER itself never overwrites: it writes `NAME-001.wav` and leaves the old file, which a caller would then read by mistake. |
 | `pattern` | string | File name pattern; defaults to `$track`. |
 | `refuse_offline` | boolean | Refuse to render when an item that feeds the render has an offline or missing source (default false: the render runs and the result carries a warning naming the item). |
+| `sample_rate` | integer | Sample rate in Hz of this render only; the saved render settings are put back. Default: the saved render rate (the result warns when it is not the project's). |
 | `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number | Render only from this time (seconds); give together with end_seconds. Default: the whole project. |
 | `tail_seconds` | number | Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the tail off. Default: the project's tail setting. |
@@ -1277,6 +1281,7 @@ Render the same tracks as stems several times with different tracks muted or unm
 | `mono` | boolean | Render one channel (default: the project's channel count). |
 | `overwrite` | boolean | Delete the files a render is about to write (default true). |
 | `pattern` | string | File name pattern, default `$track-{variant}`. |
+| `sample_rate` | integer | Sample rate in Hz of this render only; the saved render settings are put back. Default: the saved render rate (the result warns when it is not the project's). |
 | `save_after` | boolean | Save the project after the render (default false). Without it and `fresh` the project file is not written. |
 | `start_seconds` | number |  |
 | `tail_seconds` | number | Keep rendering this long after the end of the range, for reverb and delay tails; 0 turns the tail off. Default: the project's tail setting. |

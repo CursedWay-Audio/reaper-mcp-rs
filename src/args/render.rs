@@ -8,6 +8,8 @@ pub(crate) struct RenderProjectArgs {
     pub(crate) directory: String,
     /// File name without extension; the extension comes from the project's render format.
     pub(crate) name: String,
+    /// Sample rate in Hz of this render only; the saved render settings are put back. Default: the
+    /// saved render rate (the result warns when it is not the project's).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) sample_rate: Option<u32>,
     /// Render only from this time (seconds); give together with end_seconds. Default: the whole project.
@@ -74,6 +76,10 @@ pub(crate) struct RenderStemsArgs {
     /// MP3 bit rate in kbps, only with format `mp3` (default 128).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) bitrate_kbps: Option<u32>,
+    /// Sample rate in Hz of this render only; the saved render settings are put back. Default: the
+    /// saved render rate (the result warns when it is not the project's).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) sample_rate: Option<u32>,
     /// Render one channel (default: the project's channel count).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) mono: Option<bool>,
@@ -132,6 +138,10 @@ pub(crate) struct RenderVariantsArgs {
     /// MP3 bit rate in kbps, only with format `mp3` (default 128).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) bitrate_kbps: Option<u32>,
+    /// Sample rate in Hz of this render only; the saved render settings are put back. Default: the
+    /// saved render rate (the result warns when it is not the project's).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) sample_rate: Option<u32>,
     /// Render one channel (default: the project's channel count).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) mono: Option<bool>,
@@ -213,6 +223,10 @@ pub(crate) struct RenderRegionsArgs {
     /// MP3 bit rate in kbps, only with format `mp3` (default 128).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) bitrate_kbps: Option<u32>,
+    /// Sample rate in Hz of this render only; the saved render settings are put back. Default: the
+    /// saved render rate (the result warns when it is not the project's).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) sample_rate: Option<u32>,
     /// Render one channel (default: the project's channel count).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) mono: Option<bool>,

@@ -15,7 +15,7 @@ use crate::{
 #[tool_router(router = stems_router, vis = "pub(crate)")]
 impl ReaperMcp {
     #[tool(
-        description = "Check a set of stems (WAV files) before delivery, without REAPER. Give `stems` (a list) or `directory` (its .wav files, not the subfolders), and optionally `mix`. Reports a sample rate, bit depth, length or channel count unlike the other stems, silent files, samples at or above 0 dBFS, two files with the same audio, unreadable files, and with a mix the difference between the sum of the stems and the mix, with the time of the largest difference. A mix with processing on the master cannot match the sum: that is reported as mix_differs, not as a failed call."
+        description = "Check a set of stems (WAV files) before delivery, without REAPER. Give `stems` (a list) or `directory` (its .wav files, not the subfolders), and optionally `mix`, and the `sample_rate` and `bit_depth` every file must have. Reports a sample rate, bit depth, length or channel count unlike the other stems, silent files, samples at or above 0 dBFS, two files with the same audio, unreadable files, and with a mix the difference between the sum of the stems and the mix, with the time of the largest difference. A mix with processing on the master cannot match the sum: that is reported as mix_differs, not as a failed call."
     )]
     async fn check_stems(&self, Parameters(args): Parameters<CheckStemsArgs>) -> CallToolResult {
         let policy = self.policy.clone();
@@ -40,6 +40,8 @@ impl ReaperMcp {
                 silence_db: args.silence_db.unwrap_or(defaults.silence_db),
                 clip_db: args.clip_db.unwrap_or(defaults.clip_db),
                 mix_difference_db: args.mix_difference_db.unwrap_or(defaults.mix_difference_db),
+                sample_rate: args.sample_rate,
+                bit_depth: args.bit_depth,
             };
             let report = stems::check(&paths, mix, &limits);
             rounded(report)

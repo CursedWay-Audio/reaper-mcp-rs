@@ -594,6 +594,12 @@ fake = {
       end
     elseif command == 42230 then
       -- Render with the most recent settings; like REAPER, an existing file gets a -001 sibling.
+      -- Without a render rate and without a project rate in force REAPER sets one (7.86: 44100).
+      if (project.info.RENDER_SRATE or 0) == 0 and (project.info.PROJECT_SRATE_USE or 0) == 0 then
+        project.info.RENDER_SRATE = 44100
+      end
+      local srate = project.info.RENDER_SRATE or 0
+      if srate == 0 then srate = project.info.PROJECT_SRATE end
       for _, path in ipairs(fake_render_targets()) do
         local existing = io.open(path, "rb")
         if existing then
@@ -606,7 +612,8 @@ fake = {
           local info = project.info
           file:write("RIFF fake render format=", (project.strings or {}).RENDER_FORMAT or "",
             " channels=", tostring(info.RENDER_CHANNELS or 0), " tailflag=", tostring(info.RENDER_TAILFLAG or 0),
-            " tailms=", tostring(info.RENDER_TAILMS or 0), "\n")
+            " tailms=", tostring(info.RENDER_TAILMS or 0),
+            " srate=", tostring(srate), "\n")
           file:close()
         end
       end
@@ -1360,7 +1367,15 @@ fake = {
     return tab, tab.path or "/fake/project.rpp"
   end,
   -- Opening a project only remembers its path: the fake does not parse .rpp files.
-  Main_openProject = function(path) project.path = path:gsub("^noprompt:", "") end,
+  -- Of a project file's content only the saved render rate is read.
+  Main_openProject = function(path)
+    project.path = path:gsub("^noprompt:", "")
+    local file = io.open(project.path, "rb")
+    if not file then return end
+    local rate = file:read("a"):match("RENDER_FMT %d+ %d+ (%d+)")
+    file:close()
+    if rate then project.info.RENDER_SRATE = tonumber(rate) end
+  end,
 
   -- Project notes and ExtState. Like a reopened project in REAPER, notes come back with CR LF
   -- line ends and project ExtState keys in upper case (found in any case); an empty value removes

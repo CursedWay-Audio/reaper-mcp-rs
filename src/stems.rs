@@ -23,6 +23,9 @@ pub struct Limits {
     pub clip_db: f64,
     /// The mix differs from the sum of the stems when any sample is further off than this level.
     pub mix_difference_db: f64,
+    /// The sample rate and bits per sample every file must have; None only compares the stems.
+    pub sample_rate: Option<u32>,
+    pub bit_depth: Option<u16>,
 }
 
 impl Default for Limits {
@@ -31,6 +34,8 @@ impl Default for Limits {
             silence_db: -90.0,
             clip_db: 0.0,
             mix_difference_db: -60.0,
+            sample_rate: None,
+            bit_depth: None,
         }
     }
 }
@@ -207,6 +212,39 @@ fn compare(mix: &Audio, sum: &Sum, limits: &Limits, report: &mut Mix) {
     report.largest_difference_channel = Some(channel + 1);
 }
 
+/// What differs from the expected rate, as a detail; None when it fits or none is expected.
+fn wrong_rate(rate: u32, expected: Option<u32>) -> Option<String> {
+    let want = expected.filter(|want| *want != rate)?;
+    Some(format!("{rate} Hz, expected {want} Hz"))
+}
+
+fn wrong_depth(bits: u16, float: bool, expected: Option<u16>) -> Option<String> {
+    let want = expected.filter(|want| *want != bits)?;
+    Some(format!("{}, expected {want}-bit", depth(bits, float)))
+}
+
+fn depth(bits: u16, float: bool) -> String {
+    format!("{bits}-bit {}", if float { "float" } else { "integer" })
+}
+
+/// Reports every stem for which `wrong` has something to say.
+fn unexpected(
+    problems: &mut Vec<Problem>,
+    stems: &[Stem],
+    kind: &'static str,
+    wrong: impl Fn(&Stem) -> Option<String>,
+) {
+    for stem in stems {
+        if let Some(detail) = wrong(stem) {
+            problems.push(Problem {
+                kind,
+                files: vec![stem.path.clone()],
+                detail,
+            });
+        }
+    }
+}
+
 /// Reports the stems whose property differs from that of most stems (the first on a tie).
 fn odd_ones<T: PartialEq>(
     problems: &mut Vec<Problem>,
@@ -296,26 +334,30 @@ pub fn check(paths: &[PathBuf], mix: Option<&Path>, limits: &Limits) -> Report {
         });
     }
 
-    odd_ones(
-        &mut problems,
-        &stems,
-        "sample_rate",
-        |s| s.sample_rate,
-        |s| format!("{} Hz", s.sample_rate),
-    );
-    odd_ones(
-        &mut problems,
-        &stems,
-        "bit_depth",
-        |s| (s.bits, s.float),
-        |s| {
-            format!(
-                "{}-bit {}",
-                s.bits,
-                if s.float { "float" } else { "integer" }
-            )
-        },
-    );
+    match limits.sample_rate {
+        Some(_) => unexpected(&mut problems, &stems, "sample_rate", |s| {
+            wrong_rate(s.sample_rate, limits.sample_rate)
+        }),
+        None => odd_ones(
+            &mut problems,
+            &stems,
+            "sample_rate",
+            |s| s.sample_rate,
+            |s| format!("{} Hz", s.sample_rate),
+        ),
+    }
+    match limits.bit_depth {
+        Some(_) => unexpected(&mut problems, &stems, "bit_depth", |s| {
+            wrong_depth(s.bits, s.float, limits.bit_depth)
+        }),
+        None => odd_ones(
+            &mut problems,
+            &stems,
+            "bit_depth",
+            |s| (s.bits, s.float),
+            |s| depth(s.bits, s.float),
+        ),
+    }
     // Compared in seconds, so a file at another rate is not also reported as another length.
     odd_ones(
         &mut problems,
@@ -360,18 +402,24 @@ fn check_mix(
             detail,
         });
     };
-    let mix = match open(path) {
-        Ok((mix, _)) => mix,
+    let (mix, bits) = match open(path) {
+        Ok(opened) => opened,
         Err(error) => {
             report.note = Some("not compared: the mix cannot be read".into());
             problem("unreadable", format!("{error:#}"));
             return report;
         }
     };
+    if let Some(detail) = wrong_rate(mix.rate, limits.sample_rate) {
+        problem("sample_rate", detail);
+    }
+    if let Some(detail) = wrong_depth(bits, !mix.integer, limits.bit_depth) {
+        problem("bit_depth", detail);
+    }
     if let Some(stem) = stems.iter().find(|s| s.sample_rate != mix.rate) {
         report.note = Some("not compared: the sample rates differ".into());
         // A stem at an odd rate is already reported; this is about the mix.
-        if stems.iter().all(|s| s.sample_rate != mix.rate) {
+        if limits.sample_rate.is_none() && stems.iter().all(|s| s.sample_rate != mix.rate) {
             problem(
                 "sample_rate",
                 format!("{} Hz, the stems have {} Hz", mix.rate, stem.sample_rate),

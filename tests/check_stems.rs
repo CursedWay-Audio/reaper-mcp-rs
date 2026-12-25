@@ -396,3 +396,67 @@ async fn a_link_out_of_an_allowed_folder_is_refused() {
     .await;
     assert_eq!(result["isError"], json!(true), "{result}");
 }
+
+/// A set that agrees with itself can still be at the wrong rate or depth for delivery.
+#[tokio::test]
+async fn files_unlike_the_expected_rate_and_bit_depth_are_reported() {
+    let dir = Dir::new();
+    let mut stems = set();
+    for stem in &mut stems {
+        stem.rate = 44_100;
+    }
+    write_all(&dir, &stems);
+    let arguments = json!({"directory": dir.0.display().to_string()});
+    let result = content(&call(Policy::open(), arguments.clone()).await);
+    assert_eq!(result["ok"], json!(true), "{result}");
+
+    let mut wanted = arguments.clone();
+    wanted["sample_rate"] = json!(48_000);
+    wanted["bit_depth"] = json!(16);
+    let result = content(&call(Policy::open(), wanted).await);
+    let found = problems(&result);
+    let kinds: Vec<&str> = found.iter().map(|(kind, _)| kind.as_str()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "sample_rate",
+            "sample_rate",
+            "sample_rate",
+            "bit_depth",
+            "bit_depth",
+            "bit_depth"
+        ],
+        "{result}"
+    );
+    assert_eq!(
+        result["problems"][0]["detail"],
+        "44100 Hz, expected 48000 Hz"
+    );
+    assert_eq!(
+        result["problems"][3]["detail"],
+        "24-bit integer, expected 16-bit"
+    );
+
+    let mut right = arguments;
+    right["sample_rate"] = json!(44_100);
+    right["bit_depth"] = json!(24);
+    let result = content(&call(Policy::open(), right).await);
+    assert_eq!(result["ok"], json!(true), "{result}");
+}
+
+#[tokio::test]
+async fn a_mix_unlike_the_expected_rate_is_reported_once() {
+    let dir = Dir::new();
+    write_all(&dir, &set());
+    let mut mix = sum(&set());
+    mix.rate = 44_100;
+    let mix = mix.write(&dir, "mix.wav");
+    let arguments = json!({"directory": dir.0.display().to_string(),
+        "mix": mix.display().to_string(), "sample_rate": 48_000});
+    let result = content(&call(Policy::open(), arguments).await);
+    assert_eq!(
+        problems(&result),
+        one("sample_rate", &["mix.wav"]),
+        "{result}"
+    );
+}
