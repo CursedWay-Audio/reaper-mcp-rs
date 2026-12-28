@@ -241,7 +241,14 @@ local fake
 fake = {
   -- Script environment.
   GetResourcePath = function() return ipc_dir end,
-  RecursiveCreateDirectory = function() return 1 end,
+  RecursiveCreateDirectory = function(path)
+    if package.config:sub(1, 1) == "\\" then
+      os.execute('mkdir "' .. path:gsub("/", "\\") .. '" >NUL 2>&1')
+    else
+      os.execute('mkdir -p "' .. path .. '" 2>/dev/null')
+    end
+    return 1
+  end,
   -- The bridge registers itself as an action and asks for its process id (Windows only).
   AddRemoveReaScript = function() return 0 end,
   ExecProcess = function() return "" end,
@@ -1428,6 +1435,8 @@ fake = {
   end,
   -- Saving a copy writes the file like REAPER does, and leaves the project's own path alone.
   Main_SaveProjectEx = function(_, path)
+    -- A test asks for the silent failure REAPER can have with this file name.
+    if path:find("reaper-refuses", 1, true) then return end
     local file = io.open(path, "wb")
     if file then
       file:write("<REAPER_PROJECT\n>\n")

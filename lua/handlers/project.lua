@@ -257,6 +257,16 @@ handlers.save_project = function(args)
   end
   if args.switch ~= nil and type(args.switch) ~= "boolean" then error("switch must be true or false", 0) end
   if args.switch == true and args.path == nil then error("switch needs a path to save as", 0) end
+  if args.path ~= nil then
+    -- REAPER shows modal "Auto-Save Error" windows for a path it cannot write, so check here first.
+    local folder = args.path:match("^(.*)[/\\]")
+    if folder and folder ~= "" then reaper.RecursiveCreateDirectory(folder, 0) end
+    local existed = file_exists(args.path)
+    local probe, why = io.open(args.path, "ab")
+    if not probe then error("cannot save to " .. tostring(why), 0) end
+    probe:close()
+    if not existed then os.remove(args.path) end
+  end
   local flushed = flush_fx_state()
   local saved_to
   if args.path ~= nil then

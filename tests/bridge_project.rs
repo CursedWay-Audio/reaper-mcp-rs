@@ -551,14 +551,33 @@ fn save_project_switch_needs_a_path() {
 #[test]
 fn save_project_fails_when_the_copy_was_not_written() {
     let reaper = reaper!();
-    let error = reaper.call_err(
-        "save_project",
-        json!({ "path": "/nonexistent-dir/reaper-mcp/copy.rpp" }),
-    );
+    let copy = reaper.dir.join("reaper-refuses.rpp");
+    let copy = copy.to_str().unwrap();
+    let error = reaper.call_err("save_project", json!({ "path": copy }));
     assert!(
-        error.ends_with("REAPER did not write /nonexistent-dir/reaper-mcp/copy.rpp"),
+        error.ends_with(&format!("REAPER did not write {copy}")),
         "{error}"
     );
+}
+
+#[test]
+fn save_project_creates_the_missing_folder() {
+    let reaper = reaper!();
+    let copy = reaper.dir.join("scratch").join("agent").join("copy.rpp");
+    let saved = reaper.ok("save_project", json!({ "path": copy.to_str().unwrap() }));
+    assert_eq!(saved["path"], copy.to_str().unwrap());
+    assert!(copy.is_file());
+}
+
+#[test]
+fn save_project_refuses_a_path_it_cannot_write_before_asking_reaper() {
+    let reaper = reaper!();
+    let file = reaper.dir.join("not-a-folder");
+    std::fs::write(&file, "keep").unwrap();
+    let copy = file.join("copy.rpp");
+    let error = reaper.call_err("save_project", json!({ "path": copy.to_str().unwrap() }));
+    assert!(error.contains("cannot save to"), "{error}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "keep");
 }
 
 #[test]

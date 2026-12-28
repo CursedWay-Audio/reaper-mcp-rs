@@ -1330,7 +1330,7 @@ Save the mixer under a name in the project (ExtState, saved with the project): p
 
 ## `save_project`
 
-Save the current project in place, or save a copy to `path` (the project keeps its own path, unless `switch` is true: then the saved file becomes the open project, like Save project as). Returns `path` (the file written) and `project_path`; fails when the copy was not written.
+Save the current project in place, or save a copy to `path` (the project keeps its own path, unless `switch` is true: then the saved file becomes the open project, like Save project as). A missing folder of `path` is created. Returns `path` (the file written) and `project_path`; fails when the copy was not written.
 
 | Argument | Type | Description |
 |---|---|---|
