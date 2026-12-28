@@ -14,7 +14,7 @@ Always call `health()` first; `tools` in its reply names the active profile (`RE
 
 ## Work in your own project tab
 1. `new_project_tab()`.
-2. At once, before any change: `save_project()` with `path` in a scratch folder (such as `<temp folder>/agent-scratch/scratch.rpp`) and `switch: true`. A tab left without a name can bring up auto-save error windows.
+2. At once, before any change: `save_project()` with `path` in a scratch folder under a new name (such as `<temp folder>/agent-scratch/<unique name>.rpp`) and `switch: true`. A tab left without a name can bring up auto-save error windows.
 3. At the end `save_project()` your own tab, find its index with `list_projects()` and close only it with `close_project_tab()`. Never save or close the user's tabs.
 
 ## Export stems and MIDI per track

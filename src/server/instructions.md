@@ -12,7 +12,7 @@ Arguments
 
 Files and projects
 - Work on copies; never overwrite a user's file without asking. `save_project()` before `open_project()`; pass discard_unsaved only when the user says so.
-- Own project tab for tests: `new_project_tab()`, then at once `save_project()` with `path` in a scratch folder (such as <temp folder>/agent-scratch/scratch.rpp) and `switch: true`, before any change (an unnamed tab can bring up auto-save error windows). At the end close only your own tab; never save or close the user's tabs.
+- Own project tab for tests: `new_project_tab()`, then at once `save_project()` with `path` in a scratch folder under a new name (such as <temp folder>/agent-scratch/<unique name>.rpp) and `switch: true`, before any change (an unnamed tab can bring up auto-save error windows). At the end close only your own tab; never save or close the user's tabs.
 - MIDI tracks leave as .mid (`export_midi_item()`); render only audio tracks as WAV unless the user asks otherwise.
 - Read the `warnings` of every render (`render_project()`, `render_stems()`); use `fresh` when a source just changed. Offline media is brought online by itself; a warning means a file is missing or unreadable.
 - Recipes for common jobs are in the skill reaper-mcp (skills/reaper-mcp/SKILL.md in the repository).
