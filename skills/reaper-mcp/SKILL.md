@@ -12,6 +12,11 @@ Always call `health()` first; `tools` in its reply names the active profile (`RE
 2. connected=false with a stale heartbeat: a modal dialog is probably open. `inspect_reaper_windows()` lists the windows; ask the user to answer the dialog. `close_reaper_fx_windows()` closes plugin windows only.
 3. Never restart REAPER; `reload_bridge()` reloads only the bridge, and only when the user agrees.
 
+## Work in your own project tab
+1. `new_project_tab()`.
+2. At once, before any change: `save_project()` with `path` in a scratch folder (such as `<temp folder>/agent-scratch/scratch.rpp`) and `switch: true`. A tab left without a name can bring up auto-save error windows.
+3. At the end `save_project()` your own tab, find its index with `list_projects()` and close only it with `close_project_tab()`. Never save or close the user's tabs.
+
 ## Export stems and MIDI per track
 1. `list_tracks()` and `list_items()` show which tracks hold MIDI and which audio.
 2. MIDI items: `export_midi_item()` to a .mid file.
