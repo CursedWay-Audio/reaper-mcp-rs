@@ -314,6 +314,10 @@ tabs = projects.get("projects", projects) if isinstance(projects, dict) else pro
 index = next((p.get("index") for p in tabs if (p.get("path") or "").endswith("Realistic.rpp")), None)
 check("the project tab is listed", index is not None, tabs)
 if index is not None:
+    ok("expect_project", {"project": "Realistic"})
     ok("switch_project", {"index": 0})
+    done, error = call("set_project_notes", {"notes": "stray"})
+    check("a change in another project is refused", not done and "expected project" in str(error), error)
+    ok("expect_project")
     ok("close_project_tab", {"index": index})
 finish()

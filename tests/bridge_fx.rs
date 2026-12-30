@@ -684,3 +684,32 @@ fn get_eq_bands_refuses_an_fx_that_is_not_reaeq() {
     let error = reaper.call_err("get_eq_bands", json!({"track": 0, "fx": 0}));
     assert!(error.contains("not a ReaEQ"), "{error}");
 }
+
+#[test]
+fn a_display_value_is_found_when_one_end_shows_no_number() {
+    let reaper = reaper!();
+    reaper.tracks(&["master bus"]);
+    // Like LoudMax: below a tenth of the range nothing is formatted for a value.
+    reaper.ok("add_fx", json!({"track": 0, "name": "LoudMax"}));
+    let param = reaper.ok(
+        "set_fx_params",
+        json!({"track": 0, "fx": 0, "params": [{"param": "Thresh", "display_value": -7.0}]}),
+    );
+    assert!(param.to_string().contains("-7.0 dB"), "{param}");
+    // Output formats no value but its current one: it is set, read back and solved.
+    let param = reaper.ok(
+        "set_fx_param",
+        json!({"track": 0, "fx": 0, "param": "Output", "display_value": -1.4}),
+    );
+    assert_eq!(param["formatted"], "-1.4 dB", "{param}");
+    let error = reaper.call_err(
+        "set_fx_param",
+        json!({"track": 0, "fx": 0, "param": "Output", "display_value": -99.0}),
+    );
+    assert!(error.contains("outside the parameter range"), "{error}");
+    let params = reaper.ok("list_fx_params", json!({"track": 0, "fx": 0}));
+    assert!(
+        params.to_string().contains("-1.4 dB"),
+        "a failed search moved the parameter: {params}"
+    );
+}

@@ -1,7 +1,8 @@
 -- Project, tempo map, marker, project-tab, batch and plugin-list handlers.
 -- Loaded by reaper_mcp_handlers.lua with the shared helpers and the handlers table.
 
-local S, handlers = ...
+local S, handlers, dir = ...
+local call_log = dofile(dir .. "/call_log.lua")
 
 local list_markers_raw = S.list_markers_raw
 
@@ -516,12 +517,57 @@ handlers.batch = function(args)
     if not handler then
       results[i] = { tool = call.tool, ok = false, error = "unknown tool in batch: " .. tostring(call.tool) }
     else
-      local ok, value = pcall(handler, call.args or {})
+      -- The project is checked again before every call: one of them may switch tabs.
+      local expected = type(call.args) == "table" and call.args.expected_project or args.expected_project
+      local ok, value
+      if expected ~= nil then
+        ok, value = pcall(handlers.guarded, { command = call.tool, args = call.args, expected_project = expected })
+      else
+        ok, value = pcall(handler, call.args or {})
+      end
       results[i] = ok and { tool = call.tool, ok = true, result = value } or { tool = call.tool, ok = false, error = tostring(value) }
     end
     if not results[i].ok and not args.continue_on_error then break end
   end
   return { results = results, completed = completed or #results, total = #args.calls, deadline_exceeded = exceeded or nil }
+end
+
+-- Whether `expected` names the project at `path`: the full path, the file name, or the file name
+-- without .rpp. An unsaved project has no path and matches nothing.
+local function is_project(path, expected)
+  local windows = package.config:sub(1, 1) == "\\"
+  local function plain(text)
+    text = text:gsub("\\", "/")
+    return windows and text:lower() or text
+  end
+  local full, wanted = plain(path), plain(expected)
+  local name = full:match("[^/]*$")
+  return path ~= "" and (full == wanted or name == wanted or name:gsub("%.[Rr][Pp][Pp]$", "") == wanted)
+end
+
+-- A command sent with an expected project (#280). It is refused before anything changes when the
+-- project it would write to is another one: the active tab, or the destination of a copy between
+-- tabs. switch_project is how to get back, and a batch is checked call by call.
+handlers.guarded = function(request)
+  local command, args, expected = request.command, request.args or {}, request.expected_project
+  local handler = command ~= "guarded" and handlers[command]
+  if not handler then error("unknown command: " .. tostring(command), 0) end
+  if command == "batch" then
+    args.expected_project = expected
+  elseif command ~= "switch_project" and call_log.is_change(command, args) then
+    if type(expected) ~= "string" or expected == "" then
+      error("expected_project must be a non-empty string: a project path or file name", 0)
+    end
+    local tab = -1
+    if command == "copy_items" or command == "copy_tracks" then tab = tonumber(args.dest_project) or 100000 end
+    local _, path = reaper.EnumProjects(tab, "")
+    if not is_project(path or "", expected) then
+      local found = (path or "") ~= "" and "'" .. path .. "'" or "an unsaved or missing project"
+      error("refused, nothing was changed: expected project '" .. expected .. "', but the " ..
+        (tab == -1 and "active project" or "destination tab") .. " is " .. found .. " (switch_project goes back)", 0)
+    end
+  end
+  return handler(args)
 end
 
 -- Project tempo and grid, to see what "one grid step" means before moving anything.

@@ -92,6 +92,17 @@ after an update, so a newer version on disk needs a REAPER restart. Like `list_t
 `limit` and `offset`, and continue at `next_offset` while it is set. A `batch` whose results add up to
 more than a size limit gets a note (tool and size) instead of each result that does not fit; every call still runs.
 
+### Staying in your own project
+
+Edits go to the active project tab, and the user or another agent can switch it between two calls.
+`expect_project` names the project of a session, by path or file name (with or without `.rpp`);
+`expected_project` does the same for one call and overrides it. While another project is active,
+every tool that changes something is refused and nothing changes. The bridge checks in the same
+step as the edit, also before each call of a `batch`. For `copy_items` and `copy_tracks` the
+destination tab counts. Reading tools and `switch_project` are not affected. After saving under a
+new name, set it again. After updating the server, run `reload_bridge`: an older bridge cannot
+check, so such calls are refused.
+
 ## Transport, cursor and undo
 
 `get_transport` reads the play state (stopped, playing, paused, recording), the play position, the

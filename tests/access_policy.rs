@@ -23,6 +23,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 /// one on disk.
 const NOT_PATHS: &[(&str, &str)] = &[
     ("create_multiout_tracks", "folder"),
+    // Compared with the open project's path, never opened (#280; so is `expected_project`).
+    ("expect_project", "project"),
     ("get_ext_state", "scope"),
     ("set_ext_state", "scope"),
 ];
@@ -62,6 +64,7 @@ const CHANGING_TOOLS: &[&str] = &[
     "drum_pattern",
     "duplicate_items",
     "edit_midi",
+    "expect_project",
     "explode_takes",
     "export_fx_chain",
     "export_midi_item",
@@ -354,7 +357,8 @@ async fn every_path_argument_is_checked_by_the_allow_list() {
         let name = tool["name"].as_str().unwrap();
         let properties = tool["inputSchema"]["properties"].as_object();
         for (arg, schema) in properties.into_iter().flatten() {
-            if looks_like_a_path(arg, schema)
+            if arg != "expected_project"
+                && looks_like_a_path(arg, schema)
                 && !listed(PATH_ARGS, name, arg)
                 && !listed(NAME_ARGS, name, arg)
                 && !NOT_PATHS.contains(&(name, arg.as_str()))

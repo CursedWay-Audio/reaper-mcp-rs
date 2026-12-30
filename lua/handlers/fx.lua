@@ -194,25 +194,36 @@ end
 -- Finds the normalized value whose displayed number matches `target` by
 -- bisection (assumes the display is monotonic in the normalized value).
 local function solve_display_number(chain, fx, param, target)
+  -- Some plugins format no value but their current one (LoudMax): then the value is set, read back
+  -- and put back. shortcut: with automation in a write mode this would be recorded.
+  local original
   local function shown(normalized)
     local text = format_normalized(chain, fx, param, normalized)
+    if not text or text == "" then
+      original = original or fx_call(chain, "GetParamNormalized", fx, param)
+      fx_call(chain, "SetParamNormalized", fx, param, normalized)
+      local ok, current = fx_call(chain, "GetFormattedParamValue", fx, param, "")
+      fx_call(chain, "SetParamNormalized", fx, param, original)
+      text = ok and current or nil
+    end
     return text and parse_display_number(text)
   end
-  -- Some parameters show text at an end of the range (for example an infinite
-  -- ratio); use the outermost numeric points instead.
+  -- Some parameters show no number at an end of the range (an infinite ratio, a silent threshold):
+  -- search for the outermost numeric point between that end and the other one.
   local lo_bound, hi_bound = 0.0, 1.0
   local low, high = shown(0), shown(1)
-  if high == nil then
-    for _, probe in ipairs({ 0.995, 0.99, 0.98, 0.95, 0.9 }) do
-      high = shown(probe)
-      if high ~= nil then hi_bound = probe break end
+  local function outermost(blank, numeric, value)
+    for _ = 1, 40 do
+      local mid = (blank + numeric) / 2
+      local current = shown(mid)
+      if current == nil then blank = mid else numeric, value = mid, current end
     end
+    return numeric, value
   end
-  if low == nil then
-    for _, probe in ipairs({ 0.005, 0.01, 0.02, 0.05, 0.1 }) do
-      low = shown(probe)
-      if low ~= nil then lo_bound = probe break end
-    end
+  if high == nil and low ~= nil then
+    hi_bound, high = outermost(1.0, 0.0, low)
+  elseif low == nil and high ~= nil then
+    lo_bound, low = outermost(0.0, 1.0, high)
   end
   if low == nil or high == nil or low == high then
     error(string.format("parameter does not show a numeric value at its ends (low %s, high %s, texts '%s' / '%s'); use display_text or value",

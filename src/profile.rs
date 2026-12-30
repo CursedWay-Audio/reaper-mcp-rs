@@ -11,6 +11,7 @@
 pub const BASE_TOOLS: &[&str] = &[
     "batch",
     "describe_track",
+    "expect_project",
     "get_project_info",
     "get_selection",
     "get_track",

@@ -11,12 +11,46 @@ use rmcp::{
 };
 
 use super::{tool_result, ReaperMcp};
-use crate::{bridge::BridgeClient, policy::Policy};
+use crate::{
+    bridge::BridgeClient,
+    policy::{Policy, READ_ONLY_TOOLS},
+};
+
+/// Tools that change something but take no `expected_project`: the way back to a project, the
+/// check itself, and the ones that never edit a project.
+const UNGUARDED_TOOLS: &[&str] = &[
+    "close_reaper_fx_windows",
+    "expect_project",
+    "reload_bridge",
+    "restart_bridge",
+    "switch_project",
+];
+
+/// Offers `expected_project` on every tool that changes something.
+fn offer_project_check(router: &mut ToolRouter<ReaperMcp>) {
+    for (name, route) in &mut router.map {
+        if READ_ONLY_TOOLS.contains(&name.as_ref()) || UNGUARDED_TOOLS.contains(&name.as_ref()) {
+            continue;
+        }
+        let mut schema = route.attr.input_schema.as_ref().clone();
+        let properties = schema
+            .entry("properties")
+            .or_insert_with(|| serde_json::json!({}));
+        properties["expected_project"] = serde_json::json!({
+            "type": "string",
+            "description": "Path or file name of the project to change; when another one is active the call is refused and nothing changes."
+        });
+        route.attr.input_schema = Arc::new(schema);
+        let description = route.attr.description.as_deref().unwrap_or_default();
+        route.attr.description =
+            Some(format!("{description} Checks expected_project when given.").into());
+    }
+}
 
 impl ReaperMcp {
     /// Every tool: the core set below and the areas kept in their own modules.
     pub(crate) fn tool_router() -> ToolRouter<Self> {
-        Self::core_router()
+        let mut router = Self::core_router()
             + Self::transport_router()
             + Self::takes_router()
             + Self::listing_router()
@@ -40,6 +74,9 @@ impl ReaperMcp {
             + Self::diagnostics_router()
             + Self::project_file_router()
             + Self::stems_router()
+            + Self::expect_router();
+        offer_project_check(&mut router);
+        router
     }
 
     /// A server with the given access rules.
@@ -65,7 +102,7 @@ impl ReaperMcp {
     /// Runs a call after the policy allowed it; a refused call never reaches its tool.
     pub(super) async fn checked_call(
         &self,
-        request: CallToolRequestParams,
+        mut request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, rmcp::ErrorData> {
         let args = request
@@ -78,7 +115,22 @@ impl ReaperMcp {
                 return Ok(tool_result(Err(anyhow!(refusal))).into());
             }
         }
-        let call = ToolCallContext::new(self, request, context);
+        let expected = request
+            .arguments
+            .as_mut()
+            .and_then(|args| args.remove("expected_project"));
+        let scoped;
+        let server = match expected {
+            Some(project) if !project.is_null() => {
+                scoped = Self {
+                    bridge: self.bridge.expecting(project),
+                    ..self.clone()
+                };
+                &scoped
+            }
+            _ => self,
+        };
+        let call = ToolCallContext::new(server, request, context);
         self.router.call(call).await
     }
 }

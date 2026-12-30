@@ -11,6 +11,7 @@ Arguments
 - Large results: read page by page (`limit`, `offset`, `next_offset`), `compact` where offered. Use `batch()` for many small calls.
 
 Files and projects
+- The user or another agent can switch the project tab between two calls. Call `expect_project(project)` with your project's path or file name (or pass `expected_project` on a call): changes are then refused while another project is active.
 - Work on copies; never overwrite a user's file without asking. `save_project()` before `open_project()`; pass discard_unsaved only when the user says so.
 - Own project tab for tests: `new_project_tab()`, then at once `save_project()` with `path` in a scratch folder under a new name (such as <temp folder>/agent-scratch/<unique name>.rpp) and `switch: true`, before any change (an unnamed tab can bring up auto-save error windows). At the end close only your own tab; never save or close the user's tabs.
 - MIDI tracks leave as .mid (`export_midi_item()`); render only audio tracks as WAV unless the user asks otherwise.
