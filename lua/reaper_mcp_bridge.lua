@@ -141,6 +141,7 @@ end
 -- a failure to log is ignored: it must not affect the call.
 local function log_call(request, response, status, milliseconds)
   local command = request.command
+  if command == "guarded" then command = request.args.command end
   if command ~= "reload" and not handlers[command] then command = "unknown" end
   if not status then
     status = response.ok and "ok" or "error"

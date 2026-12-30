@@ -174,6 +174,13 @@ FAKE_PLUGINS = {
   },
 }
 
+-- LoudMax as REAPER shows it (#280): no text for low values. Thresh formats other values; Output
+-- (formats_only) formats nothing but 1.0, so its value can only be read once it is set.
+FAKE_PLUGINS.LoudMax = {
+  { name = "Thresh", default = 1.0, format = function(v) if v > 0.12 then return string.format("%.1f dB", -30 + v * 30) end end },
+  { name = "Output", default = 1.0, formats_only = 1.0, format = function(v) return string.format("%.1f dB", -30 + v * 30) end },
+}
+
 -- A plugin with very many parameters, for the paging tests.
 FAKE_PLUGINS.Big = {}
 for i = 1, 4000 do
@@ -923,11 +930,13 @@ fake = {
     return true
   end,
   TrackFX_FormatParamValueNormalized = function(track, fx, param, value)
-    return true, fx_at(track, fx).params[param + 1].spec.format(value)
+    local spec = fx_at(track, fx).params[param + 1].spec
+    local text = (not spec.formats_only or value == spec.formats_only) and spec.format(value) or nil
+    return text ~= nil, text
   end,
   TrackFX_GetFormattedParamValue = function(track, fx, param)
     local p = fx_at(track, fx).params[param + 1]
-    return true, p.spec.format(p.value)
+    return true, p.spec.format(p.value) or "-inf dB"
   end,
   GetFXEnvelope = function(track, fx, param, create)
     local p = fx_at(track, fx).params[param + 1]

@@ -319,3 +319,9 @@ pub(crate) struct SetActionStateArgs {
     /// The state wanted: the action runs only when its state differs.
     pub(crate) on: bool,
 }
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct ExpectProjectArgs {
+    /// Path or file name of the project; leave out to switch the check off.
+    pub project: Option<String>,
+}

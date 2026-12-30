@@ -20,6 +20,7 @@ mod chords;
 mod containers;
 mod diagnostics;
 mod eq;
+mod expect;
 mod groups;
 mod handlers;
 mod listing;

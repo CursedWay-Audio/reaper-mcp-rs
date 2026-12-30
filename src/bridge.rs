@@ -8,7 +8,7 @@ use std::{
     fs::{self, File},
     io::Write,
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard, TryLockError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -38,6 +38,10 @@ pub struct BridgeClient {
     serial: Arc<Mutex<()>>,
     closer: Option<DialogCloser>,
     finder: Option<DialogFinder>,
+    /// The expected project of this call (`expected_project`), over the session's.
+    expected: Option<Value>,
+    /// The expected project of the session (`expect_project`), shared by the clones.
+    session: Arc<Mutex<Option<String>>>,
 }
 
 /// What the bridge says about its REAPER in the heartbeat; a field is None when it did not write it.
@@ -141,6 +145,39 @@ impl BridgeClient {
         self
     }
 
+    pub fn expect_for_session(&self, project: Option<String>) {
+        *self.session.lock().unwrap_or_else(PoisonError::into_inner) = project;
+    }
+
+    /// A client for one call that expects this project, over the session's.
+    pub(crate) fn expecting(&self, project: Value) -> Self {
+        Self {
+            expected: Some(project),
+            ..self.clone()
+        }
+    }
+
+    /// With an expected project (the argument itself, then this call's, then the session's) the
+    /// command travels inside `guarded`, so that the bridge checks the active project in the same
+    /// step as the edit. A bridge too old to know `guarded` refuses it and changes nothing.
+    fn guard<'a>(&self, command: &'a str, mut args: Value) -> (&'a str, Value) {
+        let expected = args
+            .as_object_mut()
+            .and_then(|args| args.remove("expected_project"))
+            .or_else(|| self.expected.clone())
+            .or_else(|| {
+                let session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
+                session.clone().map(Value::String)
+            });
+        match expected {
+            Some(expected) if command != "reload" => (
+                "guarded",
+                json!({"command": command, "args": args, "expected_project": expected}),
+            ),
+            _ => (command, args),
+        }
+    }
+
     /// The IPC directory, shared with the bridge.
     pub fn dir(&self) -> &std::path::Path {
         &self.dir
@@ -156,6 +193,8 @@ impl BridgeClient {
             serial: Arc::new(Mutex::new(())),
             closer: None,
             finder: None,
+            expected: None,
+            session: Arc::default(),
         })
     }
 
@@ -315,9 +354,10 @@ impl BridgeClient {
         }
 
         let id = uuid::Uuid::new_v4().to_string();
+        let (sent_command, args) = self.guard(command, args);
         let request = Request {
             id: &id,
-            command,
+            command: sent_command,
             args,
         };
         let request_path = self.dir.join("request.json");
@@ -376,6 +416,10 @@ impl BridgeClient {
                             "REAPER command {command} failed: {}",
                             response
                                 .error
+                                .map(|error| match error.as_str() {
+                                    "unknown command: guarded" => "refused, nothing was changed: the bridge in REAPER is older than this server and cannot check expected_project; run reload_bridge".to_string(),
+                                    _ => error,
+                                })
                                 .unwrap_or_else(|| "unknown bridge error".into())
                         ));
                     }
